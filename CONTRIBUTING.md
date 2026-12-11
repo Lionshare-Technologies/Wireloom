@@ -4,7 +4,7 @@ Wireloom is a fork of NetNewsWire with its own goals. NetNewsWire's contribution
 
 ## How Wireloom is developed
 
-So far, most of Wireloom's code, tests and documentation have been written with AI assistance (Anthropic's Claude), working from a plan the project owner sets. That may change as the project grows. Whatever tools are used, the owner reviews the work, builds and tests it, and approves every design before it goes in, and is responsible for everything that is merged.
+Wireloom is currently maintained by its owner, who sets its direction, reviews every change, and approves every design before it goes in. Development has made heavy use of AI coding tools; however, the tools and process may change over time.
 
 Contributions written with or without AI help are welcome on the same terms: you are responsible for every line, and it must meet the same standard as hand-written code.
 

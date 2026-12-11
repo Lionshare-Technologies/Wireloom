@@ -57,7 +57,7 @@ enum AddAccountSections: Int, CaseIterable {
 			if AppDefaults.isDeveloperBuild {
 				return [.bazQux, .feedbin, .feedly, .inoreader, .newsBlur, .theOldReader].filter({ $0.isDeveloperRestricted == false })
 			} else {
-				return [.bazQux, .feedbin, .feedly, .inoreader, .newsBlur, .theOldReader]
+				return [.bazQux, .feedbin, .feedly, .inoreader, .newsBlur, .theOldReader].filter({ $0.isMissingSecrets == false })
 			}
 		case .selfhosted:
 			return [.freshRSS, .miniflux]

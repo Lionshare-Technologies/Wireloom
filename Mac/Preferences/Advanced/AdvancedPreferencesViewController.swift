@@ -21,7 +21,7 @@ final class AdvancedPreferencesViewController: NSViewController {
 	var didRegisterForNotification = false
 	var wantsTestBuilds: Bool {
 		get {
-			return currentAppcastURL() == testBuildsURL
+			return !testBuildsURL.isEmpty && currentAppcastURL() == testBuildsURL
 		}
 		set {
 			UserDefaults.standard.set(newValue ? testBuildsURL : releaseBuildsURL, forKey: appcastDefaultsKey)
@@ -35,6 +35,9 @@ final class AdvancedPreferencesViewController: NSViewController {
 	override func viewDidLoad() {
 		super.viewDidLoad()
 		view.sizeToFittingSize()
+		if releaseBuildsURL.isEmpty {
+			disableAppUpdateControls(in: view)
+		}
 	}
 
 	override func viewWillAppear() {
@@ -74,5 +77,26 @@ private extension AdvancedPreferencesViewController {
 
 	func currentAppcastURL() -> String {
 		return UserDefaults.standard.string(forKey: appcastDefaultsKey) ?? ""
+	}
+
+	/// Wireloom: with no update feed, the App Updates controls would do nothing, so disable them.
+	func disableAppUpdateControls(in view: NSView) {
+		for subview in view.subviews {
+			if let button = subview as? NSButton, isAppUpdateControl(button) {
+				button.isEnabled = false
+			}
+			disableAppUpdateControls(in: subview)
+		}
+	}
+
+	func isAppUpdateControl(_ button: NSButton) -> Bool {
+		if button === releaseBuildsButton || button === testBuildsButton {
+			return true
+		}
+		if button.action == #selector(AppDelegate.checkForUpdates(_:)) {
+			return true
+		}
+		let keyPath = button.infoForBinding(.value)?[NSBindingInfoKey.observedKeyPath] as? String
+		return keyPath == "values.SUEnableAutomaticChecks"
 	}
 }

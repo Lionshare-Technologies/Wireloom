@@ -35,6 +35,7 @@ public extension Feed {
 		case folderRelationship
 		case lastCheckDate
 		case lastResponseCode
+		case leanLabel // Wireloom
 	}
 }
 

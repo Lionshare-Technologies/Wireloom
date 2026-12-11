@@ -20,6 +20,10 @@ final class TimelineTableCellView: NSTableCellView {
 
 	private lazy var iconView = IconView()
 	private let thumbnailView = ThumbnailView()
+	/// Wireloom: with large thumbnails, the faint fill behind the image, as wide as the widest images.
+	/// A thumbnail view with no image is exactly that: the placeholder color, with the thumbnail’s corners.
+	private let thumbnailBackingView = ThumbnailView()
+	private let coverageLineView = TimelineCoverageLineView() // Wireloom
 
 	private var starView = TimelineTableCellView.imageView(with: Assets.Images.timelineStar, scaling: .scaleNone)
 
@@ -32,7 +36,9 @@ final class TimelineTableCellView: NSTableCellView {
 			if cellAppearance != oldValue {
 				updateTextFieldFonts()
 				iconView.layer?.cornerRadius = cellAppearance.iconCornerRadius
+				iconView.slotIconSize = cellAppearance.iconSize // Wireloom
 				thumbnailView.cornerRadius = cellAppearance.thumbnailCornerRadius
+				thumbnailBackingView.cornerRadius = cellAppearance.thumbnailCornerRadius
 				needsLayout = true
 			}
 		}
@@ -58,6 +64,7 @@ final class TimelineTableCellView: NSTableCellView {
 		didSet {
 			unreadIndicatorView.isEmphasized = isEmphasized
 			updateStarView()
+			updateCoverageLineBackgroundStyle()
 		}
 	}
 
@@ -65,6 +72,7 @@ final class TimelineTableCellView: NSTableCellView {
 		didSet {
 			unreadIndicatorView.isSelected = isSelected
 			updateStarView()
+			updateCoverageLineBackgroundStyle()
 		}
 	}
 
@@ -117,10 +125,13 @@ final class TimelineTableCellView: NSTableCellView {
 		dateView.setFrameIfNotEqual(layoutRects.dateRect)
 		unreadIndicatorView.setFrameIfNotEqual(layoutRects.unreadIndicatorRect)
 		feedNameView.setFrameIfNotEqual(layoutRects.feedNameRect)
-		iconView.setFrameIfNotEqual(layoutRects.iconImageRect)
+		// Wireloom: a stand-in logo is in the thumbnail’s slot.
+		iconView.setFrameIfNotEqual(showsStandInLogo ? layoutRects.thumbnailRect : layoutRects.iconImageRect)
 		// Sized to the image, so the corner radius rounds the image itself. All of the rect until the image arrives.
 		thumbnailView.setFrameIfNotEqual(layoutRects.thumbnailRect.aspectFitRect(for: thumbnailView.image?.size ?? .zero))
+		thumbnailBackingView.setFrameIfNotEqual(layoutRects.thumbnailRect)
 		starView.setFrameIfNotEqual(layoutRects.starRect)
+		coverageLineView.setFrameIfNotEqual(layoutRects.coverageRect)
 	}
 }
 
@@ -184,6 +195,7 @@ private extension TimelineTableCellView {
 		titleView.font = cellAppearance.titleFont
 		summaryView.font = cellAppearance.textFont
 		textView.font = cellAppearance.textOnlyFont
+		coverageLineView.font = TimelineCoverageLineView.font(for: cellAppearance)
 	}
 
 	func addSubviewAtInit(_ view: NSView, hidden: Bool) {
@@ -201,15 +213,17 @@ private extension TimelineTableCellView {
 		addSubviewAtInit(dateView, hidden: false)
 		addSubviewAtInit(feedNameView, hidden: true)
 		addSubviewAtInit(iconView, hidden: true)
+		addSubviewAtInit(thumbnailBackingView, hidden: true)
 		addSubviewAtInit(thumbnailView, hidden: true)
 		addSubviewAtInit(starView, hidden: true)
+		addSubviewAtInit(coverageLineView, hidden: true)
 
 		makeTextFieldColorsNormal()
 	}
 
 	func updatedLayoutRects() -> TimelineCellLayout {
 
-		return TimelineCellLayout(width: bounds.width, height: bounds.height, cellData: cellData, appearance: cellAppearance)
+		return TimelineCellLayout.layoutIncludingCoverageLine(width: bounds.width, height: bounds.height, cellData: cellData, appearance: cellAppearance)
 	}
 
 	func updateTitleView() {
@@ -276,15 +290,28 @@ private extension TimelineTableCellView {
 		showOrHideView(starView, !cellData.starred)
 	}
 
+	/// Wireloom: true when the article has no picture and the feed’s icon is drawn in the thumbnail’s slot instead.
+	var showsStandInLogo: Bool {
+		guard let cellData else {
+			return false
+		}
+		return cellData.showThumbnail && cellData.thumbnailSlotShowsIcon
+	}
+
 	func updateIcon() {
-		guard let iconImage = cellData.iconImage, cellData.showIcon else {
+		// Wireloom: a stand-in logo’s slot shows, with its fill, even while there is no icon for it.
+		if iconView.isThumbnailSlot != showsStandInLogo {
+			iconView.isThumbnailSlot = showsStandInLogo
+			needsLayout = true
+		}
+		guard showsStandInLogo || (cellData.showIcon && cellData.iconImage != nil) else {
 			makeIconEmpty()
 			return
 		}
 
 		showView(iconView)
-		if iconView.iconImage !== iconImage {
-			iconView.iconImage = iconImage
+		if iconView.iconImage !== cellData.iconImage {
+			iconView.iconImage = cellData.iconImage
 			needsLayout = true
 		}
 	}
@@ -298,7 +325,7 @@ private extension TimelineTableCellView {
 	}
 
 	func updateThumbnail() {
-		guard cellData.showThumbnail else {
+		guard cellData.showThumbnail, !cellData.thumbnailSlotShowsIcon else {
 			makeThumbnailEmpty()
 			return
 		}
@@ -324,6 +351,39 @@ private extension TimelineTableCellView {
 			thumbnailView.image = image
 			needsLayout = true
 		}
+		updateThumbnailBacking()
+	}
+
+	/// Wireloom: large thumbnails have a faint fill behind them, across the whole thumbnail area, so a
+	/// narrow image doesn’t leave the row looking different from its neighbors. Until the image arrives
+	/// the fill alone shows, in place of the thumbnail view’s own placeholder, so nothing changes shade when it does.
+	func updateThumbnailBacking() {
+		let showsThumbnail = (cellData?.showThumbnail ?? false) && !showsStandInLogo
+		let showsBacking = showsThumbnail && (cellAppearance?.showsLargeThumbnails ?? false)
+		showOrHideView(thumbnailBackingView, !showsBacking)
+		if showsBacking {
+			showOrHideView(thumbnailView, thumbnailView.image == nil)
+		}
+	}
+
+	/// Wireloom: the coverage bar and source count, for an article whose story has two or more sources.
+	func updateCoverageLine() {
+		let coverage = cellData?.coverage
+		let coverageStyle = cellData?.coverageStyle ?? .standard
+		if coverageLineView.style != coverageStyle {
+			coverageLineView.style = coverageStyle
+			needsLayout = true
+		}
+		if coverageLineView.summary != coverage {
+			coverageLineView.summary = coverage
+			needsLayout = true
+		}
+		showOrHideView(coverageLineView, coverage == nil)
+	}
+
+	/// Wireloom: the coverage line’s text and bar follow the row’s selection.
+	func updateCoverageLineBackgroundStyle() {
+		coverageLineView.backgroundStyle = (isSelected && isEmphasized) ? .emphasized : .normal
 	}
 
 	func hideView(_ view: NSView) {
@@ -356,5 +416,6 @@ private extension TimelineTableCellView {
 		updateStarView()
 		updateIcon()
 		updateThumbnail()
+		updateCoverageLine()
 	}
 }

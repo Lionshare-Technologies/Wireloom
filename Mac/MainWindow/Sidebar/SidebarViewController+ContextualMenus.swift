@@ -90,7 +90,15 @@ extension SidebarViewController {
 			return
 		}
 
-		let articles = unreadArticles(for: objects)
+		var articles = unreadArticles(for: objects)
+		// Wireloom: for Stories and Coverage Gaps, also mark the other sources’ articles in the listed stories.
+		for object in objects where SmartFeedsController.shared.isStoryFeed(object) {
+			guard let articleFetcher = object as? ArticleFetcher else {
+				continue
+			}
+			let listedArticles = Array(articleFetcher.fetchUnreadArticles())
+			articles.formUnion(StoryReadMarking.otherUnreadArticlesInStories(of: listedArticles))
+		}
 		guard let undoManager = undoManager, let markReadCommand = MarkStatusCommand(initialArticles: Array(articles), markingRead: true, undoManager: undoManager) else {
 			return
 		}
@@ -160,7 +168,7 @@ extension SidebarViewController {
 		DispatchQueue.main.async {
 			let alert = NSAlert()
 			alert.messageText = NSLocalizedString("Notifications are not enabled", comment: "Notifications are not enabled.")
-			alert.informativeText = NSLocalizedString("You can enable NetNewsWire notifications in System Preferences.", comment: "Notifications are not enabled.")
+			alert.informativeText = NSLocalizedString("You can enable Wireloom notifications in System Preferences.", comment: "Notifications are not enabled.")
 			alert.addButton(withTitle: NSLocalizedString("Open System Preferences", comment: "Open System Preferences"))
 			alert.addButton(withTitle: NSLocalizedString("Dismiss", comment: "Dismiss"))
 			let userChoice = alert.runModal()
@@ -302,7 +310,19 @@ private extension SidebarViewController {
 		if smartFeed.unreadCount > 0 {
 			menu.addItem(markAllReadMenuItem([smartFeed]))
 		}
+		// Wireloom: Coverage Gaps also offers Your Feeds by Side… (Coverage Gaps design 4.4).
+		if SmartFeedsController.shared.isCoverageGapsFeed(smartFeed) {
+			menu.addSeparatorIfNeeded()
+			let feedsBySideItem = NSMenuItem(title: CoverageGapStrings.yourFeedsBySideLinkTitle, action: #selector(showFeedsBySideFromContextualMenu(_:)), keyEquivalent: "")
+			feedsBySideItem.target = self
+			menu.addItem(feedsBySideItem)
+		}
 		return menu.numberOfItems > 0 ? menu : nil
+	}
+
+	@objc func showFeedsBySideFromContextualMenu(_ sender: Any?) {
+		let mainWindowController = view.window?.windowController as? MainWindowController
+		mainWindowController?.showFeedsBySide()
 	}
 
 	func menuForMultipleObjects(_ objects: [Any]) -> NSMenu? {

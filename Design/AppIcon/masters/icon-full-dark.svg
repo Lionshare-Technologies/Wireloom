@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Wireloom app icon, iOS dark appearance: the full version on a near-black background. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+	<defs>
+		<linearGradient id="bg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256">
+			<stop offset="0" stop-color="#1C2433"/>
+			<stop offset="1" stop-color="#07090D"/>
+		</linearGradient>
+		<linearGradient id="paper" gradientUnits="userSpaceOnUse" x1="0" y1="38" x2="0" y2="218">
+			<stop offset="0" stop-color="#F3EFE6"/>
+			<stop offset="1" stop-color="#D9D2C3"/>
+		</linearGradient>
+		<filter id="blur" x="-30%" y="-30%" width="160%" height="160%">
+			<feGaussianBlur stdDeviation="7"/>
+		</filter>
+	</defs>
+	<rect width="256" height="256" fill="url(#bg)"/>
+	<g transform="rotate(-6 128 128)">
+		<path d="M46 152C42 152 38.5 152.8 36 155C26 164 22 184 20 204C18 224 12 242 2 256" fill="none" stroke="#A39F94" stroke-width="10" stroke-linecap="round"/>
+		<rect x="68" y="50" width="136" height="180" rx="10" fill="#000000" opacity="0.6" filter="url(#blur)"/>
+		<rect x="62" y="38" width="136" height="180" rx="10" fill="#A39F94" transform="rotate(5 128 128)"/>
+		<path d="M46 152C42 152 38.5 152.8 36 155" fill="none" stroke="#7D7A72" stroke-width="13" stroke-linecap="round"/>
+		<rect x="44" y="141" width="24" height="22" rx="5" fill="#C9C4B8"/>
+		<path d="M72 38H174L198 62V208A10 10 0 0 1 188 218H72A10 10 0 0 1 62 208V48A10 10 0 0 1 72 38Z" fill="url(#paper)"/>
+		<path d="M174 38V54A8 8 0 0 0 182 62H198Z" fill="#BDB6A6"/>
+		<rect x="78" y="56" width="84" height="20" rx="4" fill="#17202B"/>
+		<rect x="78" y="86" width="104" height="3" fill="#17202B"/>
+		<rect x="146" y="100" width="36" height="35" rx="4" fill="#2A3B55"/>
+		<rect x="78" y="100" width="58" height="13" rx="6.5" fill="#1F4E9E"/>
+		<rect x="78" y="122" width="58" height="13" rx="6.5" fill="#7FA3DB"/>
+		<rect x="78" y="146" width="104" height="13" rx="6.5" fill="#A39F94"/>
+		<rect x="78" y="168" width="80" height="13" rx="6.5" fill="#E9A66B"/>
+		<rect x="78" y="190" width="96" height="13" rx="6.5" fill="#B9560F"/>
+	</g>
+</svg>

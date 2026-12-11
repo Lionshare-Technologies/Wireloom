@@ -7,6 +7,7 @@
     <objects>
         <customObject id="-2" userLabel="File's Owner" customClass="GeneralPreferencesViewController" customModule="NetNewsWire" customModuleProvider="target">
             <connections>
+                <outlet property="badgeCountPopup" destination="bC1-pU-bTn" id="bC1-oT-lTa"/>
                 <outlet property="defaultBrowserPopup" destination="Ci4-fW-KjU" id="7Nh-nU-Sbc"/>
                 <outlet property="hideUnreadCountsButton" destination="uC3-hD-nRb" id="uC3-oT-lTc"/>
                 <outlet property="showUnreadCountDotButton" destination="uC2-dS-hRb" id="uC2-oT-lTb"/>
@@ -17,14 +18,14 @@
         <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
         <customObject id="-3" userLabel="Application" customClass="NSObject"/>
         <view id="WnV-px-wCT">
-            <rect key="frame" x="0.0" y="0.0" width="515" height="453"/>
+            <rect key="frame" x="0.0" y="0.0" width="515" height="529"/>
             <autoresizingMask key="autoresizingMask"/>
             <subviews>
                 <customView horizontalHuggingPriority="1000" verticalHuggingPriority="1000" horizontalCompressionResistancePriority="1000" verticalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="Ut3-yd-q6G">
-                    <rect key="frame" x="62" y="16" width="390" height="421"/>
+                    <rect key="frame" x="62" y="16" width="390" height="497"/>
                     <subviews>
                         <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="f4H-6I-KoK">
-                            <rect key="frame" x="-2" y="401" width="106" height="16"/>
+                            <rect key="frame" x="-2" y="477" width="106" height="16"/>
                             <textFieldCell key="cell" lineBreakMode="truncatingTail" sendsActionOnEndEditing="YES" alignment="right" title="Unread Counts:" id="wAn-gW-UJc">
                                 <font key="font" metaFont="system"/>
                                 <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
@@ -32,7 +33,7 @@
                             </textFieldCell>
                         </textField>
                         <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="uC1-sH-wRb">
-                            <rect key="frame" x="110" y="401" width="280" height="16"/>
+                            <rect key="frame" x="110" y="477" width="280" height="16"/>
                             <buttonCell key="cell" type="radio" title="Show" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="uC1-cL-sHw">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
@@ -42,7 +43,7 @@
                             </connections>
                         </button>
                         <button tag="1" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="uC2-dS-hRb">
-                            <rect key="frame" x="110" y="379" width="280" height="16"/>
+                            <rect key="frame" x="110" y="455" width="280" height="16"/>
                             <buttonCell key="cell" type="radio" title="Show dot" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="uC2-cL-dSh">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
@@ -52,7 +53,7 @@
                             </connections>
                         </button>
                         <button tag="2" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="uC3-hD-nRb">
-                            <rect key="frame" x="110" y="357" width="280" height="16"/>
+                            <rect key="frame" x="110" y="433" width="280" height="16"/>
                             <buttonCell key="cell" type="radio" title="Hide" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="uC3-cL-hDn">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
@@ -61,6 +62,33 @@
                                 <action selector="unreadCountDisplaySettingDidChange:" target="-2" id="uC3-aC-tNc"/>
                             </connections>
                         </button>
+                        <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="bC2-lB-tXf">
+                            <rect key="frame" x="-2" y="401" width="106" height="16"/>
+                            <textFieldCell key="cell" lineBreakMode="truncatingTail" sendsActionOnEndEditing="YES" alignment="right" title="Badge count:" id="bC2-lC-cLl">
+                                <font key="font" metaFont="system"/>
+                                <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+                                <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+                            </textFieldCell>
+                        </textField>
+                        <popUpButton verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="bC1-pU-bTn">
+                            <rect key="frame" x="110" y="397" width="279" height="24"/>
+                            <popUpButtonCell key="cell" type="push" bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" id="bC1-pC-cLl">
+                                <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+                                <font key="font" metaFont="message"/>
+                                <menu key="menu" id="bC1-mN-mNu"/>
+                            </popUpButtonCell>
+                            <connections>
+                                <action selector="badgeCountPopUpDidChangeValue:" target="-2" id="bC1-aC-tNa"/>
+                            </connections>
+                        </popUpButton>
+                        <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" translatesAutoresizingMaskIntoConstraints="NO" id="bC3-nT-tXf">
+                            <rect key="frame" x="130" y="359" width="262" height="32"/>
+                            <textFieldCell key="cell" controlSize="small" title="The number on Wireloom’s icon counts unread items in this list." id="bC3-nC-cLl">
+                                <font key="font" usesAppearanceFont="YES"/>
+                                <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+                                <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
+                            </textFieldCell>
+                        </textField>
                         <box verticalHuggingPriority="750" boxType="separator" translatesAutoresizingMaskIntoConstraints="NO" id="uCs-sP-rTr">
                             <rect key="frame" x="0.0" y="334" width="389" height="5"/>
                         </box>
@@ -164,7 +192,7 @@
                         </textField>
                         <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="wtY-Zd-Ps9">
                             <rect key="frame" x="110" y="91" width="280" height="16"/>
-                            <buttonCell key="cell" type="radio" title="Open feeds in NetNewsWire" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="uvx-O8-HvU">
+                            <buttonCell key="cell" type="radio" title="Open feeds in Wireloom" bezelStyle="regularSquare" imagePosition="left" alignment="left" state="on" inset="2" id="uvx-O8-HvU">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
                             </buttonCell>
@@ -284,7 +312,16 @@
                         <constraint firstAttribute="trailing" secondItem="uC3-hD-nRb" secondAttribute="trailing" id="uCi-tR-r03"/>
                         <constraint firstItem="f4H-6I-KoK" firstAttribute="firstBaseline" secondItem="uC1-sH-wRb" secondAttribute="firstBaseline" id="uCj-bL-lbl"/>
                         <constraint firstItem="f4H-6I-KoK" firstAttribute="leading" secondItem="Ut3-yd-q6G" secondAttribute="leading" id="uCk-lD-lbl"/>
-                        <constraint firstItem="uCs-sP-rTr" firstAttribute="top" secondItem="uC3-hD-nRb" secondAttribute="bottom" constant="20" id="uCl-tP-sep"/>
+                        <constraint firstItem="bC1-pU-bTn" firstAttribute="top" secondItem="uC3-hD-nRb" secondAttribute="bottom" constant="12" id="bCa-tP-pUp"/>
+                        <constraint firstItem="bC1-pU-bTn" firstAttribute="leading" secondItem="UI6-sq-M15" secondAttribute="leading" id="bCb-lD-pUp"/>
+                        <constraint firstAttribute="trailing" secondItem="bC1-pU-bTn" secondAttribute="trailing" constant="1" id="bCc-tR-pUp"/>
+                        <constraint firstItem="bC2-lB-tXf" firstAttribute="firstBaseline" secondItem="bC1-pU-bTn" secondAttribute="firstBaseline" id="bCd-bL-lbl"/>
+                        <constraint firstItem="bC2-lB-tXf" firstAttribute="leading" secondItem="Ut3-yd-q6G" secondAttribute="leading" id="bCe-lD-lbl"/>
+                        <constraint firstItem="bC2-lB-tXf" firstAttribute="trailing" secondItem="92N-8I-bOs" secondAttribute="trailing" id="bCf-tR-lbl"/>
+                        <constraint firstItem="bC3-nT-tXf" firstAttribute="top" secondItem="bC1-pU-bTn" secondAttribute="bottom" constant="8" id="bCg-tP-nTe"/>
+                        <constraint firstItem="bC3-nT-tXf" firstAttribute="leading" secondItem="UI6-sq-M15" secondAttribute="leading" constant="22" id="bCh-lD-nTe"/>
+                        <constraint firstAttribute="trailing" secondItem="bC3-nT-tXf" secondAttribute="trailing" id="bCi-tR-nTe"/>
+                        <constraint firstItem="uCs-sP-rTr" firstAttribute="top" secondItem="bC3-nT-tXf" secondAttribute="bottom" constant="20" id="uCl-tP-sep"/>
                         <constraint firstItem="uCs-sP-rTr" firstAttribute="leading" secondItem="Ut3-yd-q6G" secondAttribute="leading" id="uCm-lD-sep"/>
                         <constraint firstAttribute="trailing" secondItem="uCs-sP-rTr" secondAttribute="trailing" constant="1" id="uCn-tR-sep"/>
                         <constraint firstItem="wtY-Zd-Ps9" firstAttribute="leading" secondItem="UI6-sq-M15" secondAttribute="leading" id="vaG-fM-WwJ"/>

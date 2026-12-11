@@ -42,6 +42,9 @@ extension TimelineViewController {
 	}
 
 	func columnCellView(for tableColumn: NSTableColumn?, row: Int) -> NSView? {
+		if tableColumn?.identifier == TimelineCoverageColumn.identifier { // Wireloom: see TimelineCoverageColumn.swift
+			return coverageColumnCellView(row: row)
+		}
 		guard let tableColumn, let column = TimelineColumn(identifier: tableColumn.identifier) else {
 			return nil
 		}
@@ -70,7 +73,7 @@ extension TimelineViewController {
 		case .feed:
 			let cell = dequeueCell(TimelineFeedColumnCellView.self, identifier: identifier)
 			cell.textField?.font = textFont
-			cell.textField?.stringValue = article?.feed?.nameForDisplay ?? ""
+			cell.textField?.stringValue = isStoryList ? "" : article?.feed?.nameForDisplay ?? "" // Wireloom: story rows name no source
 			cell.showsIcon = showIcons
 			cell.imageView?.image = showIcons ? article?.feed.flatMap { IconImageCache.shared.imageForFeed($0) }?.image : nil
 			return cell
@@ -139,6 +142,7 @@ private extension TimelineViewController {
 		for column in TimelineColumn.allCases {
 			tableView.addTableColumn(column.makeTableColumn())
 		}
+		tableView.addTableColumn(TimelineCoverageColumn.makeTableColumn()) // Wireloom
 		tableView.headerView = NSTableHeaderView()
 		tableView.usesAlternatingRowBackgroundColors = true
 		tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle

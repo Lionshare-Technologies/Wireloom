@@ -25,6 +25,9 @@ final class MainTimelineCell: UICollectionViewListCell {
 	private lazy var iconView = IconView()
 	private lazy var indicatorView = IconView()
 	private let thumbnailView = UIImageView()
+	/// Wireloom: with large thumbnails, the faint fill behind the image, as wide as the widest images.
+	private let thumbnailBackingView = UIView()
+	private let coverageLineView = TimelineCoverageLineView() // Wireloom
 	/// Lines up the system separator with the text.
 	private lazy var separatorLeadingConstraint = separatorLayoutGuide.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
 
@@ -78,10 +81,15 @@ final class MainTimelineCell: UICollectionViewListCell {
 		setFrame(for: summaryView, rect: layout.summaryRect)
 		feedNameView.setFrameIfNotEqual(layout.feedNameRect)
 		dateView.setFrameIfNotEqual(layout.dateRect)
-		iconView.setFrameIfNotEqual(layout.iconImageRect)
+		// Wireloom: a stand-in logo is in the thumbnail’s slot.
+		iconView.setFrameIfNotEqual(showsStandInLogo ? layout.thumbnailRect : layout.iconImageRect)
 		// Sized to the image, so the corner radius rounds the image itself. All of the rect until the image arrives.
 		thumbnailView.setFrameIfNotEqual(layout.thumbnailRect.aspectFitRect(for: thumbnailView.image?.size ?? .zero))
+		thumbnailBackingView.setFrameIfNotEqual(layout.thumbnailRect)
 		indicatorView.setFrameIfNotEqual(cellData.starred ? layout.starRect : layout.unreadIndicatorRect)
+		if let coverageLayout = layout as? MainTimelineCoverageCellLayout {
+			coverageLineView.setFrameIfNotEqual(coverageLayout.coverageRect)
+		}
 		if separatorLeadingConstraint.constant != layout.separatorRect.minX {
 			separatorLeadingConstraint.constant = layout.separatorRect.minX
 		}
@@ -165,22 +173,38 @@ private extension MainTimelineCell {
 		thumbnailView.clipsToBounds = true
 		thumbnailView.layer.cornerRadius = MainTimelineDefaultCellLayout.thumbnailCornerRadius
 		thumbnailView.backgroundColor = Assets.Colors.thumbnailPlaceholder
-		for view in [titleView, summaryView, dateView, feedNameView, iconView, indicatorView, thumbnailView] {
+		thumbnailBackingView.clipsToBounds = true
+		thumbnailBackingView.layer.cornerRadius = MainTimelineDefaultCellLayout.thumbnailCornerRadius
+		thumbnailBackingView.backgroundColor = Assets.Colors.thumbnailPlaceholder
+		thumbnailBackingView.isUserInteractionEnabled = false
+		thumbnailBackingView.isHidden = true
+		for view in [titleView, summaryView, dateView, feedNameView, iconView, indicatorView, thumbnailBackingView, thumbnailView] {
 			contentView.addSubview(view)
 			view.isAccessibilityElement = false
 		}
 		indicatorView.isHidden = true
 		thumbnailView.isHidden = true
+		contentView.addSubview(coverageLineView)
+		coverageLineView.isAccessibilityElement = false
+		coverageLineView.isHidden = true
 	}
 
 	func updatedLayout(width: CGFloat) -> MainTimelineCellLayout {
 		guard cellData != nil else {
 			return MainTimelineDefaultCellLayout(width: width, insets: .zero, cellData: MainTimelineCellData())
 		}
-		if traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
-			return MainTimelineAccessibilityCellLayout(width: width, insets: .zero, cellData: cellData)
+		let isAccessibilityCategory = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+		let standardLayout: MainTimelineCellLayout
+		if isAccessibilityCategory {
+			standardLayout = MainTimelineAccessibilityCellLayout(width: width, insets: .zero, cellData: cellData)
+		} else {
+			standardLayout = MainTimelineDefaultCellLayout(width: width, insets: .zero, cellData: cellData)
 		}
-		return MainTimelineDefaultCellLayout(width: width, insets: .zero, cellData: cellData)
+		// Wireloom: room for the coverage line when the article’s story has two or more sources.
+		guard let coverage = cellData.coverage else {
+			return standardLayout
+		}
+		return MainTimelineCoverageCellLayout(standard: standardLayout, summary: coverage, style: cellData.coverageStyle, isAccessibilityCategory: isAccessibilityCategory, takesPlaceOfFeedName: cellData.showFeedName == .none, hasSmallThumbnail: cellData.showThumbnail && cellData.thumbnailsDisplay == .small)
 	}
 
 	/// Lays out again, since the thumbnail view is sized to the image. The placeholder color shows until there’s an image.
@@ -190,6 +214,39 @@ private extension MainTimelineCell {
 			thumbnailView.backgroundColor = image == nil ? Assets.Colors.thumbnailPlaceholder : nil
 			setNeedsLayout()
 		}
+		updateThumbnailBacking()
+	}
+
+	/// Wireloom: true when the article has no picture and the feed’s icon is drawn in the thumbnail’s slot instead.
+	var showsStandInLogo: Bool {
+		guard let cellData else {
+			return false
+		}
+		return cellData.showThumbnail && cellData.thumbnailSlotShowsIcon
+	}
+
+	/// Wireloom: large thumbnails have a faint fill behind them, across the whole thumbnail area, so a
+	/// narrow image doesn’t leave the row looking different from its neighbors. Until the image arrives
+	/// the fill alone shows, in place of the image view’s own placeholder, so nothing changes shade when it does.
+	func updateThumbnailBacking() {
+		var showsBacking = false
+		if let cellData {
+			showsBacking = cellData.showThumbnail && cellData.thumbnailsDisplay == .large
+		}
+		thumbnailBackingView.isHidden = !showsBacking
+		if showsBacking {
+			thumbnailView.backgroundColor = nil
+		} else if thumbnailView.image == nil {
+			thumbnailView.backgroundColor = Assets.Colors.thumbnailPlaceholder
+		}
+	}
+
+	/// Wireloom: a Coverage Gaps row says its gap (design 6); any other row its bar and badge (design 7.1).
+	static func coverageAccessibilityDescription(_ summary: CoverageSummary, style: TimelineCoverageStyle) -> String {
+		if style == .coverageGap, let gap = summary.gap {
+			return gap.rowAccessibilityLabel
+		}
+		return summary.rowAccessibilityDescription
 	}
 
 	func setFrame(for label: UILabel, rect: CGRect) {
@@ -224,7 +281,13 @@ private extension MainTimelineCell {
 			feedNameView.isHidden = true
 		}
 
-		if cellData.showIcon, let iconImage = cellData.iconImage {
+		// Wireloom: a stand-in logo’s slot shows, with its fill, even while there is no icon for it.
+		iconView.isThumbnailSlot = showsStandInLogo
+		iconView.slotIconSize = cellData.iconSize.size
+		if showsStandInLogo {
+			iconView.iconImage = cellData.iconImage
+			iconView.isHidden = false
+		} else if cellData.showIcon, let iconImage = cellData.iconImage {
 			iconView.iconImage = iconImage
 			iconView.isHidden = false
 		} else {
@@ -232,13 +295,17 @@ private extension MainTimelineCell {
 			iconView.isHidden = true
 		}
 
-		if cellData.showThumbnail {
+		if cellData.showThumbnail && !showsStandInLogo {
 			setThumbnailImage(cellData.thumbnail)
 			thumbnailView.isHidden = false
 		} else {
 			setThumbnailImage(nil)
 			thumbnailView.isHidden = true
 		}
+
+		coverageLineView.style = cellData.coverageStyle
+		coverageLineView.summary = cellData.coverage
+		coverageLineView.isHidden = cellData.coverage == nil
 
 		let active = isActiveSelection(configurationState)
 		updateColors(active: active)
@@ -258,6 +325,7 @@ private extension MainTimelineCell {
 		summaryView.textColor = active ? .white : (cellData.title.isEmpty ? .label : .secondaryLabel)
 		dateView.textColor = active ? .white : .secondaryLabel
 		feedNameView.textColor = active ? .white : .secondaryLabel
+		coverageLineView.isOnAccentSelection = active
 	}
 
 	func updateIndicatorView(active: Bool) {
@@ -293,6 +361,8 @@ private extension MainTimelineCell {
 	func updateAccessibilityLabel() {
 		let starredStatus = cellData.starred ? "\(NSLocalizedString("Starred", comment: "Starred")), " : ""
 		let unreadStatus = cellData.read ? "" : "\(NSLocalizedString("Unread", comment: "Unread")), "
-		accessibilityLabel = starredStatus + unreadStatus + "\(cellData.feedName), \(cellData.title), \(cellData.summary), \(cellData.dateString)"
+		let coverageDescription = cellData.coverage.map { ", " + Self.coverageAccessibilityDescription($0, style: cellData.coverageStyle) } ?? ""
+		let feedNameDescription = cellData.feedName.isEmpty ? "" : "\(cellData.feedName), " // Wireloom: a story row has no feed name
+		accessibilityLabel = starredStatus + unreadStatus + feedNameDescription + "\(cellData.title), \(cellData.summary), \(cellData.dateString)" + coverageDescription
 	}
 }

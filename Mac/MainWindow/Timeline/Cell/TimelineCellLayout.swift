@@ -25,6 +25,7 @@ import RSCore
 	let thumbnailRect: NSRect
 	let separatorRect: NSRect
 	let paddingBottom: CGFloat
+	var coverageRect = NSRect.zero // Wireloom: see TimelineCellLayout+Coverage.swift
 
 	init(width: CGFloat, height: CGFloat, feedNameRect: NSRect, dateRect: NSRect, titleRect: NSRect, numberOfLinesForTitle: Int, summaryRect: NSRect, textRect: NSRect, unreadIndicatorRect: NSRect, starRect: NSRect, iconImageRect: NSRect, thumbnailRect: NSRect, separatorRect: NSRect, paddingBottom: CGFloat) {
 
@@ -57,14 +58,23 @@ import RSCore
 
 		// When on top, the feed name and date line spans the small thumbnail too, and the thumbnail lines up with the title.
 		let textBoxRectWithoutThumbnail = TimelineCellLayout.rectForTextBox(appearance, cellData, showIcon, 0.0, width)
+		// Wireloom: a small thumbnail is either on the leading side, from the top of the row, with all of the text beside it,
+		// or on the trailing side, directly below the feed name and date line. TimelineRowLayout decides which.
+		let thumbnailIsLeading = cellData.thumbnailIsLeading
+		var feedNameAndDateBoxRect = textBoxRectWithoutThumbnail
+		if thumbnailIsLeading {
+			let leadingThumbnailDimension = TimelineCellLayout.thumbnailDimension(cellData, appearance, textBoxRectWithoutThumbnail.minY, height)
+			feedNameAndDateBoxRect = TimelineCellLayout.rectForTextBox(appearance, cellData, showIcon, leadingThumbnailDimension, width)
+		}
 		var dateRect = NSRect.zero
 		var bodyOriginY = textBoxRectWithoutThumbnail.minY
 		if appearance.feedNameAndDateAboveTitle {
-			dateRect = TimelineCellLayout.rectForDate(textBoxRectWithoutThumbnail, textBoxRectWithoutThumbnail.minY, appearance, cellData)
+			dateRect = TimelineCellLayout.rectForDate(feedNameAndDateBoxRect, textBoxRectWithoutThumbnail.minY, appearance, cellData)
 			bodyOriginY = dateRect.maxY + appearance.feedNameAndDateBottomMargin
 		}
 
-		let thumbnailDimension = TimelineCellLayout.thumbnailDimension(cellData, appearance, bodyOriginY, height)
+		let thumbnailOriginY = thumbnailIsLeading ? textBoxRectWithoutThumbnail.minY : bodyOriginY
+		let thumbnailDimension = TimelineCellLayout.thumbnailDimension(cellData, appearance, thumbnailOriginY, height)
 		var textBoxRect = TimelineCellLayout.rectForTextBox(appearance, cellData, showIcon, thumbnailDimension, width)
 		var bodyRect = textBoxRect
 		bodyRect.origin.y = bodyOriginY
@@ -84,11 +94,11 @@ import RSCore
 			}
 			dateRect = TimelineCellLayout.rectForDate(textBoxRect, lastTextRect.maxY + appearance.titleBottomMargin, appearance, cellData)
 		}
-		let feedNameRect = TimelineCellLayout.rectForFeedName(appearance.feedNameAndDateAboveTitle ? textBoxRectWithoutThumbnail : textBoxRect, dateRect, appearance, cellData)
+		let feedNameRect = TimelineCellLayout.rectForFeedName(appearance.feedNameAndDateAboveTitle ? feedNameAndDateBoxRect : textBoxRect, dateRect, appearance, cellData)
 
 		textBoxRect.size.height = ceil([titleRect, summaryRect, textRect, dateRect, feedNameRect].maxY() - textBoxRect.origin.y)
 		let iconImageRect = TimelineCellLayout.rectForIcon(cellData, appearance, showIcon, textBoxRect, width, height)
-		let thumbnailRect = appearance.showsLargeThumbnails ? TimelineCellLayout.rectForLargeThumbnail(cellData, appearance, textBoxRect, iconImageRect, width, height) : TimelineCellLayout.rectForThumbnail(appearance, thumbnailDimension, bodyOriginY, width)
+		let thumbnailRect = appearance.showsLargeThumbnails ? TimelineCellLayout.rectForLargeThumbnail(cellData, appearance, textBoxRect, iconImageRect, width, height) : TimelineCellLayout.rectForThumbnail(appearance, cellData, showIcon, thumbnailDimension, thumbnailOriginY, width)
 		let unreadIndicatorRect = TimelineCellLayout.rectForUnreadIndicator(appearance, textBoxRect, appearance.feedNameAndDateAboveTitle ? dateRect : nil)
 		let starRect = TimelineCellLayout.rectForStar(appearance, unreadIndicatorRect)
 		let separatorRect = TimelineCellLayout.rectForSeparator(cellData, appearance, showIcon ? iconImageRect : titleRect, width, height)
@@ -100,7 +110,7 @@ import RSCore
 
 	static func height(for width: CGFloat, cellData: TimelineCellData, appearance: TimelineCellAppearance) -> CGFloat {
 
-		let layout = TimelineCellLayout(width: width, height: 0.0, cellData: cellData, appearance: appearance)
+		let layout = TimelineCellLayout.layoutIncludingCoverageLine(width: width, height: 0.0, cellData: cellData, appearance: appearance)
 		return layout.height
 	}
 }
@@ -129,8 +139,11 @@ import RSCore
 
 		let iconSpace = showIcon ? appearance.iconSize.width + appearance.iconMarginRight : 0.0
 		let thumbnailSpace = thumbnailDimension > 0.0 ? thumbnailDimension + appearance.thumbnailMarginLeft : 0.0
-		let textBoxOriginX = appearance.cellPadding.left + appearance.unreadCircleDimension + appearance.unreadCircleMarginRight + iconSpace
-		let textBoxMaxX = floor(width - appearance.cellPadding.right - thumbnailSpace)
+		// Wireloom: the small thumbnail is beside the text on one side or the other.
+		let leadingThumbnailSpace = cellData.thumbnailIsLeading ? thumbnailSpace : 0.0
+		let trailingThumbnailSpace = thumbnailSpace - leadingThumbnailSpace
+		let textBoxOriginX = appearance.cellPadding.left + appearance.unreadCircleDimension + appearance.unreadCircleMarginRight + iconSpace + leadingThumbnailSpace
+		let textBoxMaxX = floor(width - appearance.cellPadding.right - trailingThumbnailSpace)
 		let textBoxWidth = floor(textBoxMaxX - textBoxOriginX)
 		let textBoxRect = NSRect(x: textBoxOriginX, y: appearance.cellPadding.top, width: textBoxWidth, height: 1000000)
 
@@ -252,16 +265,20 @@ import RSCore
 		}
 		r.size = appearance.iconSize
 		r.origin.x = appearance.cellPadding.left + appearance.unreadCircleDimension + appearance.unreadCircleMarginRight
-		r.origin.y = textBoxRect.origin.y + appearance.iconAdjustmentTop
+		r.origin.y = textBoxRect.origin.y // Wireloom: level with the top of the first line of text
 
 		return r
 	}
 
-	static func rectForThumbnail(_ appearance: TimelineCellAppearance, _ thumbnailDimension: CGFloat, _ originY: CGFloat, _ width: CGFloat) -> NSRect {
+	static func rectForThumbnail(_ appearance: TimelineCellAppearance, _ cellData: TimelineCellData, _ showIcon: Bool, _ thumbnailDimension: CGFloat, _ originY: CGFloat, _ width: CGFloat) -> NSRect {
 		if thumbnailDimension <= 0.0 {
 			return NSRect.zero
 		}
-		let originX = floor(width - appearance.cellPadding.right - thumbnailDimension)
+		var originX = floor(width - appearance.cellPadding.right - thumbnailDimension)
+		if cellData.thumbnailIsLeading {
+			let iconSpace = showIcon ? appearance.iconSize.width + appearance.iconMarginRight : 0.0
+			originX = appearance.cellPadding.left + appearance.unreadCircleDimension + appearance.unreadCircleMarginRight + iconSpace
+		}
 		return NSRect(x: originX, y: originY, width: thumbnailDimension, height: thumbnailDimension)
 	}
 

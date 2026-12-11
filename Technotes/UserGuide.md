@@ -1,0 +1,221 @@
+# Wireloom user guide
+
+Wireloom is a feed reader for Mac, iPhone and iPad. It is built on NetNewsWire and works the same way: you subscribe to feeds, and it shows you their articles. For subscribing to feeds, reading, accounts, themes and everything else the two apps share, see [NetNewsWire's help](https://netnewswire.com/help/).
+
+This guide covers what Wireloom adds:
+
+- **Stories**: articles from different feeds about the same event are grouped together.
+- **Lean labels**: each feed can carry a label on a five-point scale from Left to Right.
+- **Coverage Gaps**: stories that your sources on one side covered much less than the rest of your sources did.
+
+All three work on your device, from the feeds you chose. Wireloom does not add feeds for you and does not rate articles.
+
+## Stories
+
+When new articles arrive, Wireloom compares each one with recent articles from your other feeds. If it finds one about the same event, it puts the new article in that story. Otherwise the article starts a story of its own.
+
+How it decides:
+
+- It compares the headline and the opening of each article: the words they share, and the names they share (people, places, organisations).
+- It only compares articles from different feeds. Two articles from one feed are never grouped with each other directly.
+- It only compares articles in the same language, or where the language is unknown.
+- It only compares articles published within a set time of each other. This is the grouping window, three days unless you change it.
+- After each batch of new articles, stories that turn out to be about the same event are merged.
+
+A story with articles from two or more feeds is a **multi-source story**. Only these appear in the Stories list and get a coverage line.
+
+The grouping is automatic and can be wrong. It may put two different events together when their headlines share many words and names, or keep one event apart when outlets word it very differently. The thresholds were set using a test set of invented headlines, not measured on real feeds, so expect some mistakes.
+
+The first time Wireloom runs, it groups the articles you already have from inside the window. With a very large library it groups the newest 20,000 of them.
+
+### The Stories list
+
+In the sidebar, **Stories** lists one article for each multi-source story: the story's most recent article. Sorted by date, a story that is still growing stays near the top, and it shows as unread again when a new source covers it. Select it to read it; the other sources are in its Coverage section (see below).
+
+A row in Stories, and in Coverage Gaps, stands for the whole story, so it names no source and shows no source's icon. It shows the coverage line and the date together on one line (the coverage where a feed name would be, the date at the other end), the headline and the story's image:
+
+- The image comes from the feed's own data for the listed article, chosen the same way as the thumbnail in any other list. Nothing is fetched from the article's web page.
+- If that article has no image, Wireloom uses the first image among the story's other articles, most recent first. If none has one, the row has no image and the text uses the space.
+- Whether a row has a picture, and where, follows Settings > Timeline > Thumbnails, as in every list: see How rows look, below.
+
+The source is named where you read: at the top of the article, as always.
+
+### How rows look
+
+Three settings in Settings > Timeline decide what a row of the article list shows beside its text: **Thumbnails** (None, Small or Large), **Feed Icons** (Automatic, Always or Never) and **Feed Icon Size** (Small, 36 points; Medium, 48; Large, 76). On a new install Thumbnails is Small, Feed Icons is Automatic, and Feed Icon Size is Large on the Mac and Medium on iPhone and iPad.
+
+In ordinary lists (Today, All Unread, Starred, folders, search results and single feeds):
+
+- **Thumbnails None.** No pictures. With Feed Icons on Always or Automatic, the feed's logo is at the top left at the Feed Icon Size, level with the first line, and all the text is beside it. Otherwise the row is text only.
+- **Thumbnails Small.** The article's picture, 76 points square, is at the left, where a logo would be, from the top of the row, with all the text beside it. An article with no picture has its feed's logo in the same place, on a faint background, at the Feed Icon Size and never enlarged beyond what is sharp, so the text lines up from row to row. With Feed Icons on Never there is no stand-in, and such a row is text only.
+- **Thumbnails Small with Feed Icons Always.** The logo is at the top left at the Feed Icon Size, and the article's picture is at the right, directly under the date. A coverage line stops short of the picture.
+- **Thumbnails Large.** The picture is below the text, across the whole row, on a faint background. The feed's logo is at the top left only with Feed Icons on Always.
+
+Feed Icons on Automatic shows logos only when Thumbnails is None, in every list including a single feed's. With Always they show whatever Thumbnails is set to, and with Never they do not show at all.
+
+Stories and Coverage Gaps never show a logo. With Thumbnails on None a story row has no picture; with Small the story's picture is at the left with the text beside it; with Large it is below the text. A story with no picture in any source is text only.
+
+The Mac's column layout shows no pictures. At accessibility text sizes on iPhone and iPad a row is stacked: the logo, if the list shows logos, above the text, and the picture below it.
+
+### The coverage line
+
+In the article list, an article that belongs to a multi-source story gets one extra line under the feed name and date. In Stories and Coverage Gaps, which show no feed name, the same line sits on the date's line instead, in the feed name's place; in a narrow list its text is cut short so the date stays whole. The line has:
+
+- a coverage bar, with one segment for each lean position, sized by the number of sources at that position. Sources with no label are drawn as a hollow segment;
+- the number of sources;
+- for a story with an open coverage gap, while Coverage Gaps is unlocked, the gap symbol and the side, such as "◐ Right". It is the first thing to go when the line is short.
+
+In **Coverage Gaps** the line says the gap instead: one dot per source you follow on the thinner side, filled if it covered the story (a bar above 8 sources), then the side and its count, such as "Right 0 of 5". When there is room it adds a second thin side or the best-covered side ("· Left 4 of 6"). A gap that has since closed says "later". The side and the count are never cut short; at the largest text sizes the line is stacked under the date.
+
+The bar never relies on colour alone: the text beside it says the same thing, and VoiceOver reads it out.
+
+### The Coverage section
+
+Below an article that belongs to a multi-source story, Wireloom adds a **Coverage** section:
+
+- the coverage bar and a summary line;
+- the other sources, in Left, Center and Right columns, each with its headline. Sources with no label are listed under **No Label**;
+- a note when a side has no coverage, such as "No source you follow on the Right has covered this story."
+
+Select a source to open its article in Wireloom. The section uses your article theme's fonts and colours, so it works with every theme.
+
+What selecting a source does depends on the list you are in:
+
+- **In Stories and Coverage Gaps**, the source's article opens in the article pane and nothing else moves. The sidebar stays where it is, and the story's row stays selected with the same headline and image. The top of the article shows which source you are now reading, and its own Coverage section lists the other sources, including the one you came from, so you can go from source to source.
+- While you read another source this way, the commands for the article act on the article you are reading, not on the row: Reader View, Share, Open in Browser, Copy Article URL, Mark as Read or Unread, and Star. Opening a source marks its article as read. The row's unread dot and star still describe the row's own article.
+- Everything about the list carries on from the selected row: the arrow keys, Next Unread, and on iPhone and iPad the swipe to the previous or next article. Select another row to read another story. To go back to the row's own article, choose its source in the Coverage section, or select the row again (on the Mac, click it; on iPhone, go back to the list and tap it).
+- **In any other list**, such as Today or a feed, selecting a source goes to that article: it is selected in the list if the list has it, and otherwise Wireloom switches to the article's feed.
+
+If you quit while reading another source, the story's row is selected when you come back, with its own article.
+
+### Settings
+
+On the Mac, open Settings from the Wireloom menu (Command-comma) and choose Stories. On iPhone and iPad, open Settings > Stories.
+
+- **Group articles published within**: 1 day, 2 days, 3 days (the default), 5 days or 1 week. A longer window joins follow-up articles to the original story, but also joins more unrelated ones. Changing it regroups recent articles.
+- **Coverage gap sensitivity** and **Include Closed Gaps**: see Coverage Gaps below.
+- **Label Feeds**: opens Feed Lean Labels (see below).
+
+### The number on the icon
+
+**Badge Count** chooses the list whose unread items are counted on Wireloom's icon (the Dock icon on the Mac): Stories (the default), Coverage Gaps, Today or All Unread. It is in Settings > General, below Unread Counts. The list is counted even when it is hidden from the sidebar. With Stories chosen and no unread stories, there is no number. The Unread Counts setting still applies: if it hides counts, the icon shows none.
+
+## Lean labels
+
+A lean label says where a feed sits on a five-point scale: **Left**, **Lean Left**, **Center**, **Lean Right**, **Right**. A feed can also have no label.
+
+Labels describe a source's general reputation, not each article. They say nothing about whether a source is accurate. The scale is a US-style left-right scale, and it fits some outlets badly (for example libertarian or populist ones).
+
+### Suggested labels
+
+Wireloom comes with a starter list of about 85 well-known news outlets, each with a suggested position. When you subscribe to one of them, its feed gets that position as a **suggested** label. Wireloom matches the feed by the domain of its home page, or else of its feed address.
+
+- A suggestion is marked as such ("Suggested by Wireloom. Not confirmed yet.") until you confirm or change it.
+- A suggestion never replaces a label you set, and never comes back after you clear a label.
+- Feeds that are not on the list get no suggestion. Label them yourself if you want them counted.
+
+The list was compiled for Wireloom from each outlet's general public reputation, and the project owner reviewed it. It is a starting point you can disagree with. How it was made, and its limits, are in [SourceLeanSuggestions.md](SourceLeanSuggestions.md).
+
+### Setting a label
+
+- **One feed**: select the feed and open the inspector. On the Mac, choose a position in the lean control; a suggestion has a dashed outline until you confirm it. On iPhone and iPad, tap **Lean** and choose a position.
+- **All feeds**: open **Feed Lean Labels** from the Stories settings. It lists every feed with its label. You can confirm suggestions one at a time or with **Confirm All Suggestions**, change any label, or clear it.
+
+Coverage updates as soon as you change a label.
+
+### Labels, OPML and other devices
+
+Labels are stored on your device, in each account's feed settings. They are not sent to sync services (Feedbin, Feedly and the others) or to iCloud, so your other devices do not see them.
+
+To move labels to another device or account, export your subscriptions as OPML and import the file there. Wireloom writes each label into the OPML file as extra attributes (`wireloom_leanAxis`, `wireloom_leanPosition`, `wireloom_leanSource`). Other feed readers ignore them. On import, a label you set wins over a suggestion.
+
+If a sync service removes a feed and adds it back, the feed's settings are cleared, and its label goes with them.
+
+## Coverage Gaps
+
+Coverage Gaps compares each multi-source story with the sources **you** follow. For each side (Left, Center and Right; Left and Lean Left count as the left side, Lean Right and Right as the right side), it looks at how many of your labelled sources on that side were publishing at the time, and how many of them covered the story, and compares that with your sources on the other two sides together. A side that covered the story much less than the rest is a **coverage gap**, such as "Coverage Gap on the Right" or "Coverage Gap in the Center". Its strength is **Strong**, **Clear** or **Slight**.
+
+A Coverage Gap says something about **the feeds you follow**, not about the news media as a whole, and nothing about why a source did not cover a story. Wireloom waits 12 hours after a story's first report before calling a gap, needs at least 3 labelled sources on the story, and tests only a side with at least 2 of your sources publishing at the time. Feeds with no label are listed but not counted.
+
+### Unlocking Coverage Gaps
+
+Coverage Gaps compares sides, so it needs **2 labelled feeds on each of at least 2 sides**. Until then its list is replaced by an explanation with a chart of your feeds by side, what is missing, and **Label Feeds…** and **Add Feed…**. While it is locked there is no count, no gap marks anywhere in the app, and no badge. If you later drop below the bar (unsubscribing, relabelling), it locks again at once. Suggested labels count.
+
+**Your Feeds by Side** shows the same chart when Coverage Gaps is unlocked. Open it from the Coverage Gap panel, or from the Coverage Gaps item's context menu in the sidebar.
+
+### Finding out more about a gap
+
+- An article opened from **Coverage Gaps** starts with a gap card: the side, the strength, one sentence and a small chart. **Show Details** opens the Coverage Gap panel.
+- From any list, **Show Coverage Gap** opens the same panel: in the article's Coverage section, in a row's context menu (and as its VoiceOver action), and on the Mac in Article > Show Coverage Gap.
+
+The panel (a sheet on iPhone, a popover on iPad and the Mac) shows your sources on each side, when each side reported, the headlines by side, words and names one side used that the other did not, the sources that covered the story and the ones that have not, **Search for This Story**, and a footnote on what the comparison can and cannot say.
+
+With AI summaries on, **What the Coverage Emphasises** compares the coverage in one sentence. **Compare Coverage with AI** starts a story summary with that comparison, as Summarize Story does; it replaces a stored story summary that was written without one. Nothing is sent unless you press it, and the usual privacy rules for summaries apply.
+
+### Sensitivity and closed gaps
+
+**Coverage gap sensitivity** chooses which gaps are listed: **Low** lists strong gaps only; **Standard** (the default) clear and strong gaps; **High** also slight gaps, some of which can be chance.
+
+**Include Closed Gaps** (on by default) keeps a story in Coverage Gaps for a day after the thin side covers it, marked "later". Closed gaps never get the badge in other lists.
+
+## AI summaries (optional)
+
+Wireloom can summarize the article you are reading, or a whole story across its sources. A **Summarize** button sits in the article toolbar directly after Reader View, on the Mac, iPhone and iPad. It opens the **AI Summary** panel: a sheet on iPhone, a popover on iPad and the Mac.
+
+### Choosing how summaries are written
+
+You choose in the Stories settings (on the Mac, Wireloom > Settings > Stories; on iPhone and iPad, Settings > Stories), and the introduction asks you the first time:
+
+- **Local** (on this device). Wireloom loads each article's page from its own website, reads it in Reader View, and writes the summary on your device with Apple's on-device model. The text is not sent to any AI service, and there is no key and no cost. It needs a device that supports Apple Intelligence, running iOS 26, iPadOS 26 or macOS 26 or later; elsewhere the choice is dimmed, with the reason. Its summaries are plainer, and it reads at most 6 sources of a story.
+- **Claude** (your own Anthropic API key). When you press Summarize, Wireloom loads each article's page from its own website, reads it in Reader View, and sends that full text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize.
+- **Disabled.** No summaries. The Summarize button is hidden on iPhone and iPad and dimmed on the Mac, and the Coverage section has no summary link.
+
+Until you choose, Wireloom uses Local where the on-device model is ready and Claude elsewhere. Claude does nothing without a key.
+
+With Claude, the settings also show:
+
+- **Anthropic API Key.** Stored in the system keychain.
+- **Model for Stories** (Claude Opus 5.5 unless you change it) and **Model for Articles** (Claude Sonnet 5.5). More capable models write better summaries and cost more for each one.
+- **Reading Limits**: **Sources per Story** (2 to 20, normally 12), **Text per Source** and **Article Length**. Higher limits give fuller summaries and use more of your Anthropic credit. **Reset to Defaults** puts all three back.
+
+### Pressing Summarize
+
+- From **Stories** or **Coverage Gaps**, the panel opens on the **story** summary. From any other list (Today, All Unread, Starred, a feed, a folder, search results) it opens on the **article** summary.
+- If no summary is stored for that scope, writing starts at once. The panel first reads the page or pages, then shows the text as it is written. **Stop** cancels; while pages are still being read, nothing has been sent.
+- If a summary is stored, it is shown and nothing is sent. The Summarize button takes the accent colour when a summary exists for the article or its story.
+- When the article's story has two or more sources, the panel has an **Article | Story** switch. Switching only shows the other side; it never starts a summary. The other side has its own Summarize Article or Summarize Story button.
+- The setting **“Start Summarizing Immediately when the AI Summary button is pressed.”** (on unless you turn it off) decides whether the toolbar button starts writing. With it off, the panel opens and waits for you to press Summarize Article or Summarize Story. Opening an article never starts a summary.
+
+Other ways in, which name their scope and always start it when nothing is stored:
+
+- Mac: Article > **Summarize Article** (Command-Y) and **Summarize Story** (Shift-Command-Y); the same two in an article row's context menu.
+- iPhone and iPad: long-press the Summarize button, or an article row, for the same two commands; with a keyboard, Command-Y and Shift-Command-Y.
+- The first line of an article's Coverage section: **Summarize Story**, or **Show Story Summary** when one is stored.
+
+### What a summary shows
+
+- An **article summary**: one lead sentence, then **Key Points**.
+- A **story summary**: what happened, **Sources Agree**, **How Coverage Differs** with a row for each of Left, Center and Right that was read, and **Sources**, a list of the sources with their lean labels. Choosing a source opens its article.
+- The last lines say that AI wrote it, with which model, from what text, and when. AI summaries can contain mistakes.
+- Notices appear above a summary when it is out of date (a source joined the story, or the article was updated) with an **Update** button, and when some pages could not be read in full: a source then says **Excerpt only** (its feed excerpt was used) or **Not read** (it was left out).
+- The More menu has **Summarize Again**, **Copy Summary**, **Share Summary…** and **Stories Settings…**.
+
+Summaries are kept on your device. People who chose Claude in an earlier version are told once, before the first request, that summaries now send the full article text.
+
+## Reader view
+
+Reader view shows an article's full text from its web page, without the rest of the page. Turn it on with the Reader View button in the article toolbar (on the Mac, also Article > Show Reader View, Shift-Command-R). To use it for every article in a feed: on the Mac, choose "Always Use Reader View" in the feed's context menu, or tick "Always use Reader view" in the feed's inspector; on iPhone and iPad, turn on "Always Use Reader View" in the feed's Get Info screen.
+
+Wireloom finds the article on your device, with Mozilla's [Readability](https://github.com/mozilla/readability). It downloads only the article's web page, from the article's own site, and sends nothing to any other service. It works in every build of Wireloom; it needs no keys.
+
+It does not work for every page:
+
+- **Sites that build their pages with JavaScript.** Wireloom reads the page as the site sends it and does not run the site's scripts, so on these sites it finds no article. The Reader View button shows that it failed, and the article stays as the feed provided it.
+- **Paywalls and sign-ins.** Wireloom sends no cookies and is not signed in to the site, so it gets what a visitor who is not signed in gets: often only the opening paragraphs, or nothing.
+- **Very large pages** (over 8 MB), pages that are not web pages (such as PDFs), and pages that take longer than 45 seconds.
+
+When the reader view fails for a feed set to always use it, the article is shown as the feed provided it.
+
+## Privacy
+
+Stories, labels and Coverage Gaps are worked out on your device. See the [privacy policy](privacypolicy.markdown).

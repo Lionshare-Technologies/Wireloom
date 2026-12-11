@@ -23,9 +23,9 @@ enum AddCloudKitAccountError: LocalizedError, RecoverableError, Sendable {
 
 	var recoverySuggestion: String? {
 		#if os(macOS)
-		NSLocalizedString("Open System Settings to sign in to iCloud and turn on iCloud for NetNewsWire.", comment: "CloudKit account setup recovery suggestion")
+		NSLocalizedString("Open System Settings to sign in to iCloud and turn on iCloud for Wireloom.", comment: "CloudKit account setup recovery suggestion")
 		#else
-		NSLocalizedString("Open Settings to sign in to iCloud and turn on iCloud for NetNewsWire.", comment: "CloudKit account setup recovery suggestion")
+		NSLocalizedString("Open Settings to sign in to iCloud and turn on iCloud for Wireloom.", comment: "CloudKit account setup recovery suggestion")
 		#endif
 	}
 

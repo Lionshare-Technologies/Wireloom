@@ -3,10 +3,10 @@
 <!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
 
 <!-- declare the namespace for using XInclude so we can include the standard suite -->
-<dictionary title="NetNewsWire Terminology" xmlns:xi="http://www.w3.org/2003/XInclude">
+<dictionary title="Wireloom Terminology" xmlns:xi="http://www.w3.org/2003/XInclude">
 
     <suite name="Standard Suite" code="core" description="Subset of the Standard Suite.">
-        <access-group identifier="com.ranchero.NetNewsWire-Evergreen" access="rw"/>
+        <access-group identifier="io.lionsharetech.Wireloom" access="rw"/>
         <command name="delete" code="coredelo" description="Delete an object.">
             <cocoa class="NetNewsWire.NetNewsWireDeleteCommand"/>
             <direct-parameter type="specifier" description="The object(s) to delete."/>
@@ -52,10 +52,10 @@
         </class>
     </suite>
 
-    <suite name="NetNewsWire Suite" code="Geod" description="The NetNewsWire Application Suite.">
-        <access-group identifier="com.ranchero.NetNewsWire-Evergreen" access="rw"/>
+    <suite name="Wireloom Suite" code="Geod" description="The Wireloom Application Suite.">
+        <access-group identifier="io.lionsharetech.Wireloom" access="rw"/>
         <class name="application" code="capp"
-             description="NetNewsWire Application" inherits="application">
+             description="Wireloom Application" inherits="application">
              
              <!-- the name of the Cocoa class where we have provided the
               various accessor methods for our application class.  -->
@@ -235,7 +235,7 @@
             <property name="published date" code="PDat" type="date" access="r" description="date the article was published">
                 <cocoa key="datePublished"/>
             </property>
-            <property name="arrived date" code="ADat" type="date" access="r" description="date the article was seen by NetNewsWire">
+            <property name="arrived date" code="ADat" type="date" access="r" description="date the article was seen by Wireloom">
                 <cocoa key="dateArrived"/>
             </property>
             <property name="modified date" code="MDat" type="date" access="r" description="date the article was last modified">
@@ -264,7 +264,7 @@
     </suite>
 
     <suite name="Internet Suite" code="GURL" description="Standard Internet Suite.">
-        <access-group identifier="com.ranchero.NetNewsWire-Evergreen" access="rw"/>
+        <access-group identifier="io.lionsharetech.Wireloom" access="rw"/>
 
         <command name="open location" code="GURLGURL" description="opens the given url.">
             <direct-parameter type="text"/>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Wireloom app icon, flat cut for 32 px and below: upright page, three lines (Left, Center, Right), thick cable. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+	<rect width="256" height="256" fill="#1B2638"/>
+	<path d="M0 150H60" fill="none" stroke="#C9C4B8" stroke-width="16"/>
+	<rect x="46" y="134" width="26" height="32" rx="6" fill="#E9E3D5"/>
+	<rect x="64" y="40" width="132" height="176" rx="14" fill="#F6F3EC"/>
+	<rect x="84" y="60" width="92" height="26" rx="5" fill="#17202B"/>
+	<rect x="84" y="104" width="92" height="22" rx="11" fill="#1F4E9E"/>
+	<rect x="84" y="138" width="64" height="22" rx="11" fill="#A39F94"/>
+	<rect x="84" y="172" width="92" height="22" rx="11" fill="#B9560F"/>
+</svg>

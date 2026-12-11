@@ -23,11 +23,11 @@
         </customObject>
         <menu title="Main Menu" systemMenu="main" id="AYu-sK-qS6">
             <items>
-                <menuItem title="NetNewsWire" id="1Xt-HY-uBw">
+                <menuItem title="Wireloom" id="1Xt-HY-uBw">
                     <modifierMask key="keyEquivalentModifierMask"/>
-                    <menu key="submenu" title="NetNewsWire" systemMenu="apple" id="uQy-DD-JDr">
+                    <menu key="submenu" title="Wireloom" systemMenu="apple" id="uQy-DD-JDr">
                         <items>
-                            <menuItem title="About NetNewsWire" id="5kV-Vb-QxS">
+                            <menuItem title="About Wireloom" id="5kV-Vb-QxS">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="showCustomAboutPanel:" target="Voe-Tx-rLC" id="ZQV-QH-KmS"/>
@@ -51,7 +51,7 @@
                                 <menu key="submenu" title="Services" systemMenu="services" id="hz9-B4-Xy5"/>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="4je-JR-u6R"/>
-                            <menuItem title="Hide NetNewsWire" keyEquivalent="h" id="Olw-nP-bQN">
+                            <menuItem title="Hide Wireloom" keyEquivalent="h" id="Olw-nP-bQN">
                                 <connections>
                                     <action selector="hide:" target="-1" id="PnN-Uc-m68"/>
                                 </connections>
@@ -69,7 +69,7 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="kCx-OE-vgT"/>
-                            <menuItem title="Quit NetNewsWire" keyEquivalent="q" id="4sb-4s-VLi">
+                            <menuItem title="Quit Wireloom" keyEquivalent="q" id="4sb-4s-VLi">
                                 <connections>
                                     <action selector="terminate:" target="-1" id="Te7-pn-YzF"/>
                                 </connections>
@@ -540,6 +540,23 @@
                                     <action selector="toggleArticleExtractor:" target="-1" id="H3B-RR-1tB"/>
                                 </connections>
                             </menuItem>
+                            <menuItem isSeparatorItem="YES" id="Wl1-Sm-Sp1"/>
+                            <menuItem title="Summarize Article" keyEquivalent="y" id="Wl1-Sm-Art">
+                                <connections>
+                                    <action selector="summarizeArticle:" target="-1" id="Wl1-Ac-Art"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Summarize Story" keyEquivalent="Y" id="Wl1-Sm-Sty">
+                                <connections>
+                                    <action selector="summarizeStory:" target="-1" id="Wl1-Ac-Sty"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Show Coverage Gap" keyEquivalent="" id="Wl1-Gp-Shw">
+                                <connections>
+                                    <action selector="showCoverageGap:" target="-1" id="Wl1-Gp-Act"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem isSeparatorItem="YES" id="Wl1-Sm-Sp2"/>
                             <menuItem title="Open in Browser" keyEquivalent="" id="4iQ-1v-dTa">
                                 <connections>
                                     <action selector="openArticleInBrowser:" target="-1" id="KeH-ES-fpo"/>
@@ -687,7 +704,7 @@
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="Help" systemMenu="help" id="F2S-fz-NVQ">
                         <items>
-                            <menuItem title="NetNewsWire Help" keyEquivalent="?" id="FKE-Sm-Kum">
+                            <menuItem title="Wireloom Help" keyEquivalent="?" id="FKE-Sm-Kum">
                                 <connections>
                                     <action selector="showHelp:" target="Voe-Tx-rLC" id="WJP-8V-s4K"/>
                                 </connections>
@@ -716,12 +733,6 @@
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="openWebsite:" target="-1" id="rmL-lt-p8g"/>
-                                </connections>
-                            </menuItem>
-                            <menuItem title="NetNewsWire Forum" id="OKC-FV-V33">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="openDiscourse:" target="-1" id="pHL-0j-vVt"/>
                                 </connections>
                             </menuItem>
                             <menuItem title="Themes Gallery" id="TgL-mK-7pQ">

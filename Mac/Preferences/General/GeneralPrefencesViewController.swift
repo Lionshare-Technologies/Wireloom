@@ -17,6 +17,7 @@ final class GeneralPreferencesViewController: NSViewController {
 	@IBOutlet var showUnreadCountsButton: NSButton?
 	@IBOutlet var showUnreadCountDotButton: NSButton?
 	@IBOutlet var hideUnreadCountsButton: NSButton?
+	@IBOutlet var badgeCountPopup: NSPopUpButton? // Wireloom
 
 	convenience init() {
 		self.init(nibName: "GeneralPreferencesView", bundle: nil)
@@ -53,7 +54,21 @@ final class GeneralPreferencesViewController: NSViewController {
 		updateUnreadCountDisplayButtons()
 	}
 
+	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
+		updateBadgeCountPopup()
+	}
+
 	// MARK: - Actions
+
+	@IBAction func badgeCountPopUpDidChangeValue(_ sender: Any?) {
+		guard let rawValue = badgeCountPopup?.selectedItem?.representedObject as? String else {
+			return
+		}
+		guard let badgeCount = BadgeCount(rawValue: rawValue) else {
+			return
+		}
+		AppDefaults.badgeCount = badgeCount
+	}
 
 	@IBAction func unreadCountDisplaySettingDidChange(_ sender: NSButton) {
 		guard let unreadCountDisplay = UnreadCountDisplay(rawValue: sender.tag) else {
@@ -81,11 +96,28 @@ private extension GeneralPreferencesViewController {
 	func commonInit() {
 		NotificationCenter.default.addObserver(self, selector: #selector(applicationWillBecomeActive(_:)), name: NSApplication.willBecomeActiveNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
 	}
 
 	func updateUI() {
 		updateBrowserPopup()
 		updateUnreadCountDisplayButtons()
+		updateBadgeCountPopup()
+	}
+
+	/// Wireloom: the choices are the BadgeCount cases, in their order.
+	func updateBadgeCountPopup() {
+		guard let badgeCountPopup else {
+			return
+		}
+		badgeCountPopup.removeAllItems()
+		for badgeCount in BadgeCount.allCases {
+			let item = NSMenuItem(title: badgeCount.title, action: nil, keyEquivalent: "")
+			item.representedObject = badgeCount.rawValue
+			badgeCountPopup.menu?.addItem(item)
+		}
+		let selectedIndex: Int = badgeCountPopup.indexOfItem(withRepresentedObject: AppDefaults.badgeCount.rawValue)
+		badgeCountPopup.selectItem(at: selectedIndex)
 	}
 
 	func updateUnreadCountDisplayButtons() {

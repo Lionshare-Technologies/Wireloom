@@ -53,7 +53,7 @@ extension AppDelegate: AppDelegateAppleEvents {
         }
 
 		// Handle themes
-		if urlString.hasPrefix("netnewswire://theme/") {
+		if urlString.hasPrefix("wireloom://theme/") {
 			guard let comps = URLComponents(string: urlString),
 				  let queryItems = comps.queryItems,
 				  let themeURLString = queryItems.first(where: { $0.name == "url" })?.value else {
@@ -67,13 +67,13 @@ extension AppDelegate: AppDelegateAppleEvents {
 		}
 
 		// Ignore other netnewswire: URLs rather than treating them as feeds
-		if urlString.lowercased().hasPrefix("netnewswire:") {
+		if urlString.lowercased().hasPrefix("wireloom:") {
 			return
 		}
 
 		// Special case URL with specific scheme handler x-netnewswire-feed: intended to ensure we open
 		// it regardless of which news reader may be set as the default
-		let nnwScheme = "x-netnewswire-feed:"
+		let nnwScheme = "x-wireloom-feed:"
 		if urlString.hasPrefix(nnwScheme) {
 			urlString = urlString.replacingOccurrences(of: nnwScheme, with: "feed:")
 		}

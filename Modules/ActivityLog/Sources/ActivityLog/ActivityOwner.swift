@@ -21,7 +21,7 @@ public enum ActivityOwner: Sendable, Hashable {
 	public var displayName: String {
 		switch self {
 		case .app:
-			return "NetNewsWire"
+			return "Wireloom"
 		case .account(_, let displayName):
 			return displayName
 		case .feedFinder:

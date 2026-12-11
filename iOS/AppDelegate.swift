@@ -56,6 +56,7 @@ import Images
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(accountRefreshDidFinish(_:)), name: .AccountRefreshDidFinish, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
 	}
 
 	func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -96,9 +97,11 @@ import Images
 
 		UNUserNotificationCenter.current().delegate = self
 		UserNotificationManager.shared.start()
+		StoryCoordinator.shared.start()
 
 		ArticleThemesManager.shared.start()
 		NetworkMonitor.shared.start()
+		StoryIntroductionPresenter.shared.start() // Wireloom: the first-run introduction
 
 #if !SKIP_APP_GROUP_ACCESS
 		ExtensionContainersFile.shared.start()
@@ -136,7 +139,9 @@ import Images
 
 	private func updateBadge() {
 		assert(unreadCount == AccountManager.shared.unreadCount)
-		let badgeCount = AppDefaults.unreadCountDisplay == .count ? unreadCount : 0
+		// Wireloom: the badge counts the smart feed the Badge Count setting names.
+		let badgeUnreadCount: Int = SmartFeedsController.shared.badgeUnreadCount(for: AppDefaults.badgeCount, allUnreadCount: unreadCount)
+		let badgeCount: Int = AppDefaults.unreadCountDisplay == .count ? badgeUnreadCount : 0
 		UNUserNotificationCenter.current().setBadgeCount(badgeCount)
 	}
 
@@ -145,6 +150,8 @@ import Images
 	@objc func unreadCountDidChange(_ note: Notification) {
 		if note.object is AccountManager {
 			unreadCount = AccountManager.shared.unreadCount
+		} else if note.object is SmartFeed, SmartFeedsController.shared.isBadgeFeed(note.object, for: AppDefaults.badgeCount) {
+			updateBadge()
 		}
 	}
 
@@ -153,6 +160,10 @@ import Images
 	}
 
 	@objc func handleUnreadCountDisplaySettingDidChange(_ notification: Notification) {
+		updateBadge()
+	}
+
+	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
 		updateBadge()
 	}
 
@@ -319,6 +330,14 @@ private extension AppDelegate {
 			if AccountManager.shared.refreshInProgress || isSyncArticleStatusRunning || WidgetDataEncoder.shared?.isRunning ?? false {
 				Self.logger.info("Waiting for sync to finish…")
 				try? await Task.sleep(for: .seconds(1))
+			} else if StoryCoordinator.shared.isBusy {
+				// Wireloom: the articles just downloaded are not grouped into stories yet, so a
+				// Stories or Coverage Gaps badge would be stale. Bounded by the same background
+				// task as the rest of this wait: its expiration cancels this task.
+				Self.logger.info("Waiting for stories to be grouped.")
+				await StoryCoordinator.shared.waitUntilIdle()
+				// The story lists count their unread articles a moment after the stories change.
+				try? await Task.sleep(for: .seconds(1))
 			} else {
 				Self.logger.info("Refresh progress complete.")
 				return true
@@ -391,7 +410,7 @@ private extension AppDelegate {
 	/// Register all background tasks.
 	nonisolated func registerBackgroundTasks() {
 		// Register background feed refresh.
-		BGTaskScheduler.shared.register(forTaskWithIdentifier: "com.ranchero.NetNewsWire.FeedRefresh", using: nil) { task in
+		BGTaskScheduler.shared.register(forTaskWithIdentifier: "io.lionsharetech.Wireloom.FeedRefresh", using: nil) { task in
 			self.performBackgroundFeedRefresh(with: task as! BGAppRefreshTask)
 		}
 	}
@@ -404,7 +423,7 @@ private extension AppDelegate {
 		backgroundTaskDispatchQueue.async {
 			do {
 				let earliestBeginInterval: TimeInterval = 60 * 60
-				let request = BGAppRefreshTaskRequest(identifier: "com.ranchero.NetNewsWire.FeedRefresh")
+				let request = BGAppRefreshTaskRequest(identifier: "io.lionsharetech.Wireloom.FeedRefresh")
 				request.earliestBeginDate = Date(timeIntervalSinceNow: earliestBeginInterval)
 				try BGTaskScheduler.shared.submit(request)
 			} catch {

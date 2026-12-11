@@ -68,7 +68,7 @@ private extension FeedIconDownloader {
 		guard let iconURL = feed.iconURL else {
 			return nil
 		}
-		if SpecialCase.urlStringContainSpecialCase(feed.url, SpecialCase.hostNamesWithoutFeedOrHomePageIcons) || SpecialCase.urlStringContainSpecialCase(feed.url, feedURLSubstringsToIgnoreFeedIconURL) {
+		if SpecialCase.skipsIcon(feedURL: feed.url, iconOrHomePageURL: iconURL) || SpecialCase.urlStringContainSpecialCase(feed.url, feedURLSubstringsToIgnoreFeedIconURL) {
 			return nil
 		}
 		return sanitizedIconURL(iconURL)

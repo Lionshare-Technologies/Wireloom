@@ -163,7 +163,7 @@ extension Feed: @retroactive PasteboardWriterOwner {
 	private let feed: Feed
 	static let feedUTI = "com.ranchero.feed"
 	static let feedUTIType = NSPasteboard.PasteboardType(rawValue: feedUTI)
-	static let feedUTIInternal = "com.ranchero.NetNewsWire-Evergreen.internal.feed"
+	static let feedUTIInternal = "io.lionsharetech.Wireloom.internal.feed"
 	static let feedUTIInternalType = NSPasteboard.PasteboardType(rawValue: feedUTIInternal)
 
 	var containerID: ContainerIdentifier?

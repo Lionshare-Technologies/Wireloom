@@ -1,71 +1,57 @@
-# NetNewsWire Privacy Policy
+# Wireloom Privacy Policy
 
-This policy describes the information Brent Simmons may receive from NetNewsWire users and how that information is handled.
+Wireloom is a feed reader for Mac, iPhone and iPad, built on NetNewsWire. This policy says what data the app handles and where it goes.
 
-There are two things we do:
+The short version: Wireloom keeps your data on your device. The people who make Wireloom do not receive any of it.
 
-* We gather crash logs from NetNewsWire users who opt in.
-* We log traffic to our website, which we view in aggregate.
+## What the makers of Wireloom receive
 
-In other words, we don’t want any private information. We really, really don’t — it’s of zero use to us and it would be a burden to have to store it securely.
+Nothing. Wireloom has no accounts, no analytics, no advertising and no tracking. It does not send crash reports or usage data to anyone. It does not check a server for updates.
 
-But we do want to do two things: 1) identify and fix crashing bugs, and 2) find out how many people are visiting our website and see which pages are more or less popular.
+The Mac app includes a crash-reporting library inherited from NetNewsWire. If the app crashes, the library may save a crash report on your Mac. Wireloom never sends it anywhere.
 
-Details on these, and other privacy topics, are below.
+If you install Wireloom from the App Store or through TestFlight, and you allow your device to share analytics with app developers, Apple may pass crash reports and usage statistics to the developer. That sharing is Apple's, and you turn it on or off in your device's privacy settings.
 
-## Crash Logs
+## What stays on your device
 
-If you opt in to sending crash logs, we will have a copy of your crash logs.
+- Your subscriptions, articles, read and starred status, and settings.
+- Stories, lean labels and Coverage Gaps. Grouping articles into stories, and working out coverage, happens on your device.
+- Lean labels are stored with each account's feed settings, on this device only.
 
-* If you’re using an App Store version of the app, and you opt in with Apple, then Apple has a copy and we have a copy.
-* If you’re using a Mac version downloaded directly from us, and you opt in, then it’s just us.
+## Where the app connects
 
-When NetNewsWire for Mac sends a crash log directly to us, it sends only the text of the crash log. No additional information, such as email address, is sent (though our website logging system — see below — will record some information, including time and IP address).
+Wireloom connects to other servers only to do what you asked:
 
-Crash logs are stored privately and are kept confidential.
+- **Feeds.** To refresh, the app downloads each feed you subscribe to from that feed's server. It also downloads feed icons, and images in articles, from the sites they come from. Those servers see your IP address and the app's user agent, which names Wireloom. On first launch the app subscribes you to one feed, the NetNewsWire Blog (netnewswire.blog), which you can delete.
+- **Article content.** Articles are shown as web pages. Some feeds include images or embedded content that load from third-party sites, which may count views. See those sites' privacy policies.
+- **Sync services.** If you add an account with a sync service (such as Feedbin, Feedly, Inoreader, NewsBlur, Miniflux, FreshRSS or another Reader API service), the app sends that service what it needs to sync: your sign-in details, your subscriptions and your read and starred status. Lean labels are not sent. That service's privacy policy applies.
+- **iCloud.** If you add an iCloud account, your subscriptions and statuses are stored in your iCloud account with Apple. Apple's privacy policy applies. (Builds made without a paid Apple developer account do not offer iCloud.)
+- **Reader view.** When you turn on reader view for an article, or open an article from a feed set to always use it, the app downloads that article's web page from the article's own address, following any redirects the site sends, and finds the article's text on your device with Mozilla's Readability. Only that site is contacted: none of the page's images, scripts or other resources are downloaded at this step, no cookies are sent or kept, and nothing is sent to Wireloom or any other service. The site sees your IP address and a browser-style user agent that names Wireloom, as when you open the article in a browser. The reader view then shows the article like any other, so images in it load from the sites they come from (see Article content).
+- **Links you open.** Help menu items, and links in articles, open in your web browser.
 
-However, we may make all or significant parts of a crash log available publicly when there‘s no personal identification in that part of the crash log.
+## AI summaries
 
-We might make all of a crash log available (again, if there’s no personal identification), or just part — something like this:
+Wireloom can summarize the article you are reading, or a whole story across its sources. In the Stories settings you choose how: **Local**, **Claude** or **Disabled**. Until you choose, Wireloom uses Local on a device whose on-device model is ready to use, and Claude on any other device. That preselected choice sends nothing by itself: a summary is made only when you press Summarize (the toolbar button, or a command or link named Summarize Article or Summarize Story), and Claude also needs your own API key, which Wireloom does not have until you enter it. Opening an article never starts a summary.
 
-	Thread 0 Crashed:: Dispatch queue: com.apple.main-thread
-	0   libsystem_secinit.dylib       	0x00007fff6c06689f _libsecinit_setup_secinitd_client + 1393
-	1   libsystem_secinit.dylib       	0x00007fff6c0662cd _libsecinit_initialize_once + 13
-	2   libdispatch.dylib             	0x00007fff6be17dcf _dispatch_client_callout + 8
-	3   libdispatch.dylib             	0x00007fff6be19515 _dispatch_once_callout + 20
-	4   libsystem_secinit.dylib       	0x00007fff6c0662be _libsecinit_initializer + 79
-	5   libSystem.B.dylib             	0x00007fff692639d4 libSystem_initializer + 136
+- **Reading the pages.** With Local and with Claude, when you press Summarize the app downloads the article's web page from the article's own address and finds its text on your device, exactly as reader view does (see Reader view above). For a story summary it does this for one article from each source, up to 12 by default and up to 20 if you raise the limit, so it loads publishers' pages that you have not opened yourself. Each site sees your IP address and a browser-style user agent that names Wireloom. With Low Data Mode on, no pages are loaded and the feed's own text is used.
+- **Local.** The summary is written on your device by Apple's on-device model (part of Apple Intelligence, on devices and system versions that have it). The text of the pages, with source names and lean labels, is given to the model on the device and is not sent to any AI service. If the on-device model cannot be used, Wireloom tells you why and makes no summary. It never uses Claude instead.
+- **Claude.** Nothing is sent to Anthropic until you have entered your own Anthropic API key and you press Summarize. The app then sends the full reader text of the article, or of each source's article for a story, with headlines, source names and your lean labels for them, to Anthropic's API, using your API key. For a story with a coverage gap, the request also says how many of your sources on each side covered it, as counts only (for example, 0 of 3 Center sources); Compare Coverage with AI in the Coverage Gap panel sends this same story summary request. The Reading Limits in the Stories settings cap how much text is sent. What you send is covered by your agreement with Anthropic and by Anthropic's privacy policy. Usage is billed to your API account. If you chose Claude in an earlier version, which sent only headlines and excerpts, Wireloom tells you about this change once before the first request.
+- **Disabled.** No summaries are made, no pages are loaded for them, and nothing is sent.
 
-This is entirely for the purpose of fixing crashing bugs.
+Your API key is stored in the system keychain on your device. Summaries are kept on your device, each with a note of what wrote it and from which sources, so an article or story is not summarised again unless you ask for a new summary.
 
-## Website Logging
+## Exporting and deleting your data
 
-Visits to our website — including downloads of the app and of our RSS feeds (including the app-update feed) — are logged via a standard logging mechanism, and this includes IP addresses.
+You can export your subscriptions, with their lean labels, as an OPML file at any time. Deleting the app deletes its data from your device. Data held by a sync service or by iCloud is managed in that service.
 
-Our website logs are confidential and stored privately.
+## Children
 
-We look at the logs in aggregate — for instance, to find how many times NetNewsWire was downloaded on a given day.
+Wireloom does not collect data from anyone, including children.
 
-## Other topics
+## Changes
 
-### No Cookies, JavaScript, Trackers, Ads
+This policy is kept in the Wireloom repository at `Technotes/privacypolicy.markdown`, where every change to it is recorded.
 
-Neither netnewswire.com nor inessential.com (Brent’s blog) use any cookies, JavaScript, or trackers, and they do not display any ads.
+## Questions
 
-### Related sites
-
-The [NetNewsWire GitHub repository](https://github.com/Ranchero-Software/NetNewsWire) does use cookies and JavaScript, because that’s how GitHub works. The repository, including the issue tracker and anything you post there, is public. See [GitHub’s privacy policy](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for more information.
-
-The [NetNewsWire Discourse forum](https://discourse.netnewswire.com/) also uses cookies and JavaScript, because that’s how Discourse works. The group is public: anyone may join. (TODO: create a privacy policy for the Discourse forum. Short version: it’s membership-based, which means you have to create an account, and it collects information that it needs for functionality. It’s hosted by us, which means nobody else has access to that data. And we don’t use it for anything else and never would.)
-
-Posting to the GitHub repository and joining the Discourse forum are optional, opt-in activities.
-
-### Content in NetNewsWire
-
-NetNewsWire displays HTML that comes from feeds from other sites. Some of these sites may do some kind of analytics so that, for instance, they can count how many times a given article in an RSS feed has been read. Refer to the privacy policies of the individual sites for more information.
-
-## Questions or comments
-
-If you have questions or comments about this privacy policy, please contact Brent Simmons on the [NetNewsWire forum](https://discourse.netnewswire.com/) or on [Mastodon](https://indieweb.social/@brentsimmons).
-
-This [policy](https://github.com/brentsimmons/NetNewsWire/blob/master/Technotes/privacypolicy.markdown) is stored in the NetNewsWire GitHub repository, where you can track any changes we might make.
+Open an issue at https://github.com/friedITguy/Wireloom/issues.

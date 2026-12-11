@@ -170,6 +170,10 @@ private extension KeyboardManager {
 		let toggleReaderView = NSLocalizedString("Toggle Reader View", comment: "Toggle Reader View")
 		keys.append(KeyboardManager.createKeyCommand(title: toggleReaderView, action: "toggleReaderView:", input: "r", modifiers: [.command, .shift]))
 
+		// Wireloom: the AI Summary commands. They do nothing while summaries are Disabled.
+		keys.append(KeyboardManager.createKeyCommand(title: StorySummaryStrings.summarizeArticleTitle, action: "summarizeArticle:", input: "y", modifiers: [.command]))
+		keys.append(KeyboardManager.createKeyCommand(title: StorySummaryStrings.summarizeStoryTitle, action: "summarizeStory:", input: "y", modifiers: [.command, .shift]))
+
 		return keys
 	}
 

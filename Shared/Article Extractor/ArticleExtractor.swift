@@ -7,8 +7,6 @@
 //
 
 import Foundation
-import Account
-import Secrets
 
 public enum ArticleExtractorState: Sendable {
     case ready
@@ -23,6 +21,8 @@ public enum ArticleExtractorState: Sendable {
 	func articleExtractionDidComplete(extractedArticle: ExtractedArticle)
 }
 
+/// Wireloom: the reader view extracts articles on the device with Mozilla Readability
+/// (see `ReaderViewExtraction`), instead of sending article links to Feedbin's parser.
 @MainActor final class ArticleExtractor {
 	let articleLink: String
 	let delegate: ArticleExtractorDelegate
@@ -30,99 +30,59 @@ public enum ArticleExtractorState: Sendable {
 
 	var state = ArticleExtractorState.ready
     private let url: URL
-	private var dataTask: URLSessionDataTask?
+	private var extraction: ReaderViewExtraction?
 
 	public init?(_ articleLink: String, delegate: ArticleExtractorDelegate) {
+		guard let pageURL = ArticleExtractor.pageURL(forArticleLink: articleLink) else {
+			return nil
+		}
 		self.articleLink = articleLink
 		self.delegate = delegate
-
-		let clientURL = "https://extract.feedbin.com/parser"
-		let username = SecretKey.mercuryClientID
-		let articleLinkToUse = ArticleExtractor.specialCaseExtractionLink(for: articleLink) ?? articleLink
-		let signature = articleLinkToUse.hmacUsingSHA1(key: SecretKey.mercuryClientSecret)
-
-		if let base64URL = ArticleExtractor.base64URLEncodedString(articleLinkToUse) {
-			let fullURL = "\(clientURL)/\(username)/\(signature)?base64_url=\(base64URL)"
-			if let url = URL(string: fullURL) {
-				self.url = url
-				return
-			}
-		}
-
-		return nil
+		self.url = pageURL
     }
 
 	public func process() {
 
         state = .processing
 
-		dataTask = URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
-			Task { @MainActor in
-				guard let self else {
-					return
-				}
-				guard self.state != .cancelled else {
-					return
-				}
-
-				if let error = error {
-					self.state = .failedToParse
-					DispatchQueue.main.async {
-						self.delegate.articleExtractionDidFail(with: error)
-					}
-					return
-				}
-
-				guard let data = data else {
-					self.state = .failedToParse
-					DispatchQueue.main.async {
-						self.delegate.articleExtractionDidFail(with: URLError(.cannotDecodeContentData))
-					}
-					return
-				}
-
-				do {
-					let decoder = JSONDecoder()
-					decoder.dateDecodingStrategy = .iso8601
-					let decodedArticle = try decoder.decode(ExtractedArticle.self, from: data)
-
-					Task { @MainActor in
-						self.article = decodedArticle
-						if decodedArticle.content == nil {
-							self.state = .failedToParse
-							self.delegate.articleExtractionDidFail(with: URLError(.cannotDecodeContentData))
-						} else {
-							self.state = .complete
-							self.delegate.articleExtractionDidComplete(extractedArticle: decodedArticle)
-						}
-					}
-				} catch {
-					self.state = .failedToParse
-					Task { @MainActor in
-						self.delegate.articleExtractionDidFail(with: error)
-					}
-				}
-			}
+		let readerViewExtraction = ReaderViewExtraction(url: url) { [weak self] result in
+			self?.extractionDidFinish(result)
 		}
-
-        dataTask!.resume()
+		extraction = readerViewExtraction
+		readerViewExtraction.start()
     }
 
 	public func cancel() {
 		state = .cancelled
-		dataTask?.cancel()
+		extraction?.cancel()
+		extraction = nil
 	}
 
-	/// Base64URL encoding, as required by Feedbin’s `base64_url` parameter.
-	// TODO: When the deployment target reaches macOS/iOS 26.4, use `base64EncodedString(options: .base64URLAlphabet)`.
-	static func base64URLEncodedString(_ string: String) -> String? {
-		string.data(using: .utf8)?.base64EncodedString()
-			.replacingOccurrences(of: "+", with: "-")
-			.replacingOccurrences(of: "/", with: "_")
+	/// The page the reader view downloads for an article link, with the
+	/// site-specific adjustments applied. Nil for a link that is not http or https.
+	static func pageURL(forArticleLink articleLink: String) -> URL? {
+		let articleLinkToUse = specialCaseExtractionLink(for: articleLink) ?? articleLink
+		return ArticlePageDownloader.pageURL(for: articleLinkToUse)
 	}
 }
 
 private extension ArticleExtractor {
+
+	func extractionDidFinish(_ result: Result<ExtractedArticle, any Error>) {
+		extraction = nil
+		guard state == .processing else {
+			return
+		}
+		switch result {
+		case .success(let extractedArticle):
+			article = extractedArticle
+			state = .complete
+			delegate.articleExtractionDidComplete(extractedArticle: extractedArticle)
+		case .failure(let error):
+			state = .failedToParse
+			delegate.articleExtractionDidFail(with: error)
+		}
+	}
 
 	/// Returns a URL string optimized for extraction, applying site-specific transformations where needed.
 	static func specialCaseExtractionLink(for articleLink: String) -> String? {

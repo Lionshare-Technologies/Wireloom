@@ -10,7 +10,7 @@
 	<false/>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.ranchero.NetNewsWire.FeedRefresh</string>
+		<string>io.lionsharetech.Wireloom.FeedRefresh</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
@@ -32,7 +32,7 @@
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLName</key>
-			<string>com.ranchero.NetNewsWire-Evergreen.iOS.feed</string>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).feed</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>feed</string>
@@ -43,10 +43,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>CFBundleURLName</key>
-			<string>com.ranchero.NetNewsWire-Evergreen.iOS</string>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>netnewswire</string>
+				<string>wireloom</string>
 			</array>
 		</dict>
 	</array>
@@ -218,8 +218,8 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
 	<key>UserAgent</key>
-	<string>NetNewsWire (RSS Reader; https://netnewswire.com/)</string>
+	<string>Wireloom (RSS Reader; https://github.com/friedITguy/Wireloom)</string>
 	<key>UserAgentExtended</key>
-	<string>NetNewsWire (RSS Reader; https://netnewswire.com/; [platform]; [version] ([build]))</string>
+	<string>Wireloom (RSS Reader; https://github.com/friedITguy/Wireloom; [platform]; [version] ([build]))</string>
 </dict>
 </plist>

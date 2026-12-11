@@ -152,16 +152,26 @@ struct MainTimelineDefaultCellLayout: MainTimelineCellLayout {
 
 		currentPoint.x += Self.unreadCircleDimension + Self.unreadCircleMarginRight
 
+		// Wireloom: the logo’s top is the top of the row’s content, level with the top of the first line of text.
+		let iconRect: CGRect
 		if cellData.showIcon {
-			self.iconImageRect = Self.rectForIconView(currentPoint, iconSize: cellData.iconSize)
-			currentPoint.x = self.iconImageRect.maxX + Self.iconMarginRight
+			iconRect = CGRect(origin: currentPoint, size: cellData.iconSize.size)
+			currentPoint.x = iconRect.maxX + Self.iconMarginRight
 		} else {
-			self.iconImageRect = CGRect.zero
+			iconRect = CGRect.zero
 		}
 
 		let rightEdge = width - (Self.cellPadding.right + insets.right)
 		let showsSmallThumbnail = cellData.showThumbnail && cellData.thumbnailsDisplay == .small
-		let smallThumbnailSpace = showsSmallThumbnail ? Self.thumbnailDimension + Self.thumbnailMarginLeft : 0
+		// Wireloom: a small thumbnail is either on the leading side, where a logo would be, from the top of the row, with all
+		// of the text beside it, or on the trailing side, directly below the feed name and date line. TimelineRowLayout decides which.
+		let showsLeadingSmallThumbnail = showsSmallThumbnail && cellData.thumbnailIsLeading
+		var leadingThumbnailRect = CGRect.zero
+		if showsLeadingSmallThumbnail {
+			leadingThumbnailRect = CGRect(x: currentPoint.x, y: currentPoint.y, width: Self.thumbnailDimension, height: Self.thumbnailDimension)
+			currentPoint.x = leadingThumbnailRect.maxX + Self.thumbnailMarginLeft
+		}
+		let smallThumbnailSpace = showsSmallThumbnail && !showsLeadingSmallThumbnail ? Self.thumbnailDimension + Self.thumbnailMarginLeft : 0
 		let textAreaWidth = rightEdge - currentPoint.x - smallThumbnailSpace
 		self.separatorRect = CGRect(x: currentPoint.x, y: 0, width: rightEdge - currentPoint.x, height: 0)
 
@@ -176,6 +186,7 @@ struct MainTimelineDefaultCellLayout: MainTimelineCellLayout {
 			starRect.origin.y = floor(dateRect.midY - (starRect.height / 2.0))
 		}
 		let titleOriginY = currentPoint.y
+		self.iconImageRect = iconRect
 
 		let (titleRect, numberOfLinesForTitle) = Self.rectForTitle(cellData, currentPoint, textAreaWidth)
 		self.titleRect = titleRect
@@ -203,7 +214,9 @@ struct MainTimelineDefaultCellLayout: MainTimelineCellLayout {
 
 		let textMaxY = [self.titleRect, self.summaryRect, self.feedNameRect, self.dateRect].maxY()
 
-		if showsSmallThumbnail {
+		if showsLeadingSmallThumbnail {
+			self.thumbnailRect = leadingThumbnailRect
+		} else if showsSmallThumbnail {
 			// Right side, top aligned with the title. The cell grows if needed to fit it.
 			self.thumbnailRect = CGRect(x: rightEdge - Self.thumbnailDimension, y: titleOriginY, width: Self.thumbnailDimension, height: Self.thumbnailDimension)
 		} else if cellData.showThumbnail && cellData.thumbnailsDisplay == .large {

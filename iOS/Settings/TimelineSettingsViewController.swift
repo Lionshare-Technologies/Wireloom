@@ -300,7 +300,8 @@ private extension TimelineSettingsViewController {
 											 thumbnailsDisplay: AppDefaults.timelineThumbnailsDisplay,
 											 fadesReadArticles: AppDefaults.timelineFadeReadArticles,
 											 feedNameAndDateAboveTitle: AppDefaults.timelineFeedNameAndDateAboveTitle,
-											 showsFullTitles: AppDefaults.timelineShowFullTitles)
+											 showsFullTitles: AppDefaults.timelineShowFullTitles,
+											 thumbnailIsLeading: !section.showsFeedIcon) // Wireloom: with no logo, the small thumbnail takes its place
 		cell.isPreview = true
 		return cell
 	}

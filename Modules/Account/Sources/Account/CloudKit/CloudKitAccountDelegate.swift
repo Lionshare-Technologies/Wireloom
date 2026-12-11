@@ -112,7 +112,7 @@ enum CloudKitAccountDelegateError: LocalizedError, Sendable {
 
 	nonisolated static func makeContainer() -> CKContainer {
 		let orgID = Bundle.main.object(forInfoDictionaryKey: "OrganizationIdentifier") as! String
-		return CKContainer(identifier: "iCloud.\(orgID).NetNewsWire")
+		return CKContainer(identifier: "iCloud.\(orgID).Wireloom")
 	}
 
 	/// False when there’s no iCloud account, the account is restricted, or iCloud is turned off for this app.

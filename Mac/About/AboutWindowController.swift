@@ -60,44 +60,134 @@ private extension AboutWindowController {
 		versionLabel.stringValue = versionString
 
 		// Copyright
-		let copyrightText = Bundle.main.infoDictionary!["NSHumanReadableCopyright"] as! String
-		let copyrightAttributedString = NSMutableAttributedString(string: copyrightText)
-		let copyrightFullRange = NSRange(location: 0, length: copyrightAttributedString.length)
-
-		let paragraphStyle = NSMutableParagraphStyle()
-		paragraphStyle.alignment = .center
-		copyrightAttributedString.addAttribute(.paragraphStyle, value: paragraphStyle, range: copyrightFullRange)
-		copyrightAttributedString.addAttribute(.foregroundColor, value: NSColor.secondaryLabelColor, range: copyrightFullRange)
-		copyrightAttributedString.addAttribute(.font, value: NSFont.preferredFont(forTextStyle: .subheadline), range: copyrightFullRange)
-
-		if let nameRange = copyrightText.range(of: "Brent Simmons") {
-			let nsRange = NSRange(nameRange, in: copyrightText)
-			let url = URL(string: "https://inessential.com/")!
-			copyrightAttributedString.addAttribute(.link, value: url, range: nsRange)
-		}
-
-		copyrightLabel.textStorage?.setAttributedString(copyrightAttributedString)
+		copyrightLabel.textStorage?.setAttributedString(copyrightAttributedString())
 
 		// Credits
-		if let creditsURL = Bundle.main.url(forResource: "Credits", withExtension: "rtf"),
-		   let creditsData = try? Data(contentsOf: creditsURL),
-		   let attributedString = try? NSAttributedString(data: creditsData, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil) {
-			creditsTextView.textStorage?.setAttributedString(attributedString)
-		} else {
-			creditsTextView.string = "Credits not available."
-		}
-
-		let fullRange = NSRange(location: 0, length: creditsTextView.string.utf16.count)
-		let leadingParagraphStyle = NSMutableParagraphStyle()
-		leadingParagraphStyle.alignment = .left
-		creditsTextView.textStorage?.addAttribute(.paragraphStyle, value: leadingParagraphStyle, range: fullRange)
+		creditsTextView.textStorage?.setAttributedString(creditsAttributedString())
 
 		// URL
-		let url = URL(string: "https://netnewswire.com/")!
-		let attributedString = NSMutableAttributedString(string: "netnewswire.com")
-		attributedString.addAttribute(.link, value: url, range: NSRange(location: 0, length: attributedString.length))
+		let attributedString = NSMutableAttributedString(string: WireloomAbout.repositoryTitle)
+		if let url = URL(string: WireloomAbout.repositoryURLString) {
+			attributedString.addAttribute(.link, value: url, range: NSRange(location: 0, length: attributedString.length))
+		}
 		attributedString.addAttribute(.foregroundColor, value: NSColor.systemBlue, range: NSRange(location: 0, length: attributedString.length))
 		attributedString.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: NSRange(location: 0, length: attributedString.length))
 		websiteLabel.attributedStringValue = attributedString
+	}
+}
+
+// MARK: - Wireloom
+
+private extension AboutWindowController {
+
+	/// The left column of a credit row ends here, and the right column starts.
+	static let creditColumnLocation: CGFloat = 84
+
+	static var creditsFont: NSFont {
+		NSFont.systemFont(ofSize: NSFont.smallSystemFontSize + 1)
+	}
+
+	static var creditsBoldFont: NSFont {
+		NSFont.boldSystemFont(ofSize: NSFont.smallSystemFontSize + 1)
+	}
+
+	/// “Copyright © 2026 Lionshare Technologies LLC”, centered under the icon.
+	func copyrightAttributedString() -> NSAttributedString {
+		let paragraphStyle = NSMutableParagraphStyle()
+		paragraphStyle.alignment = .center
+		let attributes: [NSAttributedString.Key: Any] = [
+			.paragraphStyle: paragraphStyle,
+			.foregroundColor: NSColor.secondaryLabelColor,
+			.font: NSFont.preferredFont(forTextStyle: .subheadline)
+		]
+		return NSAttributedString(string: WireloomAbout.copyrightLine(), attributes: attributes)
+	}
+
+	/// The credits, the dedication, NetNewsWire’s copyright notice and the Licenses link.
+	func creditsAttributedString() -> NSAttributedString {
+		let credits = NSMutableAttributedString()
+		credits.append(headingLine(WireloomAbout.creditsTitle))
+		credits.append(creditRow(label: WireloomAbout.forkedFromLabel, linkTitle: WireloomAbout.netNewsWireName, urlString: WireloomAbout.netNewsWireURLString, suffix: WireloomAbout.netNewsWireAuthorSuffix))
+		credits.append(creditRow(label: WireloomAbout.readerViewLabel, linkTitle: WireloomAbout.readabilityName, urlString: WireloomAbout.readabilityURLString, suffix: WireloomAbout.readabilityAuthorSuffix))
+		credits.append(textLine(""))
+		credits.append(headingLine(WireloomAbout.dedicationTitle))
+		credits.append(quoteLine(WireloomAbout.dedicationQuote))
+		credits.append(textLine(WireloomAbout.dedicationQuoteAttribution, color: NSColor.secondaryLabelColor))
+		credits.append(textLine(""))
+		credits.append(textLine(WireloomAbout.dedicationText))
+		credits.append(textLine(""))
+		credits.append(textLine(WireloomAbout.portionsCopyrightLine, color: NSColor.secondaryLabelColor))
+		credits.append(linkLine(WireloomAbout.licensesTitle, urlString: WireloomAbout.licensesURLString))
+		return credits
+	}
+
+	func bodyParagraphStyle() -> NSMutableParagraphStyle {
+		let paragraphStyle = NSMutableParagraphStyle()
+		paragraphStyle.alignment = .left
+		paragraphStyle.paragraphSpacing = 4
+		return paragraphStyle
+	}
+
+	func textLine(_ text: String, color: NSColor = NSColor.labelColor) -> NSAttributedString {
+		let attributes: [NSAttributedString.Key: Any] = [
+			.paragraphStyle: bodyParagraphStyle(),
+			.foregroundColor: color,
+			.font: Self.creditsFont
+		]
+		return NSAttributedString(string: text + "\n", attributes: attributes)
+	}
+
+	func headingLine(_ text: String) -> NSAttributedString {
+		let attributes: [NSAttributedString.Key: Any] = [
+			.paragraphStyle: bodyParagraphStyle(),
+			.foregroundColor: NSColor.secondaryLabelColor,
+			.font: Self.creditsBoldFont
+		]
+		return NSAttributedString(string: text + "\n", attributes: attributes)
+	}
+
+	func quoteLine(_ text: String) -> NSAttributedString {
+		let italicFont: NSFont = NSFontManager.shared.convert(Self.creditsFont, toHaveTrait: .italicFontMask)
+		let attributes: [NSAttributedString.Key: Any] = [
+			.paragraphStyle: bodyParagraphStyle(),
+			.foregroundColor: NSColor.labelColor,
+			.font: italicFont
+		]
+		return NSAttributedString(string: text + "\n", attributes: attributes)
+	}
+
+	func linkLine(_ title: String, urlString: String) -> NSAttributedString {
+		let line = NSMutableAttributedString(attributedString: textLine(title))
+		if let url = URL(string: urlString) {
+			line.addAttribute(.link, value: url, range: NSRange(location: 0, length: (title as NSString).length))
+		}
+		return line
+	}
+
+	/// One credit: the label in the left column, then the link and its suffix in the right one.
+	func creditRow(label: String, linkTitle: String, urlString: String, suffix: String) -> NSAttributedString {
+		let paragraphStyle = bodyParagraphStyle()
+		paragraphStyle.tabStops = [NSTextTab(textAlignment: .left, location: Self.creditColumnLocation)]
+		paragraphStyle.headIndent = Self.creditColumnLocation
+
+		let labelAttributes: [NSAttributedString.Key: Any] = [
+			.paragraphStyle: paragraphStyle,
+			.foregroundColor: NSColor.secondaryLabelColor,
+			.font: Self.creditsFont
+		]
+		let valueAttributes: [NSAttributedString.Key: Any] = [
+			.paragraphStyle: paragraphStyle,
+			.foregroundColor: NSColor.labelColor,
+			.font: Self.creditsFont
+		]
+
+		let row = NSMutableAttributedString(string: label + "\t", attributes: labelAttributes)
+		let link = NSMutableAttributedString(string: linkTitle, attributes: valueAttributes)
+		if let url = URL(string: urlString) {
+			link.addAttribute(.link, value: url, range: NSRange(location: 0, length: link.length))
+		}
+		row.append(link)
+		row.append(NSAttributedString(string: suffix + "\n", attributes: valueAttributes))
+		return row
 	}
 }

@@ -51,7 +51,7 @@ struct ArticleTheme: Equatable, Sendable {
 
 	init() {
 		self.url = nil
-		self.info = ArticleThemePlist(name: "Article Theme", themeIdentifier: "com.ranchero.netnewswire.theme.article", creatorHomePage: "https://netnewswire.com/", creatorName: "Ranchero Software", version: 1, grayscaleIcon: nil)
+		self.info = ArticleThemePlist(name: "Article Theme", themeIdentifier: "io.lionsharetech.wireloom.theme.article", creatorHomePage: "https://netnewswire.com/", creatorName: "Ranchero Software", version: 1, grayscaleIcon: nil)
 
 		let corePath = Bundle.main.path(forResource: "core", ofType: "css")!
 		let stylesheetPath = Bundle.main.path(forResource: "stylesheet", ofType: "css")!

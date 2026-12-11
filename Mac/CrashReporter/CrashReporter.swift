@@ -25,10 +25,17 @@ import CrashReporter
 
 	private static var crashReportWindowController: CrashReportWindowController?
 
+	/// Wireloom has no crash report server yet, and crash logs must not go to NetNewsWire’s.
+	/// While this is nil, pending crash reports are neither shown nor sent.
+	private static let crashReportURL: URL? = nil
+
 	/// Look in ~/Library/Logs/DiagnosticReports/ for a new crash log for this app.
 	/// Show a crash log reporter window if found.
 	static func check(crashReporter: PLCrashReporter) {
 		guard !Platform.isRunningUnitTests else {
+			return
+		}
+		guard crashReportURL != nil else {
 			return
 		}
 		guard crashReporter.hasPendingCrashReport(),
@@ -46,7 +53,10 @@ import CrashReporter
 	}
 
 	static func sendCrashLogText(_ crashLogText: String) {
-		var request = URLRequest(url: URL(string: "https://services.netnewswire.com/reportCrash.php")!)
+		guard let crashReportURL else {
+			return
+		}
+		var request = URLRequest(url: crashReportURL)
 		request.httpMethod = HTTPMethod.post
 
 		let boundary = "0xKhTmLbOuNdArY"

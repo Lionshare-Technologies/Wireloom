@@ -1,10 +1,17 @@
 name: CI
 
+# Wireloom: lint and tests only. Builds are unsigned (see the
+# .github/*-ci-no-signing.xcconfig files) and nothing is uploaded except the
+# test results of a failed run. Nothing here signs, deploys or publishes.
+# `wireloom` is the fork's working and default branch; `main` mirrors upstream.
+
 on:
   pull_request:
   push:
     branches:
       - main
+      - wireloom
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

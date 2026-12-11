@@ -136,7 +136,9 @@ extension FeedInspectorViewController {
 	}
 
 	override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-		return super.tableView(tableView, numberOfRowsInSection: shift(section))
+		let numberOfRows = super.tableView(tableView, numberOfRowsInSection: shift(section))
+		// Wireloom: the Lean row, added in code, is last in its section. See FeedInspectorViewController+Lean.swift.
+		return section == Self.leanRowSection ? numberOfRows + leanRowCount : numberOfRows
 	}
 
 	override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
@@ -144,7 +146,10 @@ extension FeedInspectorViewController {
 	}
 
 	override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-		super.tableView(tableView, cellForRowAt: shift(indexPath))
+		if indexPath == leanRowIndexPath {
+			return leanCell()
+		}
+		return super.tableView(tableView, cellForRowAt: shift(indexPath))
 	}
 
 	override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
@@ -162,6 +167,10 @@ extension FeedInspectorViewController {
 	}
 
 	override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+		if indexPath == leanRowIndexPath {
+			showLeanPicker()
+			return
+		}
 		if shift(indexPath) == homePageIndexPath,
 			let homePageUrlString = feed.homePageURL,
 			let homePageUrl = URL(string: homePageUrlString) {

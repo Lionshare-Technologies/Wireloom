@@ -20,6 +20,7 @@ final class FeedInspectorViewController: NSViewController, Inspector {
 	@IBOutlet var urlTextField: NSTextField?
 	@IBOutlet var newArticleNotificationsEnabledCheckBox: NSButton!
 	@IBOutlet var readerViewAlwaysEnabledCheckBox: NSButton?
+	let leanPickerView = FeedLeanPickerView() // Wireloom: added in code, see FeedInspectorViewController+Lean.swift
 
 	private var feed: Feed? {
 		didSet {
@@ -52,6 +53,7 @@ final class FeedInspectorViewController: NSViewController, Inspector {
 	}
 
 	override func viewDidLoad() {
+		installLeanPicker()
 		updateUI()
 		NotificationCenter.default.addObserver(self, selector: #selector(handleFeedIconImageDidChange(_:)), name: .feedIconImageDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(updateUI), name: .DidUpdateFeedPreferencesFromContextMenu, object: nil)
@@ -143,6 +145,7 @@ private extension FeedInspectorViewController {
 		updateFeedURL()
 		updateNewArticleNotificationsEnabled()
 		updateReaderViewAlwaysEnabled()
+		leanPickerView.feed = feed
 		windowTitle = feed?.nameForDisplay ?? NSLocalizedString("Feed Inspector", comment: "Feed Inspector window title")
 		readerViewAlwaysEnabledCheckBox?.isEnabled = true
 		view.needsLayout = true
@@ -198,7 +201,7 @@ private extension FeedInspectorViewController {
 		let updateAlert = NSAlert()
 		updateAlert.alertStyle = .informational
 		updateAlert.messageText = NSLocalizedString("Enable Notifications", comment: "Notifications")
-		updateAlert.informativeText = NSLocalizedString("To enable notifications, open Notifications in System Preferences, then find NetNewsWire in the list.", comment: "To enable notifications, open Notifications in System Preferences, then find NetNewsWire in the list.")
+		updateAlert.informativeText = NSLocalizedString("To enable notifications, open Notifications in System Preferences, then find Wireloom in the list.", comment: "To enable notifications, open Notifications in System Preferences, then find Wireloom in the list.")
 		updateAlert.addButton(withTitle: NSLocalizedString("Open System Preferences", comment: "Open System Preferences"))
 		updateAlert.addButton(withTitle: NSLocalizedString("Close", comment: "Close"))
 		let modalResponse = updateAlert.runModal()

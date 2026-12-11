@@ -279,6 +279,19 @@ import RSParser
 		#expect(parsedFeed.iconURL == "https://static.feedpress.it/logo/katiefloyd.png")
 	}
 
+	@Test func feedIconURLPrefersAtomIcon() throws {
+		// Wireloom: openrss.org gives a placeholder as the channel image and the site’s real icon as atom:icon.
+		let rss = """
+		<?xml version="1.0"?><rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title><![CDATA[CNN]]></title><link><![CDATA[https://www.cnn.com]]></link><image><url><![CDATA[https://media.cnn.com/api/v1/images/cnn/cnn-placeholder-image.jpeg]]></url><link><![CDATA[https://media.cnn.com]]></link><title><![CDATA[CNN]]></title></image><atom:icon><![CDATA[https://www.cnn.com/media/sites/cnn/apple-touch-icon.png]]></atom:icon><item><title>One</title><link>https://www.cnn.com/one</link><guid>https://www.cnn.com/one</guid><description>One.</description></item></channel></rss>
+		"""
+		let d = ParserData(url: "https://openrss.org/feed/www.cnn.com", data: Data(rss.utf8))
+		let parsedFeed = try #require(try FeedParser.parse(d))
+
+		#expect(parsedFeed.iconURL == "https://www.cnn.com/media/sites/cnn/apple-touch-icon.png")
+		#expect(parsedFeed.homePageURL == "https://www.cnn.com")
+		#expect(parsedFeed.items.count == 1)
+	}
+
 	@Test func feedIconURLNotSetByItemLevelImages() throws {
 		// aktuality.rss has <image> elements inside <item>s, not at the channel level.
 		// These should not be treated as the feed icon.

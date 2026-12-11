@@ -30,6 +30,10 @@ enum TimelineShowFeedName: Sendable {
 final class TimelineViewController: NSViewController, UndoableCommandRunner, UnreadCountProvider {
 
 	@IBOutlet var tableView: TimelineTableView!
+	/// Wireloom: the one-time tip above the Coverage Gaps list (see TimelineViewController+CoverageGaps.swift).
+	let coverageGapsTipController = CoverageGapsTipController()
+	/// Wireloom: the locked or empty screen laid over the list, while there is one.
+	weak var coverageGapsOverlayView: NSView?
 
 	var sharingServicePickerDelegate: NSSharingServicePickerDelegate?
 
@@ -71,6 +75,9 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			if !representedObjectArraysAreEqual(oldValue, representedObjects) {
 				seedReadFilterForFolders()
 				unreadCount = 0
+				if isViewLoaded {
+					updateShowFeedNames() // Wireloom: a story list and another list can hold the same articles, which skips the update below
+				}
 
 				selectionDidChange(nil)
 				if showsSearchResults {
@@ -109,6 +116,10 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	weak var delegate: TimelineDelegate?
 	var sharingServiceDelegate: NSSharingServiceDelegate?
 
+	/// Wireloom: another source of the selected row’s story, shown in the article pane in place of the row’s article.
+	/// See TimelineViewController+StorySource.swift.
+	var storySourceArticle: Article?
+
 	var showsSearchResults = false
 	var selectedArticles: [Article] {
 		return articles.articlesForIndexes(tableView.selectedRowIndexes)
@@ -122,6 +133,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		didSet {
 			defer {
 				updateUnreadCount()
+				updateCoverageGapsOverlay() // Wireloom: see TimelineViewController+CoverageGaps.swift
 			}
 
 			if articles == oldValue {
@@ -140,11 +152,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 
 			let oldShowFeedNames = showFeedNames
 			let oldShowIcons = showIcons
-			if let representedObjects, representedObjects.count == 1 && representedObjects.first is Feed {
-				showFeedNames = .byline
-			} else {
-				showFeedNames = .feed
-			}
+			updateShowFeedNames()
 			updateShowIcons() // Automatic depends on these articles’ author avatars, even when showFeedNames didn’t change
 
 			articleRowMap = [String: [Int]]()
@@ -154,7 +162,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			} else {
 				tableView.reloadData()
 			}
-			if showIcons {
+			if rowsUseIcons {
 				IconImageCache.shared.prefetchImagesForArticles(articles)
 			}
 		}
@@ -211,9 +219,24 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	/// Narrow enough that the prototype’s title uses every line.
 	private static let prototypeRowWidth: CGFloat = 100.0
 
+	/// Wireloom: how this list’s rows show thumbnails: the setting, or none in column layout, which never shows them.
+	/// Everything that decides a row’s layout, or measures or loads thumbnails, uses this.
+	private var rowThumbnailsDisplay: TimelineThumbnailsDisplay {
+		layout == .standard ? thumbnailsDisplay : .none
+	}
+
 	/// Nil when the timeline doesn’t show thumbnails. Column layout never shows them.
 	private var thumbnailMode: ThumbnailMode? {
-		layout == .standard ? thumbnailsDisplay.thumbnailMode : nil
+		rowThumbnailsDisplay.thumbnailMode
+	}
+
+	/// Wireloom: what Feed Icons’ Automatic decides for this list, before thumbnails are considered. Set by `updateShowIcons()`.
+	private var automaticShowsIcons = false
+
+	/// Wireloom: true when the list needs its feeds’ icons: for the logo at a row’s top left (`showIcons`),
+	/// or to stand in for a missing picture in a row’s thumbnail slot. See TimelineRowLayout.swift.
+	private var rowsUseIcons: Bool {
+		showIcons || TimelineRowLayout.usesStandInLogo(thumbnails: rowThumbnailsDisplay, feedIcons: AppDefaults.timelineFeedIconsDisplay, isStoryList: isStoryList, automaticShowsLogo: automaticShowsIcons)
 	}
 
 	private var didRegisterForNotifications = false
@@ -293,6 +316,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	private struct TimelineRowHeight {
 		let article: Article
 		let showsThumbnail: Bool
+		let showsCoverageLine: Bool // Wireloom
 		let height: CGFloat
 	}
 
@@ -324,6 +348,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 
 		updateEstimatedRowHeight()
 		tableView.target = self
+		tableView.action = #selector(timelineRowWasClicked(_:)) // Wireloom
 		tableView.doubleAction = #selector(openArticleInBrowser(_:))
 		tableView.setDraggingSourceOperationMask(.copy, forLocal: false)
 		tableView.keyboardDelegate = keyboardDelegate
@@ -359,6 +384,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineShowFullTitlesDidChange(_:)), name: .timelineShowFullTitlesDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineFeedNameAndDateAboveTitleDidChange(_:)), name: .timelineFeedNameAndDateAboveTitleDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineFadeReadArticlesDidChange(_:)), name: .timelineFadeReadArticlesDidChange, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
 			didRegisterForNotifications = true
 		}
 
@@ -367,17 +393,29 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 
 	override func viewDidAppear() {
 		sharingServiceDelegate = SharingServiceDelegate(self.view.window)
+		updateCoverageGapsOverlay() // Wireloom: put back what viewDidDisappear took away
+	}
+
+	override func viewDidDisappear() {
+		super.viewDidDisappear()
+		// Wireloom: the tip and the overlay sit beside the list in its container, so they
+		// would stay behind, over the search results, when the list is swapped out.
+		removeCoverageGapsOverlayAndTip()
 	}
 
 	override func viewDidLayout() {
 		super.viewDidLayout()
 		fitTableViewToVisibleWidthInStandardLayout()
+		coverageGapsTipController.layout() // Wireloom: the tip is measured at the list's width
 	}
 
 	// MARK: - API
 
 	func markAllAsRead(completion: (() -> Void)? = nil) {
-		guard let undoManager = undoManager, let markReadCommand = MarkStatusCommand(initialArticles: articles, markingRead: true, undoManager: undoManager, completion: completion) else {
+		// Wireloom: in Stories and Coverage Gaps this also marks the other sources’ articles in the listed stories.
+		let showsOnlyAStoryFeed = representedObjects?.count == 1 && SmartFeedsController.shared.isStoryFeed(representedObjects?.first)
+		let articlesToMark = StoryReadMarking.articlesForMarkingListRead(articles, isStoryFeed: showsOnlyAStoryFeed)
+		guard let undoManager = undoManager, let markReadCommand = MarkStatusCommand(initialArticles: articlesToMark, markingRead: true, undoManager: undoManager, completion: completion) else {
 			completion?()
 			return
 		}
@@ -464,7 +502,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	// MARK: - Actions
 
 	@objc func openArticleInBrowser(_ sender: Any?) {
-		guard let article = oneSelectedArticle else {
+		guard let article = oneArticleForArticleCommands else { // Wireloom: the article in the article pane
 			return
 		}
 
@@ -482,10 +520,10 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	@IBAction func toggleStatusOfSelectedArticles(_ sender: Any?) {
-		guard !selectedArticles.isEmpty else {
+		guard !articlesForArticleCommands.isEmpty else {
 			return
 		}
-		let articles = selectedArticles
+		let articles = articlesForArticleCommands
 		let status = articles.first!.status
 		let markAsRead = !status.read
 
@@ -497,14 +535,14 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	@IBAction func markSelectedArticlesAsRead(_ sender: Any?) {
-		guard let undoManager = undoManager, let markReadCommand = MarkStatusCommand(initialArticles: selectedArticles, markingRead: true, undoManager: undoManager) else {
+		guard let undoManager = undoManager, let markReadCommand = MarkStatusCommand(initialArticles: articlesForArticleCommands, markingRead: true, undoManager: undoManager) else {
 			return
 		}
 		runCommand(markReadCommand)
 	}
 
 	@IBAction func markSelectedArticlesAsUnread(_ sender: Any?) {
-		guard let undoManager = undoManager, let markUnreadCommand = MarkStatusCommand(initialArticles: selectedArticles, markingRead: false, undoManager: undoManager) else {
+		guard let undoManager = undoManager, let markUnreadCommand = MarkStatusCommand(initialArticles: articlesForArticleCommands, markingRead: false, undoManager: undoManager) else {
 			return
 		}
 		runCommand(markUnreadCommand)
@@ -568,7 +606,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			return
 		}
 
-		guard let undoManager = undoManager, let markStarredCommand = MarkStatusCommand(initialArticles: selectedArticles, markingRead: markingRead, undoManager: undoManager) else {
+		guard let undoManager = undoManager, let markStarredCommand = MarkStatusCommand(initialArticles: articlesForArticleCommands, markingRead: markingRead, undoManager: undoManager) else {
 			return
 		}
 
@@ -591,18 +629,18 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			return
 		}
 
-		guard let undoManager = undoManager, let markStarredCommand = MarkStatusCommand(initialArticles: selectedArticles, markingStarred: starring, undoManager: undoManager) else {
+		guard let undoManager = undoManager, let markStarredCommand = MarkStatusCommand(initialArticles: articlesForArticleCommands, markingStarred: starring, undoManager: undoManager) else {
 			return
 		}
 		runCommand(markStarredCommand)
 	}
 
 	func markStarredCommandStatus() -> MarkCommandValidationStatus {
-		return MarkCommandValidationStatus.statusFor(selectedArticles) { $0.anyArticleIsUnstarred() }
+		return MarkCommandValidationStatus.statusFor(articlesForArticleCommands) { $0.anyArticleIsUnstarred() }
 	}
 
 	func markReadCommandStatus() -> MarkCommandValidationStatus {
-		let articles = selectedArticles
+		let articles = articlesForArticleCommands
 
 		if articles.anyArticleIsUnread() {
 			return .canMark
@@ -749,7 +787,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	@objc func handleFeedIconImageDidChange(_ notification: Notification) {
-		guard showIcons, let feed = notification.userInfo?[UserInfoKey.feed] as? Feed else {
+		guard rowsUseIcons, let feed = notification.userInfo?[UserInfoKey.feed] as? Feed else {
 			return
 		}
 		let indexesToReload = tableView.indexesOfAvailableRowsPassingTest { (row) -> Bool in
@@ -764,7 +802,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	@objc func handleAuthorAvatarImageDidChange(_ notification: Notification) {
-		guard showIcons, let avatarURL = notification.userInfo?[UserInfoKey.url] as? String else {
+		guard rowsUseIcons, let avatarURL = notification.userInfo?[UserInfoKey.url] as? String else {
 			return
 		}
 
@@ -785,7 +823,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	@objc func handleGrayscaleIconsDidChange(_ notification: Notification) {
-		guard showIcons else {
+		guard rowsUseIcons else {
 			return
 		}
 		reloadVisibleCells()
@@ -797,7 +835,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		}
 		// The row already has room for the thumbnail, so only the image changes.
 		tableView.enumerateAvailableRowViews { rowView, row in
-			guard let article = articles.articleAtRow(row), ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode) == url, let cell = cellForRowView(rowView) as? TimelineTableCellView, let thumbnail = ThumbnailDownloader.shared.thumbnail(url: url, mode: thumbnailMode, feedName: article.feed?.nameForDisplay, articleTitle: article.title) else {
+			guard let article = articles.articleAtRow(row), timelineThumbnailURL(for: article, mode: thumbnailMode) == url, let cell = cellForRowView(rowView) as? TimelineTableCellView, let thumbnail = ThumbnailDownloader.shared.thumbnail(url: url, mode: thumbnailMode, feedName: article.feed?.nameForDisplay, articleTitle: article.title) else {
 				return
 			}
 			cell.thumbnail = thumbnail
@@ -809,7 +847,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			return
 		}
 		// Articles that used the failed URL now get their next source, or none.
-		thumbnailURLsDidChange(for: articleIDs)
+		thumbnailURLsDidChange(for: articleIDsOfRowsShowingImages(of: articleIDs))
 	}
 
 	@objc func handleNetworkStatusDidChange(_ notification: Notification) {
@@ -835,8 +873,9 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	@objc func handleTimelineFeedIconsDisplayDidChange(_ notification: Notification) {
+		rowHeights.removeAll() // Wireloom: a row’s layout follows this setting even where `showIcons` stays the same
 		updateShowIcons()
-		if showIcons {
+		if rowsUseIcons {
 			IconImageCache.shared.prefetchImagesForArticles(articles)
 		}
 		performBlockAndRestoreSelection {
@@ -862,6 +901,19 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 
 	@objc func handleTimelineFadeReadArticlesDidChange(_ notification: Notification) {
 		fadesReadArticles = AppDefaults.timelineFadeReadArticles
+	}
+
+	/// Wireloom: stories or lean labels changed, so coverage lines may have, and so may the story smart feeds’ articles.
+	@objc func handleStoriesDidChange(_ notification: Notification) {
+		if representedObjects?.contains(where: { SmartFeedsController.shared.isStoryFeed($0) }) ?? false {
+			fetchAndReplacePreservingSelectionAsync()
+		}
+		if isStoryList, thumbnailMode != nil {
+			remeasureRowsWhoseThumbnailChanged() // A story row can show another source’s image.
+		}
+		remeasureRowsWhoseCoverageLineChanged()
+		reloadVisibleCells()
+		updateCoverageGapsOverlay()
 	}
 
 	@objc func handleTimelineIconSizeDidChange(_ notification: Notification) {
@@ -1008,18 +1060,38 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	private func measureRowHeight(for article: Article) {
-		let showThumbnail = articleShowsThumbnail(article)
-		let cellData = TimelineCellData(article: article, showFeedName: showFeedNames, feedName: article.feed?.nameForDisplay, byline: article.byline(), iconImage: nil, showIcon: showIcons, thumbnail: nil, showThumbnail: showThumbnail)
+		let articleRowLayout = rowLayout(for: article)
+		let cellData = makeCellData(for: article, rowLayout: articleRowLayout, iconImage: nil, thumbnail: nil)
 		let appearance: TimelineCellAppearance = showIcons ? cellAppearanceWithIcon : cellAppearance
 		let height = TimelineCellLayout.height(for: rowHeightWidth, cellData: cellData, appearance: appearance)
-		rowHeights[ArticleIdentityKey(article)] = TimelineRowHeight(article: article, showsThumbnail: showThumbnail, height: height)
+		rowHeights[ArticleIdentityKey(article)] = TimelineRowHeight(article: article, showsThumbnail: articleRowLayout.showsPictureSlot, showsCoverageLine: cellData.coverage != nil, height: height)
 	}
 
+	/// True when the row makes room for a thumbnail, or for the logo that stands in for one.
 	private func articleShowsThumbnail(_ article: Article) -> Bool {
+		rowLayout(for: article).showsPictureSlot
+	}
+
+	/// Wireloom: which of the nine row layouts the article’s row has. The one place a row’s layout is decided here.
+	/// See TimelineRowLayout.swift.
+	private func rowLayout(for article: Article) -> TimelineRowLayout {
+		TimelineRowLayout.layout(thumbnails: rowThumbnailsDisplay, feedIcons: AppDefaults.timelineFeedIconsDisplay, isStoryList: isStoryList, automaticShowsLogo: automaticShowsIcons, hasPicture: thumbnailURL(for: article) != nil)
+	}
+
+	/// Nil when the list shows no thumbnails, or the article (in a story list, its story) has no picture.
+	private func thumbnailURL(for article: Article) -> String? {
 		guard let thumbnailMode else {
-			return false
+			return nil
 		}
-		return ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode) != nil
+		return timelineThumbnailURL(for: article, mode: thumbnailMode)
+	}
+
+	/// Everything the cell layout knows about a row’s arrangement comes from `rowLayout`.
+	private func makeCellData(for article: Article, rowLayout: TimelineRowLayout, iconImage: IconImage?, thumbnail: NSImage?) -> TimelineCellData {
+		var cellData = TimelineCellData(article: article, showFeedName: rowLayout.showsFeedName ? showFeedNames : .none, feedName: article.feed?.nameForDisplay, byline: article.byline(), iconImage: iconImage, showIcon: rowLayout.showsLogo, thumbnail: thumbnail, showThumbnail: rowLayout.showsPictureSlot, thumbnailIsLeading: rowLayout.pictureIsLeading, thumbnailSlotShowsIcon: rowLayout.pictureSlotShowsLogo)
+		cellData.coverage = StoryCoverageProvider.shared.timelineSummary(for: article)
+		cellData.coverageStyle = isCoverageGapsList ? .coverageGap : .standard
+		return cellData
 	}
 
 	/// Measures right away when there are few rows, so they don’t show the estimate first.
@@ -1038,6 +1110,17 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			}
 		}
 		noteHeightOfRowsKeepingScrollPosition(rows)
+	}
+
+	/// Wireloom: for rows whose coverage line appeared or went away.
+	private func remeasureRowsWhoseCoverageLineChanged() {
+		var rows = IndexSet()
+		for (row, article) in articles.enumerated() {
+			if let rowHeight = rowHeights[ArticleIdentityKey(article)], rowHeight.showsCoverageLine != (StoryCoverageProvider.shared.timelineSummary(for: article) != nil) {
+				rows.insert(row)
+			}
+		}
+		remeasureRowHeights(rows)
 	}
 
 	/// `oldArticles` are the same articles in the same order. A changed article is a new instance.
@@ -1268,7 +1351,7 @@ extension TimelineViewController: NSUserInterfaceValidations {
 				item.title = Browser.titleForOpenInBrowserInverted
 			}
 
-			let currentLink = oneSelectedArticle?.preferredLink
+			let currentLink = oneArticleForArticleCommands?.preferredLink
 			return currentLink != nil
 		}
 
@@ -1415,20 +1498,22 @@ extension TimelineViewController: NSTableViewDelegate {
 			return
 		}
 		previouslySelectedArticleKeys = selectedArticleKeys
+		storySourceArticle = nil // Wireloom: the article pane shows the selection again
 		delegate?.timelineSelectionDidChange(self, selectedArticles: selectedArticles)
 		delegate?.timelineInvalidatedRestorationState(self)
 	}
 
 	private func configureTimelineCell(_ cell: TimelineTableCellView, article: Article) {
 		cell.objectValue = article
-		let iconImage = showIcons ? article.iconImage() : nil
+		let articleRowLayout = rowLayout(for: article)
+		let iconImage = articleRowLayout.showsLogo || articleRowLayout.pictureSlotShowsLogo ? article.iconImage() : nil
 		var thumbnail: NSImage?
-		var showThumbnail = false
-		if let thumbnailMode, let thumbnailURL = ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode) {
-			showThumbnail = true
-			thumbnail = ThumbnailDownloader.shared.thumbnail(url: thumbnailURL, mode: thumbnailMode, feedName: article.feed?.nameForDisplay, articleTitle: article.title)
+		if let thumbnailMode, let articleThumbnailURL = thumbnailURL(for: article) {
+			thumbnail = ThumbnailDownloader.shared.thumbnail(url: articleThumbnailURL, mode: thumbnailMode, feedName: article.feed?.nameForDisplay, articleTitle: article.title)
 		}
-		cell.cellData = TimelineCellData(article: article, showFeedName: showFeedNames, feedName: article.feed?.nameForDisplay, byline: article.byline(), iconImage: iconImage, showIcon: showIcons, thumbnail: thumbnail, showThumbnail: showThumbnail)
+		cell.cellData = makeCellData(for: article, rowLayout: articleRowLayout, iconImage: iconImage, thumbnail: thumbnail)
+		// Wireloom: Show Coverage Gap, wherever the row shows a badge or the gap line.
+		cell.setAccessibilityCustomActions(coverageGapAccessibilityActions(for: article))
 	}
 
 	/// Fades the cell views, not the row view, so the selection highlight and separators stay full strength.
@@ -1457,6 +1542,7 @@ extension TimelineViewController: NSTableViewDelegate {
 	private func makeTimelineCellEmpty(_ cell: TimelineTableCellView) {
 		cell.objectValue = nil
 		cell.cellData = TimelineCellData()
+		cell.setAccessibilityCustomActions(nil)
 	}
 
 	private func toggleArticleRead(_ article: Article) {
@@ -1502,6 +1588,16 @@ extension TimelineViewController: NSTableViewDelegate {
 		}
 
 		return []
+	}
+}
+
+// MARK: - Wireloom
+
+extension TimelineViewController {
+
+	/// Selects one article’s row, for a command chosen from that row’s contextual menu.
+	func selectArticle(withID articleID: String) {
+		selectArticles([articleID])
 	}
 }
 
@@ -1582,6 +1678,7 @@ private extension TimelineViewController {
 
 	func layoutDidChange() {
 		rowHeights.removeAll()
+		updateCellAppearances() // Wireloom: column layout shows no thumbnails
 		performBlockAndRestoreSelection {
 			configureTableView(for: layout)
 			updateGridStyle()
@@ -1593,46 +1690,49 @@ private extension TimelineViewController {
 		}
 	}
 
+	/// Wireloom: whether rows have the feed’s logo at their top left is decided by TimelineRowLayout, from the
+	/// settings, the kind of list, and what Automatic decides for this list.
 	func updateShowIcons() {
-		switch AppDefaults.timelineFeedIconsDisplay {
-		case .always:
-			self.showIcons = true
-			return
-		case .never:
-			self.showIcons = false
-			return
-		case .automatic:
-			break
-		}
+		automaticShowsIcons = automaticSettingShowsIcons()
+		showIcons = TimelineRowLayout.showsLogo(thumbnails: rowThumbnailsDisplay, feedIcons: AppDefaults.timelineFeedIconsDisplay, isStoryList: isStoryList, automaticShowsLogo: automaticShowsIcons)
+	}
 
+	/// What the Automatic setting decides for this list, before thumbnails are considered.
+	func automaticSettingShowsIcons() -> Bool {
 		if layout == .column {
 			// With Automatic, the Feed column shows the feed icon.
-			self.showIcons = true
-			return
+			return true
 		}
 
 		if showFeedNames == .feed {
-			self.showIcons = true
-			return
+			return true
 		}
 
 		if showFeedNames == .none {
-			self.showIcons = false
-			return
+			return false
 		}
 
 		for article in articles {
 			if let authors = article.authors {
 				for author in authors {
 					if author.avatarURL != nil {
-						self.showIcons = true
-						return
+						return true
 					}
 				}
 			}
 		}
 
-		self.showIcons = false
+		return false
+	}
+
+	func updateShowFeedNames() {
+		if isStoryList { // Wireloom: Stories and Coverage Gaps rows name no source
+			showFeedNames = .none
+		} else if let representedObjects, representedObjects.count == 1 && representedObjects.first is Feed {
+			showFeedNames = .byline
+		} else {
+			showFeedNames = .feed
+		}
 	}
 
 	func emptyTheTimeline() {
@@ -1725,6 +1825,7 @@ private extension TimelineViewController {
 
 	func thumbnailsDisplayDidChange() {
 		updateCellAppearances()
+		updateShowIcons() // Wireloom: with Feed Icons on Automatic, small thumbnails take the logo’s place
 		rowHeights.removeAll()
 		guard layout == .standard else {
 			return
@@ -1741,8 +1842,8 @@ private extension TimelineViewController {
 
 	private func updateCellAppearances() {
 		let iconSize = AppDefaults.timelineIconSize
-		cellAppearance = TimelineCellAppearance(showIcon: false, textSize: textSize, iconSize: iconSize, numberOfLines: numberOfLines, showsFullTitles: showFullTitles, feedNameAndDateAboveTitle: feedNameAndDateAboveTitle, showsLargeThumbnails: thumbnailsDisplay == .large)
-		cellAppearanceWithIcon = TimelineCellAppearance(showIcon: true, textSize: textSize, iconSize: iconSize, numberOfLines: numberOfLines, showsFullTitles: showFullTitles, feedNameAndDateAboveTitle: feedNameAndDateAboveTitle, showsLargeThumbnails: thumbnailsDisplay == .large)
+		cellAppearance = TimelineCellAppearance(showIcon: false, textSize: textSize, iconSize: iconSize, numberOfLines: numberOfLines, showsFullTitles: showFullTitles, feedNameAndDateAboveTitle: feedNameAndDateAboveTitle, showsLargeThumbnails: rowThumbnailsDisplay == .large)
+		cellAppearanceWithIcon = TimelineCellAppearance(showIcon: true, textSize: textSize, iconSize: iconSize, numberOfLines: numberOfLines, showsFullTitles: showFullTitles, feedNameAndDateAboveTitle: feedNameAndDateAboveTitle, showsLargeThumbnails: rowThumbnailsDisplay == .large)
 	}
 
 	private func cellAppearanceSettingDidChange() {

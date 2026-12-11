@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Wireloom mark in one colour on a transparent background. Approved as a variant; not yet used in the app. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="1024" height="1024">
+	<path fill="#17202B" fill-rule="evenodd" d="M0 142H46V134A6 6 0 0 1 52 128H64V54A14 14 0 0 1 78 40H182A14 14 0 0 1 196 54V202A14 14 0 0 1 182 216H78A14 14 0 0 1 64 202V172H52A6 6 0 0 1 46 166V158H0ZM89 60A5 5 0 0 0 84 65V81A5 5 0 0 0 89 86H171A5 5 0 0 0 176 81V65A5 5 0 0 0 171 60ZM95 104A11 11 0 0 0 95 126H165A11 11 0 0 0 165 104ZM95 138A11 11 0 0 0 95 160H137A11 11 0 0 0 137 138ZM95 172A11 11 0 0 0 95 194H165A11 11 0 0 0 165 172Z"/>
+</svg>

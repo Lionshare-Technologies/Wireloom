@@ -73,7 +73,7 @@ enum FeedlyAccountDelegateError: LocalizedError {
 			return nil
 
 		case .unexpectedResourceID:
-			let template = NSLocalizedString("Please contact NetNewsWire support.", comment: "Feedly – Recovery suggestion for not being able to encode a resource id to send to Feedly..")
+			let template = NSLocalizedString("Please contact Wireloom support.", comment: "Feedly – Recovery suggestion for not being able to encode a resource id to send to Feedly..")
 			return String(format: template)
 
 		case .unableToAddFolder:

@@ -99,6 +99,9 @@ final class WebViewController: UIViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(currentArticleThemeDidChangeNotification(_:)), name: .CurrentArticleThemeDidChangeNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSceneDidEnterBackground(_:)), name: UIScene.didEnterBackgroundNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUserDefaultsDidChange(_:)), name: UserDefaults.didChangeNotification, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StorySummaryDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
 
 		// Configure the tap zones
 		configureTopShowBarsView()
@@ -166,6 +169,52 @@ final class WebViewController: UIViewController {
 
 	@objc func currentArticleThemeDidChangeNotification(_ note: Notification) {
 		loadWebView()
+	}
+
+	/// Wireloom: brings the article’s Coverage section and gap card up to date without reloading the page.
+	@objc func handleStoriesDidChange(_ note: Notification) {
+		guard let webView else {
+			return
+		}
+		updateCoverageInPage(webView)
+	}
+
+	/// Wireloom: the Coverage section, and the gap card of an article shown from Coverage Gaps (Coverage Gaps design 8.1).
+	func updateCoverageInPage(_ pageWebView: WKWebView) {
+		guard let article else {
+			return
+		}
+		if let coverageScript = ArticleCoverageSection.updateScript(for: article) {
+			pageWebView.evaluateJavaScript(coverageScript)
+		}
+		if let gapCardScript = ArticleCoverageSection.gapCardUpdateScript(for: article, showsCard: showsCoverageGapCard) {
+			pageWebView.evaluateJavaScript(gapCardScript)
+		}
+	}
+
+	/// Wireloom: true when the article is shown from Coverage Gaps, so the page starts with the gap card.
+	var showsCoverageGapCard: Bool {
+		coordinator?.isArticleShownFromCoverageGaps ?? false
+	}
+
+	/// Wireloom: the rectangle of the gap link on the page, in the web view, for anchoring the
+	/// Coverage Gap popover to it (design 8.4). Nil, with the web view, when the page gives none.
+	func gapLinkRect(_ completion: @escaping @MainActor (CGRect?, UIView?) -> Void) {
+		guard let webView else {
+			completion(nil, nil)
+			return
+		}
+		webView.evaluateJavaScript(ArticleCoverageSection.gapLinkRectScript) { result, _ in
+			guard let pageRect = ArticleCoverageSection.rect(fromScriptResult: result) else {
+				completion(nil, webView)
+				return
+			}
+			// The page's viewport starts below the web view's top inset, and follows its zoom.
+			let scrollView = webView.scrollView
+			let zoomScale = scrollView.zoomScale
+			let rect = CGRect(x: pageRect.minX * zoomScale, y: pageRect.minY * zoomScale + scrollView.adjustedContentInset.top, width: pageRect.width * zoomScale, height: pageRect.height * zoomScale)
+			completion(webView.bounds.intersects(rect) ? rect : nil, webView)
+		}
 	}
 
 	@objc nonisolated func handleUserDefaultsDidChange(_ note: Notification) {
@@ -498,6 +547,10 @@ extension WebViewController: WKNavigationDelegate {
 				oldWebView.removeFromSuperview()
 			}
 		}
+
+		// Wireloom: a story or summary change that arrived while the page was loading
+		// was applied to the previous page. Bring this page's Coverage section and gap card up to date.
+		updateCoverageInPage(webView)
 	}
 
 	func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
@@ -514,6 +567,12 @@ extension WebViewController: WKNavigationDelegate {
 			// targeting the media source. The tap already operates the control — don’t open a browser.
 			// <https://github.com/Ranchero-Software/NetNewsWire/issues/3788>
 			if mediaSourceURLs.contains(url.absoluteString) {
+				decisionHandler(.cancel, preferences)
+				return
+			}
+
+			// Wireloom: a link in the Coverage section opens its article in the app.
+			if showArticleForCoverageLink(url) {
 				decisionHandler(.cancel, preferences)
 				return
 			}
@@ -742,15 +801,15 @@ private extension WebViewController {
 		if let articleExtractor = articleExtractor, articleExtractor.state == .processing {
 			rendering = ArticleRenderer.loadingHTML(theme: theme)
 		} else if let articleExtractor = articleExtractor, articleExtractor.state == .failedToParse, let article = article {
-			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true)
+			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
 		} else if let article = article, let extractedArticle = extractedArticle {
 			if isShowingExtractedArticle {
-				rendering = ArticleRenderer.articleHTML(article: article, extractedArticle: extractedArticle, theme: theme, routesThumbnailImages: true)
+				rendering = ArticleRenderer.articleHTML(article: article, extractedArticle: extractedArticle, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
 			} else {
-				rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true)
+				rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
 			}
 		} else if let article = article {
-			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true)
+			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
 		} else {
 			rendering = ArticleRenderer.noSelectionHTML(theme: theme)
 		}

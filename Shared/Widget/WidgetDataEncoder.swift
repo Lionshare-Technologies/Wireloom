@@ -111,25 +111,31 @@ import Account
 			var shouldRefreshSummary = false
 
 			if existingData.unreadArticles != newData.unreadArticles {
-				WidgetCenter.shared.reloadTimelines(ofKind: "com.ranchero.NetNewsWire.UnreadWidget")
+				WidgetCenter.shared.reloadTimelines(ofKind: "io.lionsharetech.Wireloom.UnreadWidget")
 				shouldRefreshSummary = true
 				Self.logger.debug("WidgetDataEncoder: Reloading Unread widget")
 			}
 
 			if existingData.todayArticles != newData.todayArticles || existingData.totalTodayUnreadCount != newData.totalTodayUnreadCount {
-				WidgetCenter.shared.reloadTimelines(ofKind: "com.ranchero.NetNewsWire.TodayWidget")
+				WidgetCenter.shared.reloadTimelines(ofKind: "io.lionsharetech.Wireloom.TodayWidget")
 				shouldRefreshSummary = true
 				Self.logger.debug("WidgetDataEncoder: Reloading Today widget")
 			}
 
 			if existingData.starredArticles != newData.starredArticles {
-				WidgetCenter.shared.reloadTimelines(ofKind: "com.ranchero.NetNewsWire.StarredWidget")
+				WidgetCenter.shared.reloadTimelines(ofKind: "io.lionsharetech.Wireloom.StarredWidget")
 				shouldRefreshSummary = true
 				Self.logger.debug("WidgetDataEncoder: Reloading Starred widget")
 			}
 
+			// Wireloom
+			if existingData.topStories != newData.topStories || existingData.totalStoryCount != newData.totalStoryCount {
+				WidgetCenter.shared.reloadTimelines(ofKind: TopStoriesWidgetData.widgetKind)
+				Self.logger.debug("WidgetDataEncoder: Reloading Top Stories widget")
+			}
+
 			if shouldRefreshSummary {
-				WidgetCenter.shared.reloadTimelines(ofKind: "com.ranchero.NetNewsWire.LockScreenSummaryWidget")
+				WidgetCenter.shared.reloadTimelines(ofKind: "io.lionsharetech.Wireloom.LockScreenSummaryWidget")
 				Self.logger.debug("WidgetDataEncoder: Reloading Summary widget")
 			}
 		}
@@ -161,7 +167,9 @@ import Account
 									starredArticles: starredArticles,
 									todayArticles: todayArticles,
 									lastUpdateTime: Date.now,
-									unreadCountDisplay: AppDefaults.unreadCountDisplay)
+									unreadCountDisplay: AppDefaults.unreadCountDisplay,
+									topStories: TopStoriesWidgetData.stories(limit: fetchLimit), // Wireloom
+									totalStoryCount: TopStoriesWidgetData.totalStoryCount)
 
 		return latestData
 	}

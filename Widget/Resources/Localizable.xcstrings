@@ -89,6 +89,39 @@
         }
       }
     },
+    "label.text.top-stories" : {
+      "comment" : "Top Stories",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top Stories"
+          }
+        }
+      }
+    },
+    "label.text.top-stories-no-stories" : {
+      "comment" : "There are no stories with two or more sources yet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no stories with two or more sources yet."
+          }
+        }
+      }
+    },
+    "label.text.top-stories-widget-description" : {
+      "comment" : "A description of the Top Stories widget.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This widget displays the stories covered by the most sources among your feeds."
+          }
+        }
+      }
+    },
     "label.text.unread" : {
       "comment" : "Unread",
       "localizations" : {

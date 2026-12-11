@@ -8,6 +8,7 @@
 
 import UIKit
 import Account
+import StorySummarizer
 
 final class RootSplitViewController: UISplitViewController {
 
@@ -200,6 +201,15 @@ final class RootSplitViewController: UISplitViewController {
 
 	@objc func toggleReaderView(_ sender: Any?) {
 		coordinator.toggleReaderViewForCurrentArticle()
+	}
+
+	// Wireloom: ⌘Y and ⇧⌘Y open the AI Summary panel on the named scope.
+	@objc func summarizeArticle(_ sender: Any?) {
+		coordinator.summarizeCurrentArticle(.article)
+	}
+
+	@objc func summarizeStory(_ sender: Any?) {
+		coordinator.summarizeCurrentArticle(.story)
 	}
 
 	@objc func toggleStarred(_ sender: Any?) {

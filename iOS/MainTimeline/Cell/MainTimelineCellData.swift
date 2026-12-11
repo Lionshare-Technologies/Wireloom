@@ -37,10 +37,14 @@ import Images
 	let fadesReadArticles: Bool
 	let feedNameAndDateAboveTitle: Bool
 	let showsFullTitles: Bool
+	let thumbnailIsLeading: Bool // Wireloom: the small thumbnail is at the left, with all of the text beside it. See TimelineRowLayout.swift.
+	let thumbnailSlotShowsIcon: Bool // Wireloom: the article has no picture, and the feed’s icon is drawn in the thumbnail’s slot instead
+	var coverage: CoverageSummary? // Wireloom: set when the article’s story has two or more sources
+	var coverageStyle = TimelineCoverageStyle.standard // Wireloom: the Coverage Gaps list’s line, or the bar and badge
 
 	/// With `showsFullTitles`, the title gets up to `fullTitleMaximumNumberOfLines` lines and there’s no summary.
 	/// An article with no title gets up to `fullTitleSummaryOnlyMaximumNumberOfLines` lines of summary instead.
-	init(article: Article, showFeedName: ShowFeedName, feedName: String?, byline: String?, iconImage: IconImage?, showIcon: Bool, numberOfLines: Int, iconSize: IconSize, thumbnail: UIImage?, showThumbnail: Bool, thumbnailsDisplay: TimelineThumbnailsDisplay, fadesReadArticles: Bool, feedNameAndDateAboveTitle: Bool, showsFullTitles: Bool) {
+	init(article: Article, showFeedName: ShowFeedName, feedName: String?, byline: String?, iconImage: IconImage?, showIcon: Bool, numberOfLines: Int, iconSize: IconSize, thumbnail: UIImage?, showThumbnail: Bool, thumbnailsDisplay: TimelineThumbnailsDisplay, fadesReadArticles: Bool, feedNameAndDateAboveTitle: Bool, showsFullTitles: Bool, thumbnailIsLeading: Bool = false, thumbnailSlotShowsIcon: Bool = false) {
 
 		self.accountID = article.accountID
 		self.articleID = article.articleID
@@ -84,6 +88,8 @@ import Images
 		self.fadesReadArticles = fadesReadArticles
 		self.feedNameAndDateAboveTitle = feedNameAndDateAboveTitle
 		self.showsFullTitles = showsFullTitles
+		self.thumbnailIsLeading = thumbnailIsLeading
+		self.thumbnailSlotShowsIcon = thumbnailSlotShowsIcon
 	}
 
 	init() { // Empty
@@ -108,6 +114,8 @@ import Images
 		self.fadesReadArticles = false
 		self.feedNameAndDateAboveTitle = false
 		self.showsFullTitles = false
+		self.thumbnailIsLeading = false
+		self.thumbnailSlotShowsIcon = false
 	}
 
 }

@@ -28,6 +28,8 @@ private final class RSSDelegate: XMLSAXParserDelegate {
 	private var homepageURLString: String?
 	private var language: String?
 	private var channelImageURLString: String?
+	/// Wireloom: the channel’s `atom:icon`, which is preferred to the channel image as the feed’s icon.
+	private var atomIconURLString: String?
 	private var isRDF = false
 	private var endRSSFound = false
 
@@ -61,7 +63,7 @@ private final class RSSDelegate: XMLSAXParserDelegate {
 			language: language,
 			feedDescription: nil,
 			nextURL: nil,
-			iconURL: channelImageURLString,
+			iconURL: atomIconURLString ?? channelImageURLString,
 			faviconURL: nil,
 			authors: nil,
 			expired: false,
@@ -233,6 +235,13 @@ private final class RSSDelegate: XMLSAXParserDelegate {
 			handleArticleElementEnd(parser: parser, localName: localName, namespace: namespace)
 			if isUnprefixed && localName.equals("author") {
 				parsingAuthor = false
+			}
+			return
+		}
+
+		if !parsingChannelImage && namespace.isAtom && localName.equals("icon") {
+			if let iconURLString = parser.currentStringWithTrimmedWhitespace, !iconURLString.isEmpty {
+				atomIconURLString = resolveURL(iconURLString)
 			}
 			return
 		}

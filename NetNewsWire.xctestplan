@@ -107,6 +107,27 @@
         "identifier" : "ImagesTests",
         "name" : "ImagesTests"
       }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Modules\/StoryKit",
+        "identifier" : "StoryKitTests",
+        "name" : "StoryKitTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Modules\/StoriesDatabase",
+        "identifier" : "StoriesDatabaseTests",
+        "name" : "StoriesDatabaseTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Modules\/StorySummarizer",
+        "identifier" : "StorySummarizerTests",
+        "name" : "StorySummarizerTests"
+      }
     }
   ],
   "version" : 1

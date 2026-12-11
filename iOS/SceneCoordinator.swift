@@ -17,6 +17,7 @@ import RSTree
 import SafariServices
 import SwiftUI
 import Images
+import StorySummarizer
 
 enum SearchScope: Int {
 	case timeline = 0
@@ -175,6 +176,44 @@ struct SidebarItemNode: Hashable, Sendable {
 	private(set) var showFeedNames = ShowFeedName.none
 	private(set) var showIcons = false
 
+	/// Wireloom: what Feed Icons’ Automatic decides for this timeline, before thumbnails are considered. Set by `updateShowNamesAndIcons()`.
+	private var automaticShowsIcons = false
+
+	/// Wireloom: true at accessibility text sizes, where rows are stacked: the logo above the text and the picture
+	/// below it. That layout is as it always was, so the Thumbnails setting doesn’t affect its logo and it has no stand-in logo.
+	var usesStackedTimelineLayout: Bool {
+		UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+	}
+
+	/// Wireloom: the Thumbnails setting as the row layouts see it for deciding the logo.
+	private var thumbnailsDisplayForLogo: TimelineThumbnailsDisplay {
+		usesStackedTimelineLayout ? .none : AppDefaults.timelineThumbnailsDisplay
+	}
+
+	/// Wireloom: which of the nine row layouts a row of the timeline has. The one place it is decided on iOS,
+	/// for the regular layout. See TimelineRowLayout.swift.
+	func timelineRowLayout(hasPicture: Bool) -> TimelineRowLayout {
+		TimelineRowLayout.layout(thumbnails: AppDefaults.timelineThumbnailsDisplay, feedIcons: AppDefaults.timelineFeedIconsDisplay, isStoryList: SmartFeedsController.shared.isStoryFeed(timelineFeed), automaticShowsLogo: automaticShowsIcons, hasPicture: hasPicture)
+	}
+
+	/// Wireloom: true when the timeline needs its feeds’ icons: for the logo at a row’s top left (`showIcons`),
+	/// or to stand in for a missing picture in a row’s thumbnail slot.
+	var timelineRowsUseIcons: Bool {
+		if showIcons {
+			return true
+		}
+		if usesStackedTimelineLayout {
+			return false
+		}
+		return TimelineRowLayout.usesStandInLogo(thumbnails: AppDefaults.timelineThumbnailsDisplay, feedIcons: AppDefaults.timelineFeedIconsDisplay, isStoryList: SmartFeedsController.shared.isStoryFeed(timelineFeed), automaticShowsLogo: automaticShowsIcons)
+	}
+
+	/// Wireloom: for the timeline to call when the Thumbnails setting or the text size changes,
+	/// since with Feed Icons on Automatic either can change whether rows show a logo.
+	func timelineRowSettingsDidChange() {
+		updateShowNamesAndIcons()
+	}
+
 	var prevFeedIndexPath: IndexPath? {
 		guard let indexPath = currentFeedIndexPath else {
 			return nil
@@ -269,7 +308,20 @@ struct SidebarItemNode: Hashable, Sendable {
 			} else {
 				AppDefaults.selectedArticle = nil
 			}
+			if oldValue?.articleID != currentArticle?.articleID || oldValue?.accountID != currentArticle?.accountID {
+				storySourceArticle = nil // Wireloom: the article view shows the current article again
+			}
 		}
+	}
+
+	/// Wireloom: another source of the current article’s story, shown in the article view in place of the
+	/// current article. It is chosen in the article’s Coverage section while the timeline is Stories or
+	/// Coverage Gaps. The timeline, its selected row and `currentArticle` stay as they are.
+	private(set) var storySourceArticle: Article?
+
+	/// Wireloom: the article in the article view, which the commands for the article being read act on.
+	var articleForArticleCommands: Article? {
+		ArticleCommandTarget.article(selected: currentArticle, storySource: storySourceArticle)
 	}
 
 	private(set) var articles = ArticleArray() {
@@ -354,7 +406,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		if let savedTimelineWidth = AppDefaults.timelineWidth {
 			restoredTimelineWidth = CGFloat(savedTimelineWidth)
 		} else {
-			restoredTimelineWidth = 320
+			restoredTimelineWidth = 400
 		}
 		self.rootSplitViewController.preferredSupplementaryColumnWidth = Self.clampTimelineWidth(restoredTimelineWidth)
 		if let savedSidebarWidth = AppDefaults.sidebarWidth {
@@ -400,6 +452,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineFeedIconsDisplayDidChange(_:)), name: .timelineFeedIconsDisplayDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSidebarSmartFeedsVisibilityDidChange(_:)), name: .sidebarSmartFeedsVisibilityDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
 
 		NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
 			Task { @MainActor in
@@ -511,6 +564,159 @@ struct SidebarItemNode: Hashable, Sendable {
 	func handle(_ response: UNNotificationResponse) {
 		let userInfo = response.notification.request.content.userInfo
 		handleReadArticle(userInfo)
+	}
+
+	/// Wireloom: shows an article chosen in the article view’s Coverage section.
+	func showArticle(withPath articlePathUserInfo: [AnyHashable: Any]) {
+		handleReadArticle([UserInfoKey.articlePath: articlePathUserInfo])
+	}
+
+	/// Wireloom: shows the article of a source chosen in the article view’s Coverage section.
+	/// In Stories and Coverage Gaps only the article view changes: the timeline and its selected row stay as they are.
+	func showCoverageSource(_ sourceArticle: Article) {
+		let isStoryList = SmartFeedsController.shared.isStoryFeed(timelineFeed)
+		switch StorySourceChoice.choice(isStoryList: isStoryList, rowArticle: currentArticle, sourceArticle: sourceArticle) {
+		case .goToArticle:
+			showArticle(withPath: sourceArticle.pathUserInfo)
+		case .showRowArticle:
+			showCurrentArticleInArticleView()
+		case .showInArticlePane:
+			storySourceArticle = sourceArticle
+			activityManager.reading(feed: timelineFeed, article: sourceArticle)
+			// Opening an article marks it read.
+			markArticles(Set([sourceArticle]), statusKey: .read, flag: true)
+			articleViewController?.article = sourceArticle
+		}
+	}
+
+	// MARK: AI Summary (Wireloom)
+
+	/// True when the article in the article view is shown from the Stories or Coverage Gaps list:
+	/// a press on Summarize then opens on Story. Search results are another list.
+	var isArticleShownFromStoryList: Bool {
+		!isSearching && SmartFeedsController.shared.isStoryFeed(timelineFeed)
+	}
+
+	/// Summarize Article and Summarize Story from the keyboard and the article’s Coverage section:
+	/// opens the AI Summary panel on `scope` for the article in the article view, and starts it.
+	func summarizeCurrentArticle(_ scope: SummaryScope) {
+		guard articleForArticleCommands != nil else {
+			return
+		}
+		articleViewController?.summarize(scope)
+	}
+
+	/// Summarize Article and Summarize Story from a timeline row’s menu: selects the article,
+	/// opens the AI Summary panel on `scope` and starts it.
+	func summarize(_ article: Article, scope: SummaryScope) {
+		selectArticle(article, animations: [.scroll, .select, .navigation])
+		articleViewController?.summarize(scope)
+	}
+
+	/// Opens Settings on the Stories screen.
+	func showStoriesSettings() {
+		let settingsView = SettingsView(presentingParentController: rootSplitViewController, opensStories: true)
+		let hostingController = UIHostingController(rootView: settingsView)
+		hostingController.modalPresentationStyle = .formSheet
+		rootSplitViewController.present(hostingController, animated: true)
+	}
+
+	// MARK: Coverage Gaps (Wireloom)
+
+	/// True when the article in the article view is shown from the Coverage Gaps list: it then
+	/// starts with the gap card (Coverage Gaps design 8.1). Search results are another list.
+	var isArticleShownFromCoverageGaps: Bool {
+		!isSearching && SmartFeedsController.shared.isCoverageGapsFeed(timelineFeed)
+	}
+
+	/// Show Coverage Gap from the article’s Coverage section or gap card: the panel, anchored
+	/// to `sourceRect` in `sourceView` when the page gave the link’s rectangle.
+	func showCoverageGapForCurrentArticle(from sourceRect: CGRect?, in sourceView: UIView?) {
+		articleViewController?.showCoverageGap(from: sourceRect, in: sourceView)
+	}
+
+	/// Show Coverage Gap from a timeline row’s menu or its VoiceOver action: selects the
+	/// article, which opens it, then opens the panel (Coverage Gaps design 7.2).
+	func showCoverageGap(for article: Article) {
+		selectArticle(article, animations: [.scroll, .select, .navigation])
+		articleViewController?.showCoverageGap(from: nil, in: nil)
+	}
+
+	/// Your Feeds by Side, from the panel and the sidebar’s Coverage Gaps menu: a sheet (design 4.4).
+	func showFeedsBySide() {
+		let presenter = topPresentingViewController
+		var dismissSheet: () -> Void = {}
+		let sheetView = FeedMixSheet(mix: CoverageGapModel.shared.feedMix, labelFeeds: { [weak self] in
+			dismissSheet()
+			self?.showFeedLeanLabelsAfterDelay()
+		}, close: {
+			dismissSheet()
+		})
+		let hostingController = UIHostingController(rootView: sheetView)
+		dismissSheet = { [weak hostingController] in
+			hostingController?.dismiss(animated: true)
+		}
+		hostingController.modalPresentationStyle = .formSheet
+		if let sheet = hostingController.sheetPresentationController {
+			sheet.detents = [.medium(), .large()]
+			sheet.prefersGrabberVisible = true
+		}
+		presenter.present(hostingController, animated: true)
+	}
+
+	/// Label Feeds…: Feed Lean Labels in a sheet, showing only the feeds with no label when there are any (design 4.3).
+	func showFeedLeanLabels() {
+		let showsOnlyUnlabelled = CoverageGapModel.shared.feedMix.unlabelledCount > 0
+		let labelsView = CoverageGapLabelFeedsSheet(showsOnlyUnlabelled: showsOnlyUnlabelled)
+		let hostingController = UIHostingController(rootView: labelsView)
+		hostingController.modalPresentationStyle = .formSheet
+		hostingController.preferredContentSize = UIViewController.formSheetSize
+		topPresentingViewController.present(hostingController, animated: true)
+	}
+
+	/// Search for This Story: the search field, searching every article for `searchText` (decision 12).
+	func searchAllArticles(for searchText: String) {
+		selectSidebarItem(indexPath: nil) {
+			self.rootSplitViewController.showColumn(.supplementary)
+			DispatchQueue.main.async {
+				self.mainTimelineViewController?.showSearchAll(for: searchText)
+			}
+		}
+	}
+
+	/// The view controller to present a sheet from: whatever is on top.
+	private var topPresentingViewController: UIViewController {
+		var presenter: UIViewController = rootSplitViewController
+		while let presented = presenter.presentedViewController, !presented.isBeingDismissed {
+			presenter = presented
+		}
+		return presenter
+	}
+
+	/// After Your Feeds by Side has gone.
+	private func showFeedLeanLabelsAfterDelay() {
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+			self?.showFeedLeanLabels()
+		}
+	}
+
+	/// Wireloom: puts the current article back in the article view when it shows another source.
+	private func showCurrentArticleInArticleView() {
+		guard storySourceArticle != nil else {
+			return
+		}
+		storySourceArticle = nil
+		activityManager.reading(feed: timelineFeed, article: currentArticle)
+		articleViewController?.article = currentArticle
+	}
+
+	/// Wireloom: the article whose row stands for `article` in the timeline. That is the current article
+	/// when `article` is the other source shown in its place, so paging goes on from the selected row.
+	private func timelineArticle(for article: Article) -> Article {
+		if let storySourceArticle, let currentArticle, article.articleID == storySourceArticle.articleID, article.accountID == storySourceArticle.accountID {
+			return currentArticle
+		}
+		return article
 	}
 
 	func resetFocus() {
@@ -719,6 +925,15 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	@objc func handleUnreadCountDisplaySettingDidChange(_ notification: Notification) {
 		updateNavigationBarSubtitles(nil)
+	}
+
+	/// Wireloom: the Stories and Coverage Gaps timelines list different articles when stories change.
+	@objc func handleStoriesDidChange(_ notification: Notification) {
+		guard SmartFeedsController.shared.isStoryFeed(timelineFeed) else {
+			return
+		}
+		fetchAndReplaceArticlesAsync(animated: true, emptyFirst: false) {
+		}
 	}
 
 	/// Clears the selection when the selected smart feed is hidden, the same as on Mac.
@@ -1017,6 +1232,9 @@ struct SidebarItemNode: Hashable, Sendable {
 		if let currentArticle, currentArticle.articleID == articleID {
 			return currentArticle
 		}
+		if let storySourceArticle, storySourceArticle.articleID == articleID { // Wireloom: the article view can show another source
+			return storySourceArticle
+		}
 		return idToArticleDictionary[articleID]
 	}
 
@@ -1216,6 +1434,11 @@ struct SidebarItemNode: Hashable, Sendable {
 		selectSmartFeed(SmartFeedsController.shared.starredFeed, completion: completion)
 	}
 
+	/// Wireloom: for the Top Stories widget.
+	func selectStoriesFeed(completion: (() -> Void)? = nil) {
+		selectSmartFeed(SmartFeedsController.shared.storiesFeed, completion: completion)
+	}
+
 	/// Does nothing when the smart feed is hidden, since it isn’t in the sidebar to select.
 	private func selectSmartFeed(_ smartFeed: SidebarItem, completion: (() -> Void)?) {
 		guard SmartFeedsController.shared.isShown(smartFeed) else {
@@ -1229,6 +1452,7 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	func selectArticle(_ article: Article?, animations: Animations = [], isShowingExtractedArticle: Bool? = nil, articleWindowScrollY: Int? = nil) {
 		guard article != currentArticle else {
+			showCurrentArticleInArticleView() // Wireloom: selecting the same row again while another source is shown
 			reportIgnoredSelection(of: article)
 			return
 		}
@@ -1343,14 +1567,14 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func findPrevArticle(_ article: Article) -> Article? {
-		guard let index = articles.firstIndex(of: article), index > 0 else {
+		guard let index = articles.firstIndex(of: timelineArticle(for: article)), index > 0 else {
 			return nil
 		}
 		return articles[index - 1]
 	}
 
 	func findNextArticle(_ article: Article) -> Article? {
-		guard let index = articles.firstIndex(of: article), index + 1 != articles.count else {
+		guard let index = articles.firstIndex(of: timelineArticle(for: article)), index + 1 != articles.count else {
 			return nil
 		}
 		return articles[index + 1]
@@ -1456,8 +1680,10 @@ struct SidebarItemNode: Hashable, Sendable {
 	// The marked articles are in the timeline. Remove them. Undo brings them back.
 	func markAllAsReadInTimeline(_ articlesToMark: [Article], completion: (() -> Void)? = nil) {
 		let articleIDs = Set(articlesToMark.articleIDs())
+		// Wireloom: in Stories and Coverage Gaps this also marks the other sources’ articles in the listed stories.
+		let allArticlesToMark = StoryReadMarking.articlesForMarkingListRead(articlesToMark, isStoryFeed: SmartFeedsController.shared.isStoryFeed(timelineFeed))
 
-		markArticlesWithUndo(articlesToMark, statusKey: .read, flag: true, completion: completion) { [weak self] markedAsRead in
+		markArticlesWithUndo(allArticlesToMark, statusKey: .read, flag: true, completion: completion) { [weak self] markedAsRead in
 			if markedAsRead {
 				self?.removeArticlesHiddenByReadFilter(among: articleIDs)
 			} else {
@@ -1471,7 +1697,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		if sidebarItem.sidebarItemID == timelineFeed?.sidebarItemID {
 			markAllAsReadInTimeline(articlesToMark, completion: completion)
 		} else {
-			markAllAsRead(articlesToMark, completion: completion)
+			let allArticlesToMark = StoryReadMarking.articlesForMarkingListRead(articlesToMark, isStoryFeed: SmartFeedsController.shared.isStoryFeed(sidebarItem))
+			markAllAsRead(allArticlesToMark, completion: completion)
 		}
 	}
 
@@ -1520,19 +1747,19 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func markAsReadForCurrentArticle() {
-		if let article = currentArticle {
+		if let article = articleForArticleCommands {
 			markArticlesWithUndo([article], statusKey: .read, flag: true)
 		}
 	}
 
 	func markAsUnreadForCurrentArticle() {
-		if let article = currentArticle {
+		if let article = articleForArticleCommands {
 			markArticlesWithUndo([article], statusKey: .read, flag: false)
 		}
 	}
 
 	func toggleReadForCurrentArticle() {
-		if let article = currentArticle {
+		if let article = articleForArticleCommands {
 			toggleRead(article)
 		}
 	}
@@ -1552,7 +1779,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func toggleStarredForCurrentArticle() {
-		if let article = currentArticle {
+		if let article = articleForArticleCommands {
 			toggleStar(article)
 		}
 	}
@@ -1739,7 +1966,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func showBrowserForCurrentArticle() {
-		guard let url = currentArticle?.preferredURL else {
+		guard let url = articleForArticleCommands?.preferredURL else {
 			return
 		}
 		UIApplication.shared.open(url, options: [:])
@@ -2214,46 +2441,42 @@ private extension SceneCoordinator {
 	}
 
 	func updateShowNamesAndIcons() {
-
-		if timelineFeed is Feed {
+		let isStoryList = SmartFeedsController.shared.isStoryFeed(timelineFeed)
+		if isStoryList { // Wireloom: Stories and Coverage Gaps rows name no source
+			showFeedNames = .none
+		} else if timelineFeed is Feed {
 			showFeedNames = .byline
 		} else {
 			showFeedNames = .feed
 		}
 
-		switch AppDefaults.timelineFeedIconsDisplay {
-		case .always:
-			self.showIcons = true
-			return
-		case .never:
-			self.showIcons = false
-			return
-		case .automatic:
-			break
-		}
+		// Wireloom: whether rows have the feed’s logo at their top left is decided by TimelineRowLayout, from the
+		// settings, the kind of timeline, and what Automatic decides for this timeline.
+		automaticShowsIcons = automaticSettingShowsIcons()
+		showIcons = TimelineRowLayout.showsLogo(thumbnails: thumbnailsDisplayForLogo, feedIcons: AppDefaults.timelineFeedIconsDisplay, isStoryList: isStoryList, automaticShowsLogo: automaticShowsIcons)
+	}
 
+	/// What the Automatic setting decides for this timeline, before thumbnails are considered.
+	func automaticSettingShowsIcons() -> Bool {
 		if showFeedNames == .feed {
-			self.showIcons = true
-			return
+			return true
 		}
 
 		if showFeedNames == .none {
-			self.showIcons = false
-			return
+			return false
 		}
 
 		for article in articles {
 			if let authors = article.authors {
 				for author in authors {
 					if author.avatarURL != nil {
-						self.showIcons = true
-						return
+						return true
 					}
 				}
 			}
 		}
 
-		self.showIcons = false
+		return false
 	}
 
 	func markExpanded(_ containerID: ContainerIdentifier) {
@@ -2554,7 +2777,7 @@ private extension SceneCoordinator {
 		}
 
 		updateShowNamesAndIcons()
-		if showIcons {
+		if timelineRowsUseIcons {
 			IconImageCache.shared.prefetchImagesForArticles(articles)
 		}
 		updateUnreadCount()

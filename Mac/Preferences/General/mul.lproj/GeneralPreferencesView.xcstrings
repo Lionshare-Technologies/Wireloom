@@ -338,19 +338,19 @@
       }
     },
     "uvx-O8-HvU.title" : {
-      "comment" : "Class = \"NSButtonCell\"; title = \"Open feeds in NetNewsWire\"; ObjectID = \"uvx-O8-HvU\";",
+      "comment" : "Class = \"NSButtonCell\"; title = \"Open feeds in Wireloom\"; ObjectID = \"uvx-O8-HvU\";",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Open feeds in NetNewsWire"
+            "value" : "Open feeds in Wireloom"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir fuentes en NetNewsWire"
+            "value" : "Abrir fuentes en Wireloom"
           }
         }
       }

@@ -21,6 +21,8 @@ struct SidebarSettingsView: View {
 				Toggle(String(localized: "Show Today", comment: "Show Today"), isOn: Binding(get: { model.showToday }, set: { AppDefaults.showTodayFeed = $0 }))
 				Toggle(String(localized: "Show All Unread", comment: "Show All Unread"), isOn: Binding(get: { model.showAllUnread }, set: { AppDefaults.showUnreadFeed = $0 }))
 				Toggle(String(localized: "Show Starred", comment: "Show Starred"), isOn: Binding(get: { model.showStarred }, set: { AppDefaults.showStarredFeed = $0 }))
+				Toggle(String(localized: "Show Stories", comment: "Setting that shows the Stories smart feed in the sidebar"), isOn: Binding(get: { model.showStories }, set: { StorySettings.showStoriesFeed = $0 })) // Wireloom
+				Toggle(String(localized: "Show Coverage Gaps", comment: "Setting that shows the Coverage Gaps smart feed in the sidebar"), isOn: Binding(get: { model.showCoverageGaps }, set: { StorySettings.showCoverageGapsFeed = $0 })) // Wireloom
 			}
 		}
 		.settingsAccentTint()
@@ -35,6 +37,8 @@ struct SidebarSettingsView: View {
 	private(set) var showToday = AppDefaults.showTodayFeed
 	private(set) var showAllUnread = AppDefaults.showUnreadFeed
 	private(set) var showStarred = AppDefaults.showStarredFeed
+	private(set) var showStories = StorySettings.showStoriesFeed // Wireloom
+	private(set) var showCoverageGaps = StorySettings.showCoverageGapsFeed // Wireloom
 
 	init() {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSidebarShowsIconsDidChange(_:)), name: .sidebarShowsIconsDidChange, object: nil)
@@ -49,5 +53,7 @@ struct SidebarSettingsView: View {
 		showToday = AppDefaults.showTodayFeed
 		showAllUnread = AppDefaults.showUnreadFeed
 		showStarred = AppDefaults.showStarredFeed
+		showStories = StorySettings.showStoriesFeed
+		showCoverageGaps = StorySettings.showCoverageGapsFeed
 	}
 }

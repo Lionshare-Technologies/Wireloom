@@ -134,7 +134,7 @@ private extension AccountInspectorView {
 	var removeAccountMessage: String {
 		switch account.type {
 		case .feedly:
-			NSLocalizedString("Are you sure you want to remove this account? NetNewsWire will no longer be able to access articles and feeds unless the account is added again.", comment: "Log Out and Remove Account")
+			NSLocalizedString("Are you sure you want to remove this account? Wireloom will no longer be able to access articles and feeds unless the account is added again.", comment: "Log Out and Remove Account")
 		default:
 			NSLocalizedString("Are you sure you want to remove this account? This cannot be undone.", comment: "Remove Account")
 		}

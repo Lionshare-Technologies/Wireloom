@@ -25,10 +25,14 @@ import Images
 	let showIcon: Bool // Make space even when icon is nil
 	let thumbnail: NSImage?
 	let showThumbnail: Bool // Make space even when thumbnail is nil
+	let thumbnailIsLeading: Bool // Wireloom: the small thumbnail is at the left, with all of the text beside it. See TimelineRowLayout.swift.
+	let thumbnailSlotShowsIcon: Bool // Wireloom: the article has no picture, and the feed’s icon is drawn in the thumbnail’s slot instead
 	let read: Bool
 	let starred: Bool
+	var coverage: CoverageSummary? // Wireloom: set when the article’s story has two or more sources
+	var coverageStyle = TimelineCoverageStyle.standard // Wireloom: the Coverage Gaps list’s line, or the bar and badge
 
-	init(article: Article, showFeedName: TimelineShowFeedName, feedName: String?, byline: String?, iconImage: IconImage?, showIcon: Bool, thumbnail: NSImage?, showThumbnail: Bool) {
+	init(article: Article, showFeedName: TimelineShowFeedName, feedName: String?, byline: String?, iconImage: IconImage?, showIcon: Bool, thumbnail: NSImage?, showThumbnail: Bool, thumbnailIsLeading: Bool = false, thumbnailSlotShowsIcon: Bool = false) {
 
 		self.title = ArticleStringFormatter.shared.truncatedTitle(article)
 		self.attributedTitle = ArticleStringFormatter.shared.attributedTruncatedTitle(article)
@@ -56,6 +60,8 @@ import Images
 
 		self.thumbnail = thumbnail
 		self.showThumbnail = showThumbnail
+		self.thumbnailIsLeading = thumbnailIsLeading
+		self.thumbnailSlotShowsIcon = thumbnailSlotShowsIcon
 
 		self.read = article.status.read
 		self.starred = article.status.starred
@@ -81,6 +87,8 @@ import Images
 		self.iconImage = nil
 		self.thumbnail = nil
 		self.showThumbnail = false
+		self.thumbnailIsLeading = false
+		self.thumbnailSlotShowsIcon = false
 		self.read = true
 		self.starred = false
 		self.attributedTitle = NSAttributedString()

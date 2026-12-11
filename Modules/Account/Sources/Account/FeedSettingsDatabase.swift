@@ -33,6 +33,9 @@ final class FeedSettingsDatabase: Sendable {
 		case folderRelationship
 		case lastCheckDate
 		case lastResponseCode
+		case leanAxisID
+		case leanPositionID
+		case leanSource
 	}
 
 	struct Row {
@@ -52,6 +55,9 @@ final class FeedSettingsDatabase: Sendable {
 		let folderRelationship: [String: String]?
 		let lastCheckDate: Date?
 		let lastResponseCode: Int?
+		let leanAxisID: String?
+		let leanPositionID: String?
+		let leanSource: String?
 	}
 
 	let databasePath: String
@@ -68,6 +74,10 @@ final class FeedSettingsDatabase: Sendable {
 			database.runCreateStatements(Self.tableCreationStatements)
 			if !database.columnExists("lastResponseCode", inTableWithName: "feedSettings") {
 				database.executeStatements("ALTER TABLE feedSettings ADD COLUMN lastResponseCode INTEGER;")
+			}
+			// Wireloom: lean label columns.
+			for column in [Column.leanAxisID, Column.leanPositionID, Column.leanSource] where !database.columnExists(column.rawValue, inTableWithName: "feedSettings") {
+				database.executeStatements("ALTER TABLE feedSettings ADD COLUMN \(column.rawValue) TEXT;")
 			}
 		}
 		vacuumIfNeeded()
@@ -236,6 +246,15 @@ final class FeedSettingsDatabase: Sendable {
 		}
 	}
 
+	// MARK: - Lean Label
+
+	/// Wireloom: writes the three lean label columns together. Nil writes NULL.
+	func setLean(axisID: String?, positionID: String?, source: String?, for feedURL: String) {
+		serialDispatchQueue.async {
+			self.database.executeUpdate("UPDATE feedSettings SET leanAxisID = ?, leanPositionID = ?, leanSource = ? WHERE feedURL = ?;", withArgumentsIn: [axisID as Any, positionID as Any, source as Any, feedURL])
+		}
+	}
+
 	// MARK: - Deletion
 
 	func deleteSettings(for feedURL: String) {
@@ -272,7 +291,7 @@ final class FeedSettingsDatabase: Sendable {
 private extension FeedSettingsDatabase {
 
 	static let tableCreationStatements = """
-	CREATE TABLE IF NOT EXISTS feedSettings (feedURL TEXT PRIMARY KEY, feedID TEXT NOT NULL DEFAULT '', homePageURL TEXT, iconURL TEXT, faviconURL TEXT, editedName TEXT, contentHash TEXT, newArticleNotificationsEnabled INTEGER NOT NULL DEFAULT 0, readerViewAlwaysEnabled INTEGER NOT NULL DEFAULT 0, authors TEXT, conditionalGetInfoLastModified TEXT, conditionalGetInfoEtag TEXT, conditionalGetInfoDate REAL, cacheControlInfoDateCreated REAL, cacheControlInfoMaxAge REAL, externalID TEXT, folderRelationship TEXT, lastCheckDate REAL, lastResponseCode INTEGER);
+	CREATE TABLE IF NOT EXISTS feedSettings (feedURL TEXT PRIMARY KEY, feedID TEXT NOT NULL DEFAULT '', homePageURL TEXT, iconURL TEXT, faviconURL TEXT, editedName TEXT, contentHash TEXT, newArticleNotificationsEnabled INTEGER NOT NULL DEFAULT 0, readerViewAlwaysEnabled INTEGER NOT NULL DEFAULT 0, authors TEXT, conditionalGetInfoLastModified TEXT, conditionalGetInfoEtag TEXT, conditionalGetInfoDate REAL, cacheControlInfoDateCreated REAL, cacheControlInfoMaxAge REAL, externalID TEXT, folderRelationship TEXT, lastCheckDate REAL, lastResponseCode INTEGER, leanAxisID TEXT, leanPositionID TEXT, leanSource TEXT);
 	"""
 
 	func row(from resultSet: FMResultSet) -> Row {
@@ -327,7 +346,10 @@ private extension FeedSettingsDatabase {
 			externalID: resultSet.swiftString(forColumn: Column.externalID.rawValue),
 			folderRelationship: folderRelationship,
 			lastCheckDate: lastCheckDate,
-			lastResponseCode: lastResponseCode
+			lastResponseCode: lastResponseCode,
+			leanAxisID: resultSet.swiftString(forColumn: Column.leanAxisID.rawValue),
+			leanPositionID: resultSet.swiftString(forColumn: Column.leanPositionID.rawValue),
+			leanSource: resultSet.swiftString(forColumn: Column.leanSource.rawValue)
 		)
 	}
 }

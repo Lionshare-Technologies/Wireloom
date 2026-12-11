@@ -20,7 +20,7 @@ typealias PlatformColor = UIColor
 
 struct IconImageView: View {
 	let icon: IconImage
-	var size: IconSize = .small
+	var dimension: CGFloat = 24 // Wireloom: was IconSize.small, which is no longer 24 points
 	var cornerRadius: CGFloat = 4
 
 	@Environment(\.colorScheme) private var colorScheme
@@ -58,7 +58,7 @@ struct IconImageView: View {
 				.symbolRenderingMode(icon.isSymbol ? SymbolRenderingMode.palette : SymbolRenderingMode.hierarchical)
 				.foregroundStyle(tintColor ?? defaultTint)
 		}
-		.frame(width: size.size.width, height: size.size.height)
+		.frame(width: dimension, height: dimension)
 		.clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
 		.accessibilityHidden(false)
 	}

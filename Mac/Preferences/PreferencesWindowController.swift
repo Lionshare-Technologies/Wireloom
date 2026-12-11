@@ -18,6 +18,7 @@ private struct PreferencesToolbarItemSpec {
 
 final class PreferencesWindowController: NSWindowController, NSToolbarDelegate {
 
+	private static let storiesIdentifier = NSToolbarItem.Identifier("Stories") // Wireloom
 	private let minimumWindowWidth = CGFloat(512.0) // Panes that need more room widen the window
 	private var viewControllers = [NSToolbarItem.Identifier: NSViewController]()
 	private let toolbarItemSpecs = [
@@ -33,6 +34,10 @@ final class PreferencesWindowController: NSWindowController, NSToolbarDelegate {
 								   name: NSLocalizedString("Timeline", comment: "Timeline"),
 								   image: Assets.Images.preferencesToolbarTimeline,
 								   makeViewController: { TimelinePreferencesViewController() }),
+		PreferencesToolbarItemSpec(identifier: PreferencesWindowController.storiesIdentifier, // Wireloom
+								   name: NSLocalizedString("Stories", comment: "Stories smart feed title"),
+								   image: NSImage(symbol: "square.stack.3d.up"),
+								   makeViewController: { StoriesPreferencesViewController() }),
 		PreferencesToolbarItemSpec(identifier: NSToolbarItem.Identifier("Accounts"),
 								   name: NSLocalizedString("Accounts", comment: "Preferences"),
 								   image: Assets.Images.preferencesToolbarAccounts,
@@ -65,6 +70,18 @@ final class PreferencesWindowController: NSWindowController, NSToolbarDelegate {
 		switchToView(for: firstToolbarItemSpec)
 
 		window.center()
+	}
+
+	// MARK: API
+
+	/// Wireloom: shows the window on the Stories pane, for the AI Summary panel’s Stories Settings.
+	func showStoriesPane() {
+		showWindow(self)
+		guard let storiesToolbarItemSpec = toolbarItemSpec(for: Self.storiesIdentifier) else {
+			return
+		}
+		window?.toolbar?.selectedItemIdentifier = storiesToolbarItemSpec.identifier
+		switchToView(for: storiesToolbarItemSpec)
 	}
 
 	// MARK: Actions

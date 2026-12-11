@@ -15,7 +15,9 @@ import Synchronization
 import RSCore
 
 extension RSImage {
-	public static let maxIconPixelSize = Int(ceil(48.0 * RSScreen.maxScreenScale))
+	/// Wireloom: 76 points, the largest Feed Icon Size and the size of the timeline’s small thumbnail slot, so a feed’s logo can fill either.
+	/// NetNewsWire keeps icons at 48 points, its largest icon size.
+	public static let maxIconPixelSize = Int(ceil(76.0 * RSScreen.maxScreenScale))
 }
 
 public final class IconImage: @unchecked Sendable {
@@ -197,9 +199,10 @@ public enum IconSize: Int, CaseIterable, Sendable {
 	case medium = 2
 	case large = 3
 
-	private static let smallDimension = CGFloat(integerLiteral: 24)
-	private static let mediumDimension = CGFloat(integerLiteral: 36)
-	private static let largeDimension = CGFloat(integerLiteral: 48)
+	// Wireloom: NetNewsWire’s sizes are 24, 36 and 48. Large is the size of the timeline’s small thumbnail.
+	private static let smallDimension = CGFloat(integerLiteral: 36)
+	private static let mediumDimension = CGFloat(integerLiteral: 48)
+	private static let largeDimension = CGFloat(integerLiteral: 76)
 
 	public var size: CGSize {
 		switch self {

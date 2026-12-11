@@ -14,7 +14,7 @@ extension Notification.Name {
 
 /// How article thumbnails are shown in the timeline.
 enum TimelineThumbnailsDisplay: Int, CaseIterable, CustomStringConvertible {
-	case none = 0 // Also what integer(forKey:) returns for a missing value
+	case none = 0 // Wireloom registers small as the default, so a missing value reads as small
 	case small = 1 // To the right of the text
 	case large = 2 // Below the text, spanning the cell
 

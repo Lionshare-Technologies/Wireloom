@@ -13,6 +13,8 @@ import WebKit
 import RSCore
 import Account
 import Articles
+import Symbols
+import StorySummarizer
 
 final class ArticleViewController: UIViewController {
 
@@ -49,6 +51,22 @@ final class ArticleViewController: UIViewController {
 		}
 		return button
 	}()
+
+	// Wireloom: the Summarize button, directly after Reader View, and the AI Summary panel it opens.
+	private var articleExtractorBarButtonItem: UIBarButtonItem?
+	private lazy var summarizeBarButtonItem: UIBarButtonItem = makeSummarizeBarButtonItem()
+	private let summaryPanelPresenter = SummaryPanelPresenter()
+	/// The bar's items without the Summarize button, which is absent while summaries are Disabled.
+	private var toolbarItemsWithoutSummarize: [UIBarButtonItem]?
+	private var isSummarizeButtonInBar = false
+	private var isSummarizeSymbolAnimating = false
+	private var wasSummaryWorking = false
+	/// A Summarize command that arrived before the article view was on screen.
+	private var pendingSummaryScope: SummaryScope?
+	/// Wireloom: the Coverage Gap panel (see ArticleViewController+CoverageGap.swift), and a
+	/// Show Coverage Gap command that arrived before the article view was on screen.
+	let coverageGapPanelPresenter = CoverageGapPanelPresenter()
+	var isCoverageGapPending = false
 
 	private let fullScreenTapZone = UIView()
 	private var horizontalToolbarItems: [UIBarButtonItem]?
@@ -92,8 +110,20 @@ final class ArticleViewController: UIViewController {
 					}
 				}
 			}
+			if oldValue != article {
+				// Wireloom: what the Summarize button showed, and a command waiting for the
+				// article view to appear, belong to the previous article.
+				wasSummaryWorking = false
+				pendingSummaryScope = nil
+			}
 			updateUI()
 			syncArticleExtractorButtonState()
+			if oldValue != article {
+				// Wireloom: an open AI Summary panel follows the article, and so does an open Coverage Gap panel.
+				summaryPanelPresenter.articleDidChange(article)
+				coverageGapPanelPresenter.articleDidChange(article)
+				isCoverageGapPending = false
+			}
 		}
 	}
 
@@ -131,6 +161,8 @@ final class ArticleViewController: UIViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(contentSizeCategoryDidChange(_:)), name: UIContentSizeCategory.didChangeNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleArticleSwipeNavigationEnabledDidChange(_:)), name: .articleSwipeNavigationEnabledDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleSummaryDidChange(_:)), name: .StorySummaryDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleSummaryDidChange(_:)), name: .StoriesDidChange, object: nil)
 
 		let appearance = UINavigationBarAppearance()
 		appearance.configureWithDefaultBackground()
@@ -156,6 +188,7 @@ final class ArticleViewController: UIViewController {
 		articleExtractorButton.addTarget(self, action: #selector(toggleArticleExtractor(_:)), for: .touchUpInside)
 		let articleExtractorBarButtonItem = UIBarButtonItem(customView: articleExtractorButton)
 		articleExtractorBarButtonItem.title = NSLocalizedString("Reader View", comment: "Reader View")
+		self.articleExtractorBarButtonItem = articleExtractorBarButtonItem
 
 		if #available(iOS 26, *) {
 			#if compiler(>=6.4)
@@ -189,9 +222,9 @@ final class ArticleViewController: UIViewController {
 				actionBarButtonItem
 			]
 		}
-		horizontalToolbarItems = toolbarItems
+		toolbarItemsWithoutSummarize = toolbarItems
 		horizontalRightBarButtonItems = navigationItem.rightBarButtonItems
-		updateBarItemsForVerticalBar()
+		installToolbarItems()
 
 		pageViewController = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [:])
 		pageViewController.delegate = self
@@ -257,6 +290,16 @@ final class ArticleViewController: UIViewController {
 			navigationController?.navigationBar.topItem?.subtitle = nil
 		}
 		coordinator.isArticleViewControllerPending = false
+		if let scope = pendingSummaryScope {
+			// Wireloom: a Summarize command from a timeline row, now that the article is on screen.
+			pendingSummaryScope = nil
+			summarize(scope)
+		}
+		if isCoverageGapPending {
+			// Wireloom: Show Coverage Gap from a timeline row, now that the article is on screen.
+			isCoverageGapPending = false
+			showCoverageGap(from: nil, in: nil)
+		}
 		// Scoped to the article screen — restored in viewDidDisappear.
 		if let parentNavController = navigationController?.parent as? UINavigationController,
 			let gestureRecognizer = parentNavController.interactivePopGestureRecognizer {
@@ -295,6 +338,7 @@ final class ArticleViewController: UIViewController {
 			readBarButtonItem.isEnabled = false
 			starBarButtonItem.isEnabled = false
 			actionBarButtonItem.isEnabled = false
+			updateSummarizeButton()
 			return
 		}
 
@@ -305,7 +349,7 @@ final class ArticleViewController: UIViewController {
 		starBarButtonItem.isEnabled = true
 
 		let permalinkPresent = article.preferredLink != nil
-		articleExtractorButton.isEnabled = permalinkPresent && !AppDefaults.isDeveloperBuild
+		articleExtractorButton.isEnabled = permalinkPresent
 		actionBarButtonItem.isEnabled = permalinkPresent
 
 		if article.status.read {
@@ -325,6 +369,8 @@ final class ArticleViewController: UIViewController {
 			starBarButtonItem.image = Assets.Images.starOpen
 			starBarButtonItem.accLabelText = NSLocalizedString("Star Article", comment: "Star Article")
 		}
+
+		updateSummarizeButton()
 	}
 
 	// MARK: Notifications
@@ -356,6 +402,11 @@ final class ArticleViewController: UIViewController {
 	/// A nil data source turns off swipe paging. `setViewControllers` still works.
 	func updatePageViewControllerDataSource() {
 		pageViewController.dataSource = AppDefaults.articleSwipeNavigationEnabled ? self : nil
+	}
+
+	/// Wireloom: a summary started, progressed, finished or failed, or a summary setting or the article’s story changed.
+	@objc func handleSummaryDidChange(_ notification: Notification) {
+		updateSummarizeButton()
 	}
 
 	@objc func willEnterForeground(_ note: Notification) {
@@ -405,6 +456,46 @@ final class ArticleViewController: UIViewController {
 
 	@objc func toggleReaderView(_ sender: Any?) {
 		currentWebViewController?.toggleArticleExtractor()
+	}
+
+	// MARK: AI Summary (Wireloom)
+
+	/// The Summarize button: opens the AI Summary panel on Story when the article is shown from
+	/// Stories or Coverage Gaps and on Article from any other list, and starts that summary when
+	/// none is stored and the automatic start is on.
+	@objc func summarizeFromToolbar(_ sender: Any?) {
+		let controller = StorySummaryController.shared
+		guard let article, controller.isEnabled, controller.canSummarize(article) else {
+			return
+		}
+		let scope = controller.pressToolbarButton(article: article, isShownFromStoryList: coordinator?.isArticleShownFromStoryList ?? false)
+		showSummaryPanel(for: article, scope: scope)
+	}
+
+	/// Summarize Article and Summarize Story: commands that name their scope. Each opens the
+	/// AI Summary panel on its scope and starts that summary when none is stored.
+	func summarize(_ scope: SummaryScope) {
+		let controller = StorySummaryController.shared
+		guard let article, controller.isEnabled, controller.canSummarize(article) else {
+			return
+		}
+		if scope == .story && controller.summarizableStory(for: article) == nil {
+			return
+		}
+		guard isViewLoaded, view.window != nil else {
+			// The article view is not on screen yet. `viewDidAppear` picks this up.
+			pendingSummaryScope = scope
+			return
+		}
+		if let transitionCoordinator {
+			// The article view is on its way in: present once it has arrived.
+			transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
+				self?.summarize(scope)
+			}
+			return
+		}
+		controller.press(.namedCommand, scope: scope, article: article)
+		showSummaryPanel(for: article, scope: scope)
 	}
 
 	// MARK: Keyboard Shortcuts
@@ -640,6 +731,120 @@ private extension ArticleViewController {
 		articleExtractorButton.buttonState = currentWebViewController?.articleExtractorButtonState ?? .off
 	}
 
+	// MARK: AI Summary (Wireloom)
+
+	func makeSummarizeBarButtonItem() -> UIBarButtonItem {
+		let image = UIImage(systemName: SummarySymbol.summarize)
+		let item = UIBarButtonItem(image: image, style: .plain, target: self, action: #selector(summarizeFromToolbar(_:)))
+		item.title = StorySummaryStrings.summarizeArticleTitle
+		item.accessibilityLabel = StorySummaryStrings.summarizeArticleTitle
+		// A long press offers both summaries by name.
+		let menuElement = UIDeferredMenuElement.uncached { [weak self] completion in
+			completion(self?.summarizeMenuActions() ?? [])
+		}
+		item.menu = UIMenu(children: [menuElement])
+		#if compiler(>=6.4)
+		// visibilityPriority is new in iOS 27.
+		if #available(iOS 27, *) {
+			item.visibilityPriority = .standard
+		}
+		#endif
+		return item
+	}
+
+	/// Summarize Article and, when the article’s story has two or more sources, Summarize Story.
+	func summarizeMenuActions() -> [UIMenuElement] {
+		let controller = StorySummaryController.shared
+		guard let article, controller.isEnabled, controller.canSummarize(article) else {
+			return []
+		}
+		var actions = [UIMenuElement]()
+		actions.append(UIAction(title: StorySummaryStrings.summarizeArticleTitle) { [weak self] _ in
+			self?.summarize(.article)
+		})
+		if let story = controller.summarizableStory(for: article) {
+			let storyAction = UIAction(title: StorySummaryStrings.summarizeStoryTitle) { [weak self] _ in
+				self?.summarize(.story)
+			}
+			storyAction.subtitle = CoverageSummary.sourceCountText(story.sourceCount)
+			actions.append(storyAction)
+		}
+		return actions
+	}
+
+	/// Puts the Summarize button directly after Reader View, or leaves it out while summaries are Disabled.
+	func installToolbarItems() {
+		var items = toolbarItemsWithoutSummarize ?? []
+		let isEnabled = StorySummaryController.shared.isEnabled
+		if isEnabled, let extractorIndex = items.firstIndex(where: { $0 === articleExtractorBarButtonItem }) {
+			if #available(iOS 26, *) {
+				items.insert(summarizeBarButtonItem, at: extractorIndex + 1)
+			} else {
+				items.insert(contentsOf: [UIBarButtonItem.flexibleSpace(), summarizeBarButtonItem], at: extractorIndex + 1)
+			}
+		}
+		isSummarizeButtonInBar = isEnabled
+		horizontalToolbarItems = items
+		updateBarItemsForVerticalBar()
+	}
+
+	/// The Summarize button’s state: plain, working, or tinted when a summary exists for the article or its story.
+	func updateSummarizeButton() {
+		guard isViewLoaded else {
+			return
+		}
+		let controller = StorySummaryController.shared
+		if controller.isEnabled != isSummarizeButtonInBar {
+			installToolbarItems()
+		}
+		guard controller.isEnabled else {
+			summaryPanelPresenter.dismiss()
+			return
+		}
+
+		let item = summarizeBarButtonItem
+		guard let article else {
+			item.isEnabled = false
+			item.tintColor = nil
+			item.accessibilityValue = nil
+			setSummarizeSymbolAnimating(false)
+			return
+		}
+
+		item.isEnabled = controller.canSummarize(article)
+		let scope = controller.scopeForToolbarPress(article: article, isShownFromStoryList: coordinator?.isArticleShownFromStoryList ?? false)
+		item.title = StorySummaryStrings.toolbarTitle(for: scope)
+		item.accessibilityLabel = StorySummaryStrings.toolbarTitle(for: scope)
+
+		let isWorking = controller.isWorking(for: article)
+		let hasSummary = controller.hasStoredSummary(for: article)
+		item.tintColor = hasSummary ? Assets.Colors.primaryAccent : nil
+		if isWorking {
+			item.accessibilityValue = StorySummaryStrings.summarizingAccessibilityValue
+		} else {
+			item.accessibilityValue = hasSummary ? StorySummaryStrings.summaryAvailableAccessibilityValue : nil
+		}
+
+		setSummarizeSymbolAnimating(isWorking)
+		wasSummaryWorking = isWorking
+	}
+
+	/// The working effect on the Summarize symbol. Static with Reduce Motion.
+	func setSummarizeSymbolAnimating(_ isAnimating: Bool) {
+		let shouldAnimate = isAnimating && !UIAccessibility.isReduceMotionEnabled
+		guard shouldAnimate != isSummarizeSymbolAnimating else {
+			return
+		}
+		// UIBarButtonItem has no symbol effects on iOS 18, so the symbol stays still; the accessibility value says "Summarizing".
+		isSummarizeSymbolAnimating = shouldAnimate
+	}
+
+	func showSummaryPanel(for article: Article, scope: SummaryScope) {
+		summaryPanelPresenter.coordinator = coordinator
+		let barButtonItem = isSummarizeButtonInBar ? summarizeBarButtonItem : nil
+		summaryPanelPresenter.show(article: article, scope: scope, from: barButtonItem, in: self)
+	}
+
 	func restoreOriginalPopGestureRecognizerDelegate() {
 		guard let gestureRecognizer = poppableDelegate.navigationController?.interactivePopGestureRecognizer,
 			gestureRecognizer.delegate === poppableDelegate else {
@@ -648,4 +853,15 @@ private extension ArticleViewController {
 		gestureRecognizer.delegate = originalPopGestureRecognizerDelegate
 	}
 
+}
+
+// MARK: - Coverage Gaps (Wireloom)
+
+extension ArticleViewController {
+
+	/// Wireloom: the Summarize button when it is in the bar, where a Coverage Gap popover is
+	/// anchored when the page gives no link rectangle (Coverage Gaps design 8.4).
+	var shownSummarizeBarButtonItem: UIBarButtonItem? {
+		isSummarizeButtonInBar ? summarizeBarButtonItem : nil
+	}
 }

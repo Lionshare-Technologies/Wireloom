@@ -14,12 +14,12 @@ private struct URLConstants {
 	static let schemeMailto = "mailto"
 	static let prefixHTTP = "http://"
 	static let prefixHTTPS = "https://"
-	static let schemeNetNewsWire = "netnewswire"
+	static let schemeNetNewsWire = "wireloom"
 	static let schemeFeed = "feed"
 	static let schemeFeeds = "feeds"
 #if os(macOS)
 	static let schemeMagnet = "magnet"
-	static let schemeNetNewsWireFeed = "x-netnewswire-feed"
+	static let schemeNetNewsWireFeed = "x-wireloom-feed"
 	static let allowedSchemesForOpening: Set<String> = [schemeHTTP, schemeHTTPS, schemeMailto, schemeMagnet, schemeNetNewsWire, schemeFeed, schemeFeeds, schemeNetNewsWireFeed]
 #else
 	static let allowedSchemesForOpening: Set<String> = [schemeHTTP, schemeHTTPS, schemeMailto, schemeNetNewsWire, schemeFeed, schemeFeeds]

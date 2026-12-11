@@ -54,6 +54,19 @@ nonisolated public enum AccountType: Int, Codable, Sendable {
 		return self == .cloudKit || self == .feedbin || self == .feedly || self == .inoreader
 	}
 
+	/// Wireloom: true when this build lacks the private API keys the service needs.
+	/// The keys come from buildscripts/updateSecrets.sh. Without them the service is hidden.
+	public var isMissingSecrets: Bool {
+		switch self {
+		case .feedly:
+			return SecretKey.feedlyClientID.isEmpty || SecretKey.feedlyClientSecret.isEmpty
+		case .inoreader:
+			return SecretKey.inoreaderAppID.isEmpty || SecretKey.inoreaderAppKey.isEmpty
+		default:
+			return false
+		}
+	}
+
 	public var displayName: String {
 		switch self {
 		case .onMyMac:
@@ -527,12 +540,18 @@ public enum FetchType {
 			return
 		}
 
+		// Wireloom: lean labels in the file. Sync services create their feeds
+		// during the refresh, so the labels are applied after it too.
+		let leanLabels = Self.leanLabelsByFeedURL(inOPMLFileAt: opmlFile)
+
 		Task { @MainActor in
 			do {
 				try await delegate.importOPML(opmlFile: opmlFile)
+				applyImportedLeanLabels(leanLabels)
 				// Reset the last fetch date to get the article history for the added feeds.
 				lastArticleFetchStartTime = nil
 				try? await delegate.refreshAll()
+				applyImportedLeanLabels(leanLabels)
 				completion(.success(()))
 			} catch {
 				completion(.failure(error))

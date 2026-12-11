@@ -111,7 +111,7 @@ private extension HomePageIconDownloader {
 		guard let homePageURL = feed.homePageURL else {
 			return nil
 		}
-		if SpecialCase.urlStringContainSpecialCase(feed.url, SpecialCase.hostNamesWithoutFeedOrHomePageIcons) || SpecialCase.urlStringContainSpecialCase(homePageURL, SpecialCase.hostNamesWithoutFeedOrHomePageIcons) {
+		if SpecialCase.skipsIcon(feedURL: feed.url, iconOrHomePageURL: homePageURL) {
 			return nil
 		}
 		return homePageURL.normalizedURL

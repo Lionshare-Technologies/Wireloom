@@ -1214,12 +1214,23 @@ extension MainFeedCollectionViewController {
 	}
 
 	func makePseudoFeedContextMenu(indexPath: IndexPath) -> UIContextMenuConfiguration? {
-		guard let markAllAction = self.markAllAsReadAction(indexPath: indexPath) else {
+		var actions = [UIAction]()
+		if let markAllAction = self.markAllAsReadAction(indexPath: indexPath) {
+			actions.append(markAllAction)
+		}
+		// Wireloom: Coverage Gaps also offers Your Feeds by Side… (Coverage Gaps design 4.4).
+		if SmartFeedsController.shared.isCoverageGapsFeed(dataSource.itemIdentifier(for: indexPath)?.node.representedObject) {
+			let image = UIImage(systemName: CoverageGapStrings.badgeSymbolName)
+			actions.append(UIAction(title: CoverageGapStrings.yourFeedsBySideLinkTitle, image: image) { [weak self] _ in
+				self?.coordinator?.showFeedsBySide()
+			})
+		}
+		guard !actions.isEmpty else {
 			return nil
 		}
 
 		return UIContextMenuConfiguration(identifier: MainFeedRowIdentifier(indexPath: indexPath), previewProvider: nil, actionProvider: { _ in
-			return UIMenu(title: "", children: [markAllAction])
+			return UIMenu(title: "", children: actions)
 		})
 	}
 

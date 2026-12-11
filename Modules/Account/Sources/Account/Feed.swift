@@ -296,8 +296,10 @@ extension Feed: OPMLRepresentable {
 			escapedHomePageURL = homePageURL.escapingSpecialXMLCharacters
 		}
 		let escapedFeedURL = url.escapingSpecialXMLCharacters
+		// Wireloom: the lean label goes in every OPML we write, so it survives export and import.
+		let leanAttributes = FeedLeanOPMLAttribute.attributesString(for: leanLabel)
 
-		var s = "<outline text=\"\(escapedName)\" title=\"\(escapedName)\" description=\"\" type=\"rss\" version=\"RSS\" htmlUrl=\"\(escapedHomePageURL)\" xmlUrl=\"\(escapedFeedURL)\"/>\n"
+		var s = "<outline text=\"\(escapedName)\" title=\"\(escapedName)\" description=\"\" type=\"rss\" version=\"RSS\" htmlUrl=\"\(escapedHomePageURL)\" xmlUrl=\"\(escapedFeedURL)\"\(leanAttributes)/>\n"
 		s = s.prepending(tabCount: indentLevel)
 
 		return s

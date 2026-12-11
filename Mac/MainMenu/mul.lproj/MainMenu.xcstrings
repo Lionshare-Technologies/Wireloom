@@ -56,19 +56,19 @@
       }
     },
     "1Xt-HY-uBw.title" : {
-      "comment" : "Class = \"NSMenuItem\"; title = \"NetNewsWire\"; ObjectID = \"1Xt-HY-uBw\";",
+      "comment" : "Class = \"NSMenuItem\"; title = \"Wireloom\"; ObjectID = \"1Xt-HY-uBw\";",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "NetNewsWire"
+            "value" : "Wireloom"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NetNewsWire"
+            "value" : "Wireloom"
           }
         }
       }
@@ -182,37 +182,37 @@
       }
     },
     "4sb-4s-VLi.title" : {
-      "comment" : "Class = \"NSMenuItem\"; title = \"Quit NetNewsWire\"; ObjectID = \"4sb-4s-VLi\";",
+      "comment" : "Class = \"NSMenuItem\"; title = \"Quit Wireloom\"; ObjectID = \"4sb-4s-VLi\";",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Quit NetNewsWire"
+            "value" : "Quit Wireloom"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salir de NetNewsWire"
+            "value" : "Salir de Wireloom"
           }
         }
       }
     },
     "5kV-Vb-QxS.title" : {
-      "comment" : "Class = \"NSMenuItem\"; title = \"About NetNewsWire\"; ObjectID = \"5kV-Vb-QxS\";",
+      "comment" : "Class = \"NSMenuItem\"; title = \"About Wireloom\"; ObjectID = \"5kV-Vb-QxS\";",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "About NetNewsWire"
+            "value" : "About Wireloom"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acerca de NetNewsWire"
+            "value" : "Acerca de Wireloom"
           }
         }
       }
@@ -884,19 +884,19 @@
       }
     },
     "FKE-Sm-Kum.title" : {
-      "comment" : "Class = \"NSMenuItem\"; title = \"NetNewsWire Help\"; ObjectID = \"FKE-Sm-Kum\";",
+      "comment" : "Class = \"NSMenuItem\"; title = \"Wireloom Help\"; ObjectID = \"FKE-Sm-Kum\";",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "NetNewsWire Help"
+            "value" : "Wireloom Help"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ayuda de NetNewsWire"
+            "value" : "Ayuda de Wireloom"
           }
         }
       }
@@ -1441,24 +1441,6 @@
         }
       }
     },
-    "OKC-FV-V33.title" : {
-      "comment" : "Class = \"NSMenuItem\"; title = \"NetNewsWire Forum\"; ObjectID = \"OKC-FV-V33\";",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "NetNewsWire Forum"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Foro de NetNewsWire"
-          }
-        }
-      }
-    },
     "OlJ-93-6OP.title" : {
       "comment" : "Class = \"NSMenu\"; title = \"Sort Articles By\"; ObjectID = \"OlJ-93-6OP\";",
       "extractionState" : "extracted_with_value",
@@ -1478,19 +1460,19 @@
       }
     },
     "Olw-nP-bQN.title" : {
-      "comment" : "Class = \"NSMenuItem\"; title = \"Hide NetNewsWire\"; ObjectID = \"Olw-nP-bQN\";",
+      "comment" : "Class = \"NSMenuItem\"; title = \"Hide Wireloom\"; ObjectID = \"Olw-nP-bQN\";",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Hide NetNewsWire"
+            "value" : "Hide Wireloom"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ocultar NetNewsWire"
+            "value" : "Ocultar Wireloom"
           }
         }
       }
@@ -2126,19 +2108,19 @@
       }
     },
     "uQy-DD-JDr.title" : {
-      "comment" : "Class = \"NSMenu\"; title = \"NetNewsWire\"; ObjectID = \"uQy-DD-JDr\";",
+      "comment" : "Class = \"NSMenu\"; title = \"Wireloom\"; ObjectID = \"uQy-DD-JDr\";",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "NetNewsWire"
+            "value" : "Wireloom"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "NetNewsWire"
+            "value" : "Wireloom"
           }
         }
       }

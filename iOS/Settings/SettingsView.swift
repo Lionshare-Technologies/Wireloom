@@ -15,11 +15,14 @@ struct SettingsView: View {
 
 	/// Presents Settings, and presents what Settings hands off to after dismissing itself.
 	let presentingParentController: RootSplitViewController?
+	/// Wireloom: true when Settings opens on the Stories screen, from the AI Summary panel.
+	var opensStories = false
 
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.openURL) private var openURL
 	@State private var model = SettingsModel()
 	@State private var path = [SettingsDestination]()
+	@State private var didOpenStories = false
 	@State private var opmlAccount: Account?
 	@State private var isShowingOPMLImporter = false
 	@State private var opmlExportURL: URL?
@@ -49,6 +52,9 @@ struct SettingsView: View {
 						}
 					}
 				}
+				Section {
+					navigationRow(.stories, destination: .stories) // Wireloom
+				}
 				Section(SettingsSection.appearance.title) {
 					navigationRow(.general, destination: .general)
 					navigationRow(.sidebar, destination: .sidebar)
@@ -67,9 +73,6 @@ struct SettingsView: View {
 				Section {
 					actionRow(.help) {
 						openHelpURL(HelpURL.helpHome.rawValue)
-					}
-					actionRow(.forum) {
-						openHelpURL(HelpURL.discourse.rawValue)
 					}
 					actionRow(.themesGallery) {
 						openHelpURL(HelpURL.themesGallery.rawValue)
@@ -100,6 +103,13 @@ struct SettingsView: View {
 			}
 			.navigationDestination(for: SettingsDestination.self) { destination in
 				destinationView(destination)
+			}
+		}
+		.onAppear {
+			// Wireloom: from the AI Summary panel, go straight to Stories, once.
+			if opensStories && !didOpenStories {
+				didOpenStories = true
+				path = [.stories]
 			}
 		}
 		.fileImporter(isPresented: $isShowingOPMLImporter, allowedContentTypes: Self.opmlContentTypes) { result in
@@ -240,6 +250,8 @@ private extension SettingsView {
 					popDestination()
 				}
 			}
+		case .stories:
+			StoriesSettingsView()
 		case .general:
 			GeneralSettingsView()
 		case .sidebar:
@@ -487,6 +499,7 @@ private enum SettingsSection {
 	case importSubscriptions
 	case exportSubscriptions
 	case addNetNewsWireNewsFeed
+	case stories // Wireloom
 	case general
 	case sidebar
 	case timeline
@@ -517,6 +530,8 @@ private enum SettingsSection {
 			NSLocalizedString("Export Subscriptions", comment: "Export Subscriptions")
 		case .addNetNewsWireNewsFeed:
 			NSLocalizedString("Add NetNewsWire News Feed", comment: "Add NetNewsWire News Feed")
+		case .stories:
+			NSLocalizedString("Stories", comment: "Stories smart feed title")
 		case .general:
 			NSLocalizedString("General", comment: "Preferences")
 		case .sidebar:
@@ -536,9 +551,9 @@ private enum SettingsSection {
 		case .cloudKitStats:
 			NSLocalizedString("iCloud Storage Stats", comment: "iCloud Storage Stats window title")
 		case .help:
-			NSLocalizedString("NetNewsWire Help", comment: "NetNewsWire Help")
+			NSLocalizedString("Wireloom Help", comment: "Wireloom Help")
 		case .forum:
-			NSLocalizedString("NetNewsWire Forum", comment: "NetNewsWire Forum")
+			NSLocalizedString("Wireloom Forum", comment: "Wireloom Forum")
 		case .themesGallery:
 			NSLocalizedString("Themes Gallery", comment: "Themes Gallery")
 		case .releaseNotes:
@@ -546,7 +561,7 @@ private enum SettingsSection {
 		case .bugTracker:
 			NSLocalizedString("Bug Tracker", comment: "Bug Tracker")
 		case .about:
-			NSLocalizedString("About NetNewsWire", comment: "About NetNewsWire")
+			NSLocalizedString("About Wireloom", comment: "About Wireloom")
 		}
 	}
 
@@ -564,6 +579,8 @@ private enum SettingsSection {
 			Assets.Images.settingsExportSubscriptions
 		case .addNetNewsWireNewsFeed:
 			Assets.Images.settingsNetNewsWireNewsFeed
+		case .stories:
+			UIImage(systemName: "square.stack.3d.up") ?? UIImage()
 		case .general:
 			Assets.Images.preferencesToolbarAppearance
 		case .sidebar:
@@ -601,6 +618,7 @@ private enum SettingsSection {
 private enum SettingsDestination: Hashable {
 	case account(accountID: String)
 	case addAccount
+	case stories // Wireloom
 	case general
 	case sidebar
 	case timeline

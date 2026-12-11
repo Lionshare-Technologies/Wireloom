@@ -168,6 +168,23 @@ import Articles
 		}
 	}
 
+	/// Wireloom: the lean label columns. Change them with `setLean`, which
+	/// writes all three at once. See `Feed.leanLabel`.
+	private(set) var leanAxisID: String?
+	private(set) var leanPositionID: String?
+	private(set) var leanSource: String?
+
+	func setLean(axisID: String?, positionID: String?, source: String?) {
+		guard axisID != leanAxisID || positionID != leanPositionID || source != leanSource else {
+			return
+		}
+		leanAxisID = axisID
+		leanPositionID = positionID
+		leanSource = source
+		database.setLean(axisID: axisID, positionID: positionID, source: source, for: feedURL)
+		postSettingDidChange(.leanLabel)
+	}
+
 	/// Create from database row (bulk load at startup).
 	init(feedURL: String, row: FeedSettingsDatabase.Row, database: FeedSettingsDatabase) {
 		self.feedURL = feedURL
@@ -188,6 +205,9 @@ import Articles
 		self.folderRelationship = row.folderRelationship
 		self.lastCheckDate = row.lastCheckDate
 		self.lastResponseCode = row.lastResponseCode
+		self.leanAxisID = row.leanAxisID
+		self.leanPositionID = row.leanPositionID
+		self.leanSource = row.leanSource
 	}
 
 	/// Create for a new feed not yet in the database.

@@ -15,6 +15,7 @@ import HTMLMetadata
 import Account
 import Articles
 import Images
+import StorySummarizer
 
 final class MainTimelineViewController: UIViewController, UndoableCommandRunner {
 
@@ -42,9 +43,10 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		return coordinator?.timelineFeed
 	}
 
-	private var showIcons: Bool {
+	/// Wireloom: true when rows use their feed’s icon, as the logo at the top left or standing in for a missing picture.
+	private var rowsUseIcons: Bool {
 		assert(coordinator != nil)
-		return coordinator?.showIcons ?? false
+		return coordinator?.timelineRowsUseIcons ?? false
 	}
 
 	/// Nil when the timeline doesn’t show thumbnails.
@@ -137,6 +139,8 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 	// MARK: Variables
 	weak var coordinator: SceneCoordinator?
+	/// Wireloom: the one-time tip above the Coverage Gaps list (see MainTimelineViewController+CoverageGaps.swift).
+	let coverageGapsTipPresenter = CoverageGapsTipPresenter()
 	var undoableCommands = [UndoableCommand]()
 	override var keyCommands: [UIKeyCommand]? {
 		// If the first responder is the WKWebView (PreloadedWebView) we don’t want to supply any keyboard
@@ -228,6 +232,9 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		super.viewDidLayoutSubviews()
 		updateToolbarProgressView()
 		coordinator?.timelineDidLayout()
+		if let collectionView {
+			coverageGapsTipPresenter.layout(in: collectionView)
+		}
 	}
 
 	override func viewWillAppear(_ animated: Bool) {
@@ -397,6 +404,13 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		navigationItem.searchController?.searchBar.becomeFirstResponder()
 	}
 
+	/// Wireloom: Search for This Story in the Coverage Gap panel: all articles, for `searchText`.
+	func showSearchAll(for searchText: String) {
+		showSearchAll()
+		navigationItem.searchController?.searchBar.text = searchText
+		coordinator?.searchArticles(searchText, .global)
+	}
+
 	func focus() {
 		Self.logger.debug("MainTimelineViewController: focus")
 		becomeFirstResponder()
@@ -410,7 +424,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 	/// Icons arrive in bursts, so the reload is still coalesced.
 	private func queueReloadIfVisibleArticleMightShowIcon(in notification: Notification) {
-		guard isViewLoaded, showIcons, visibleArticles().contains(where: { $0.mightShowIcon(in: notification) }) else {
+		guard isViewLoaded, rowsUseIcons, visibleArticles().contains(where: { $0.mightShowIcon(in: notification) }) else {
 			return
 		}
 		queueReloadAvailableCells()
@@ -588,8 +602,9 @@ extension MainTimelineViewController: UICollectionViewDelegate {
 		guard let thumbnailMode, let cell = cell as? MainTimelineCell, let cellData = cell.cellData, let article = dataSource?.itemIdentifier(for: indexPath) else {
 			return
 		}
-		let thumbnailURL = ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode)
-		if (thumbnailURL != nil) != cellData.showThumbnail {
+		let thumbnailURL = timelineThumbnailURL(for: article, mode: thumbnailMode)
+		// Wireloom: a row whose slot shows a stand-in logo has no thumbnail to wait for.
+		if (thumbnailURL != nil) != (cellData.showThumbnail && !cellData.thumbnailSlotShowsIcon) {
 			// The row’s height changes too.
 			reloadCells([article])
 			return
@@ -657,6 +672,15 @@ extension MainTimelineViewController: UICollectionViewDelegate {
 
 			if let action = self.openInBrowserAction(article) {
 				menuElements.append(UIMenu(title: "", options: .displayInline, children: [action]))
+			}
+
+			// Wireloom: Summarize Article and Summarize Story, in their own group, with Show Coverage Gap.
+			var summarizeActions = self.summarizeActions(article)
+			if let coverageGapAction = self.showCoverageGapAction(article) {
+				summarizeActions.append(coverageGapAction)
+			}
+			if !summarizeActions.isEmpty {
+				menuElements.append(UIMenu(title: "", options: .displayInline, children: summarizeActions))
 			}
 
 			if let action = self.shareAction(article, indexPath: firstIndex) {
@@ -783,6 +807,8 @@ private extension MainTimelineViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleLowMemory(_:)), name: .lowMemory, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleAppDidGoToBackground(_:)), name: .appDidGoToBackground, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleCoverageGapsDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
 	}
 
 	private func configureSearchController() {
@@ -981,6 +1007,8 @@ private extension MainTimelineViewController {
 				}
 				let cell = collectionView.dequeueReusableCell(withReuseIdentifier: MainTimelineCell.reuseIdentifier, for: indexPath) as! MainTimelineCell
 				cell.cellData = self.configure(article: article)
+				// Wireloom: Show Coverage Gap, wherever the row shows a badge or the gap line.
+				cell.accessibilityCustomActions = self.coverageGapAccessibilityActions(for: article)
 				return cell
 			})
 
@@ -989,24 +1017,43 @@ private extension MainTimelineViewController {
 
 	@discardableResult
 	private func configure(article: Article) -> MainTimelineCellData {
-		let iconImage = iconImageFor(article)
 		let showFeedNames = coordinator?.showFeedNames ?? ShowFeedName.none
-		let showIcon = showIcons && iconImage != nil
 		var thumbnail: UIImage?
-		var showThumbnail = false
-		if let thumbnailMode, let thumbnailURL = ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode) {
-			showThumbnail = true
+		var hasPicture = false
+		if let thumbnailMode, let thumbnailURL = timelineThumbnailURL(for: article, mode: thumbnailMode) {
+			hasPicture = true
 			thumbnail = ThumbnailDownloader.shared.thumbnail(url: thumbnailURL, mode: thumbnailMode, feedName: article.feed?.nameForDisplay, articleTitle: article.title)
 		}
-		let cellData = MainTimelineCellData(article: article, showFeedName: showFeedNames, feedName: article.feed?.nameForDisplay, byline: article.byline(), iconImage: iconImage, showIcon: showIcon, numberOfLines: numberOfTextLines, iconSize: iconSize, thumbnail: thumbnail, showThumbnail: showThumbnail, thumbnailsDisplay: thumbnailsDisplay, fadesReadArticles: fadesReadArticles, feedNameAndDateAboveTitle: feedNameAndDateAboveTitle, showsFullTitles: showsFullTitles)
-		return cellData
-	}
 
-	private func iconImageFor(_ article: Article) -> IconImage? {
-		if !showIcons {
-			return nil
+		// Wireloom: everything the cell layout knows about the row’s arrangement comes from its TimelineRowLayout.
+		// The stacked layout of accessibility text sizes is as it always was: the logo when the timeline shows
+		// logos and the feed has one, and the picture below the text.
+		let iconImage: IconImage?
+		let showIcon: Bool
+		let showThumbnail: Bool
+		var thumbnailIsLeading = false
+		var thumbnailSlotShowsIcon = false
+		var rowShowFeedNames = showFeedNames
+		if coordinator?.usesStackedTimelineLayout ?? false {
+			iconImage = (coordinator?.showIcons ?? false) ? article.iconImage() : nil
+			showIcon = iconImage != nil
+			showThumbnail = hasPicture
+		} else {
+			let rowLayout = coordinator?.timelineRowLayout(hasPicture: hasPicture) ?? TimelineRowLayout(.b)
+			iconImage = rowLayout.showsLogo || rowLayout.pictureSlotShowsLogo ? article.iconImage() : nil
+			showIcon = rowLayout.showsLogo // Room for the logo even before it has arrived, so the text’s edge doesn’t move
+			rowShowFeedNames = rowLayout.showsFeedName ? showFeedNames : .none
+			showThumbnail = rowLayout.showsPictureSlot
+			thumbnailIsLeading = rowLayout.pictureIsLeading
+			thumbnailSlotShowsIcon = rowLayout.pictureSlotShowsLogo
 		}
-		return article.iconImage()
+		// Wireloom: a story row names no source, to VoiceOver either.
+		let rowFeedName = isStoryList ? nil : article.feed?.nameForDisplay
+		let rowByline = isStoryList ? nil : article.byline()
+		var cellData = MainTimelineCellData(article: article, showFeedName: rowShowFeedNames, feedName: rowFeedName, byline: rowByline, iconImage: iconImage, showIcon: showIcon, numberOfLines: numberOfTextLines, iconSize: iconSize, thumbnail: thumbnail, showThumbnail: showThumbnail, thumbnailsDisplay: thumbnailsDisplay, fadesReadArticles: fadesReadArticles, feedNameAndDateAboveTitle: feedNameAndDateAboveTitle, showsFullTitles: showsFullTitles, thumbnailIsLeading: thumbnailIsLeading, thumbnailSlotShowsIcon: thumbnailSlotShowsIcon)
+		cellData.coverage = StoryCoverageProvider.shared.timelineSummary(for: article)
+		cellData.coverageStyle = isCoverageGapsList ? .coverageGap : .standard
+		return cellData
 	}
 
 	func searchArticles(_ searchString: String, _ searchScope: SearchScope) {
@@ -1104,6 +1151,8 @@ private extension MainTimelineViewController {
 			self?.restoreSelectionIfNecessary(adjustScroll: false)
 			completion?()
 		}
+		// Wireloom: the locked screen or the empty Coverage Gaps list (see MainTimelineViewController+CoverageGaps.swift).
+		updateCoverageGapsScreen()
 	}
 
 }
@@ -1178,7 +1227,7 @@ private extension MainTimelineViewController {
 
 	@objc func handleGrayscaleIconsDidChange(_ notification: Notification) {
 		Self.logger.debug("MainTimelineViewController: handleGrayscaleIconsDidChange")
-		guard showIcons else {
+		guard rowsUseIcons else {
 			return
 		}
 		reloadVisibleCells()
@@ -1208,6 +1257,7 @@ private extension MainTimelineViewController {
 		if thumbnailMode == nil {
 			ArticleThumbnailFinder.shared.emptyHTMLThumbnailCache()
 		}
+		coordinator?.timelineRowSettingsDidChange() // Wireloom: with Feed Icons on Automatic, small thumbnails take the logo’s place
 		reloadAllCells()
 	}
 
@@ -1241,7 +1291,7 @@ private extension MainTimelineViewController {
 		}
 		// The row’s height already allows for the thumbnail, so only the cell’s contents change.
 		for indexPath in collectionView.indexPathsForVisibleItems {
-			guard let article = dataSource.itemIdentifier(for: indexPath), ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode) == url, let cell = collectionView.cellForItem(at: indexPath) as? MainTimelineCell, let thumbnail = ThumbnailDownloader.shared.thumbnail(url: url, mode: thumbnailMode, feedName: article.feed?.nameForDisplay, articleTitle: article.title) else {
+			guard let article = dataSource.itemIdentifier(for: indexPath), timelineThumbnailURL(for: article, mode: thumbnailMode) == url, let cell = collectionView.cellForItem(at: indexPath) as? MainTimelineCell, let thumbnail = ThumbnailDownloader.shared.thumbnail(url: url, mode: thumbnailMode, feedName: article.feed?.nameForDisplay, articleTitle: article.title) else {
 				continue
 			}
 			cell.thumbnail = thumbnail
@@ -1253,7 +1303,7 @@ private extension MainTimelineViewController {
 			return
 		}
 		// Articles that used the failed URL now get their next source, or none.
-		thumbnailURLsDidChange(for: articleIDs)
+		thumbnailURLsDidChange(for: articleIDsOfRowsShowingImages(of: articleIDs))
 	}
 
 	@objc func handleNetworkStatusDidChange(_ notification: Notification) {
@@ -1264,8 +1314,15 @@ private extension MainTimelineViewController {
 		reloadVisibleCells()
 	}
 
+	/// Wireloom: stories or lean labels changed, so coverage lines may have, and Coverage Gaps may have locked or unlocked.
+	@objc func handleStoriesDidChange(_ note: Notification) {
+		queueReloadAvailableCells()
+		updateCoverageGapsScreen()
+	}
+
 	@objc func contentSizeCategoryDidChange(_ note: Notification) {
 		Self.logger.debug("MainTimelineViewController: contentSizeCategoryDidChange")
+		coordinator?.timelineRowSettingsDidChange() // Wireloom: accessibility text sizes have their own row layout
 		reloadVisibleCells()
 	}
 
@@ -1580,6 +1637,26 @@ extension MainTimelineViewController {
 	func showBrowserForArticle(_ article: Article) {
 		assert(coordinator != nil)
 		coordinator?.showBrowserForArticle(article)
+	}
+
+	/// Wireloom: Summarize Article and, when the article’s story has two or more sources, Summarize Story.
+	/// Choosing one selects the article, opens the AI Summary panel on that scope and starts.
+	/// Empty while summaries are Disabled.
+	func summarizeActions(_ article: Article) -> [UIAction] {
+		let controller = StorySummaryController.shared
+		guard controller.isEnabled, controller.canSummarize(article) else {
+			return []
+		}
+		var actions = [UIAction]()
+		actions.append(UIAction(title: StorySummaryStrings.summarizeArticleTitle, image: UIImage(systemName: SummarySymbol.summarize)) { [weak self] _ in
+			self?.coordinator?.summarize(article, scope: .article)
+		})
+		if controller.summarizableStory(for: article) != nil {
+			actions.append(UIAction(title: StorySummaryStrings.summarizeStoryTitle, image: UIImage(systemName: SummarySymbol.summarize)) { [weak self] _ in
+				self?.coordinator?.summarize(article, scope: .story)
+			})
+		}
+		return actions
 	}
 
 	func openInBrowserAction(_ article: Article) -> UIAction? {

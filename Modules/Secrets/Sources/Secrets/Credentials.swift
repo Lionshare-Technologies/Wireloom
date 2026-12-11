@@ -48,7 +48,7 @@ extension CredentialsError: LocalizedError {
 	}
 
 	public var recoverySuggestion: String? {
-		"Try again in a few minutes. If the problem persists, please report it on the NetNewsWire Discourse forum."
+		"Try again in a few minutes. If the problem persists, please report it in Wireloom’s GitHub issues."
 	}
 }
 

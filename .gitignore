@@ -92,3 +92,7 @@ fastlane/test_output
 
 .claude/
 
+
+# Wireloom local verification output
+.verify/
+verify-report.txt

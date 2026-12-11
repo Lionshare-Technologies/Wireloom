@@ -20,6 +20,8 @@ import Account
 	let todayFeed = SmartFeed(delegate: TodayFeedDelegate())
 	let unreadFeed = UnreadFeed()
 	let starredFeed = SmartFeed(delegate: StarredFeedDelegate())
+	let storiesFeed = SmartFeed(delegate: StoriesFeedDelegate()) // Wireloom
+	let coverageGapsFeed = SmartFeed(delegate: CoverageGapsFeedDelegate()) // Wireloom
 
 	/// The smart feeds shown in the sidebar. All smart feeds exist regardless.
 	var shownSmartFeeds: [SidebarItem] {
@@ -33,6 +35,12 @@ import Account
 		if AppDefaults.showStarredFeed {
 			feeds.append(starredFeed)
 		}
+		if StorySettings.showStoriesFeed {
+			feeds.append(storiesFeed)
+		}
+		if StorySettings.showCoverageGapsFeed {
+			feeds.append(coverageGapsFeed)
+		}
 		return feeds
 	}
 
@@ -41,7 +49,14 @@ import Account
 	}
 
 	private init() {
-		self.smartFeeds = [todayFeed, unreadFeed, starredFeed]
+		self.smartFeeds = [todayFeed, unreadFeed, starredFeed, storiesFeed, coverageGapsFeed]
+		NotificationCenter.default.addObserver(self, selector: #selector(storiesDidChange(_:)), name: .StoriesDidChange, object: nil)
+	}
+
+	/// Wireloom: the story smart feeds' unread counts follow the stories.
+	@objc func storiesDidChange(_ note: Notification) {
+		storiesFeed.fetchUnreadCounts()
+		coverageGapsFeed.fetchUnreadCounts()
 	}
 
 	func find(by identifier: SidebarItemIdentifier) -> PseudoFeed? {
@@ -54,6 +69,10 @@ import Account
 				return unreadFeed
 			case String(describing: StarredFeedDelegate.self):
 				return starredFeed
+			case String(describing: StoriesFeedDelegate.self):
+				return storiesFeed
+			case String(describing: CoverageGapsFeedDelegate.self):
+				return coverageGapsFeed
 			default:
 				return nil
 			}
@@ -62,4 +81,35 @@ import Account
 		}
 	}
 
+}
+
+// MARK: - Badge Count
+
+extension SmartFeedsController {
+
+	/// Wireloom: the number for the app icon’s badge, which is the unread count
+	/// of the smart feed the Badge Count setting names. The smart feeds keep
+	/// their counts whether or not the sidebar shows them. All Unread is the
+	/// caller’s own total.
+	func badgeUnreadCount(for badgeCount: BadgeCount, allUnreadCount: Int) -> Int {
+		badgeCount.unreadCount(stories: storiesFeed.unreadCount, coverageGaps: coverageGapsFeed.unreadCount, today: todayFeed.unreadCount, allUnread: allUnreadCount)
+	}
+
+	/// True when the object is the smart feed whose unread count is the badge’s number.
+	/// Never true for All Unread: the app delegates track that count themselves.
+	func isBadgeFeed(_ object: Any?, for badgeCount: BadgeCount) -> Bool {
+		guard let smartFeed = object as? SmartFeed else {
+			return false
+		}
+		switch badgeCount {
+		case .stories:
+			return smartFeed === storiesFeed
+		case .coverageGaps:
+			return smartFeed === coverageGapsFeed
+		case .today:
+			return smartFeed === todayFeed
+		case .allUnread:
+			return false
+		}
+	}
 }

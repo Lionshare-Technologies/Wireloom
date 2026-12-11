@@ -1,0 +1,13 @@
+Mozilla Readability
+===================
+
+Readability.js is Mozilla's Readability, used by Wireloom's reader view to find an article's text on the device.
+
+- Version: 0.6.0 (tag 0.6.0, commit 04fd32f72b448c12b02ba6c40928b67e510bac49, released 2025-03-03)
+- Source: https://github.com/mozilla/readability/blob/0.6.0/Readability.js
+- SHA-256 of Readability.js: 34dcab3d0832d0019f02990eed6b6124e029e8c32b9f0c6f2550544ff8dff174
+- Licence: Apache License 2.0. Readability-LICENSE.txt is the repository's LICENSE.md, unchanged apart from its name. Readability-Apache-License-2.0.txt is the full licence text from https://www.apache.org/licenses/LICENSE-2.0.txt.
+
+Readability.js is unmodified. To update it, replace it with Readability.js from a newer tagged release and update this note. Wireloom's own code that calls it is ReaderViewExtraction.js, in the folder above.
+
+The files are prefixed with "Readability-" because every resource in this folder is copied to the top level of the Mac and iOS app bundles, where names must not collide. They are plain text (.txt) so that Xcode copies them as resources.

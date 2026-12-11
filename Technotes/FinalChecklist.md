@@ -1,0 +1,73 @@
+# Wireloom: checklist
+
+One short list. Each item is a feature to try, not a procedure: use it the way you would, and report anything that looks or behaves wrong. The earlier step-by-step version is in `FinalChecklist-Detailed.md`, for when an item needs exact steps or wording.
+
+Before each round: `git pull`, check `git log -1 --oneline`, run `buildscripts/wireloom-verify.sh`, then build and run from Xcode.
+
+## Mac: done
+
+Checked by the owner on an Intel Mac (macOS 15.8, Xcode 26.2), 5 to 7 December 2026.
+
+| Feature | Result |
+|---|---|
+| App launches, signs with a free personal team, new icon | Passed |
+| Introduction and the AI Summaries screen | Passed |
+| Stories and Coverage Gaps lists: rows, order, images, show and hide | Passed |
+| Other lists: logo slot and article image with Small thumbnails; fill behind Large thumbnails | Passed |
+| Row layouts A to I by Thumbnails, Feed Icons and Feed Icon Size (table in `Shared/Timeline/TimelineRowLayout.swift`; new sizes 36, 48, 76; Thumbnails defaults to Small; stand-in logo), branch `finish/stories-list` | Not checked |
+| Badge Count in Settings > General: the Dock badge counts the chosen list (Stories by default), branch `feature/badge-count` | Not checked |
+| Column layout Coverage column, tooltip, VoiceOver | Passed |
+| Mark All as Read in Stories and Coverage Gaps marks every source's article | Passed |
+| Coverage section: choosing another source stays in Stories; toolbar follows the article shown; getting back to the row's article | Passed |
+| AI Summary: the Summarize button after Reader View, the popover for an article and for a story, Settings > Stories, branch `summary/ui` | Not checked |
+| Reader view on the device: normal, script-built and paywalled pages, always-on per feed, relaunch, offline, only the article's site contacted (checked with a firewall) | Passed |
+| Performance with about a dozen feeds | Passed |
+| Help menu | Passed |
+| About Wireloom: icon, Wireloom Credits, dedication with the quote, copyright lines, Licenses link | Not checked |
+| Coverage Gaps rework: locked screen and Your Feeds by Side, the rows' dots and counts, the badge and Show Coverage Gap elsewhere, the gap card and the panel, Include Closed Gaps, branch `gaps/ui` | Not checked |
+
+Not checked on the Mac: right-to-left text in reader view; first-launch time with a large library; a refresh and a relaunch while another source is showing in Stories.
+
+## iOS simulator: not started
+
+The iOS app has never been launched. Run the `NetNewsWire-iOS` scheme on the iPhone 17 simulator.
+
+1. **It launches** and shows the introduction, then the AI Summaries screen.
+2. **Feeds and lists.** Add or import feeds, refresh, and look at Today, Stories and Coverage Gaps: the rows should match the Mac's.
+3. **An article.** Open one from Stories: the Coverage section, choosing another source without leaving Stories, and Reader View.
+4. **Feed inspector.** Long-press a feed > Get Info, and set its lean. This is the screen most likely to fail; a missing Lean row is the built-in fallback, not a crash.
+5. **Settings > Stories.** The summary choice, Feed Lean Labels, and the sidebar toggles.
+6. **Large text and dark mode.** One look at each.
+7. **Settings > General > Badge Count.** The icon's number counts the chosen list.
+8. **AI Summary.** The Summarize button after Reader View opens the sheet: an article from Today, a story from Stories.
+8a. **Settings > About.** The Wireloom icon, credits, dedication and copyright.
+8b. **Coverage Gaps.** With feeds on one side only it shows the locked screen; once unlocked, open a gap from the list (card, Show Details, the sheet) and one from Stories by long-pressing its row.
+
+## iPhone: not started
+
+9. **Install on the iPhone 17** from Xcode with the personal team.
+10. **Local summaries.** Local should be preselected with no key field. Summarize a story, then again in Airplane Mode: the pages cannot load, so it should say so or use feed text, and nothing should be sent to an AI service.
+11. **Top Stories widget.** Add it to the Home Screen. In a Debug build on a personal team it may show only its empty state.
+
+## Decisions still open
+
+Design and behaviour:
+
+- After a relaunch, Stories shows the row's own article, not the other source that was being read.
+- Outside Stories, choosing another source in Coverage still moves to that source's feed.
+- The default Claude model is Opus 5.5. Haiku 5.5 is about 40 times cheaper.
+- With Claude, a refused request may be retried by the API on another model.
+- The wording of the introduction, the summary notices and the error messages, and the prompt sent to the model.
+- The Top Stories widget's design and ranking, and the iOS lean picker and Feed Lean Labels screen, once seen on iOS.
+
+For the owner only:
+
+- Distribution channel (all of them need a paid Apple Developer Program membership), and the version number, still upstream's 7.4.
+- Whether the repository is moving from `friedITguy/Wireloom`. The Help links, the user agent and the privacy policy link point there.
+- GitHub Discussions and GitHub Actions: on or off.
+- The two upstream Help items: "How to Support NetNewsWire" and "Add NetNewsWire News Feed".
+- Confirming the exact wording of the Scott Pelley quote on the About screen against its source.
+- Copying the licence texts of FMDB, Sparkle, Zip, PLCrashReporter and Tidemark into `Licenses.md`.
+- Reading `README.md`, `UserGuide.md`, `privacypolicy.markdown` and the release notes, which carry the project's name.
+
+See `KnownIssues.md` for limits that are known and accepted.

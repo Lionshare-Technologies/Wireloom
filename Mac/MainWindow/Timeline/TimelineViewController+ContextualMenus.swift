@@ -10,6 +10,7 @@ import AppKit
 import RSCore
 import Articles
 import Account
+import StorySummarizer
 
 extension TimelineViewController {
 
@@ -100,6 +101,16 @@ extension TimelineViewController {
 		Browser.open(urlString, inBackground: false)
 	}
 
+	// Wireloom: Summarize Article and Summarize Story select the article, open the AI Summary
+	// popover on that scope and start.
+	@objc func summarizeArticleFromContextualMenu(_ sender: Any?) {
+		summarizeFromContextualMenu(sender, scope: .article)
+	}
+
+	@objc func summarizeStoryFromContextualMenu(_ sender: Any?) {
+		summarizeFromContextualMenu(sender, scope: .story)
+	}
+
 	@objc func copyURLFromContextualMenu(_ sender: Any?) {
 		guard let menuItem = sender as? NSMenuItem, let urlString = menuItem.representedObject as? String else {
 			return
@@ -119,6 +130,25 @@ private extension TimelineViewController {
 
 	func markArticles(_ articles: [Article], read: Bool) {
 		markArticles(articles, statusKey: .read, flag: read)
+	}
+
+	func summarizeFromContextualMenu(_ sender: Any?, scope: SummaryScope) {
+		guard let article = articles(from: sender)?.first, let mainWindowController = view.window?.windowController as? MainWindowController else {
+			return
+		}
+		mainWindowController.summarize(article, scope: scope)
+	}
+
+	/// Summarize Article and Summarize Story, for one article. With summaries Disabled both are
+	/// in the menu, dimmed. Summarize Story is dimmed when the story has fewer than two sources.
+	func summarizeMenuItems(_ article: Article) -> [NSMenuItem] {
+		let controller = StorySummaryController.shared
+		let canSummarizeArticle = controller.isEnabled && controller.canSummarize(article)
+		let canSummarizeStory = canSummarizeArticle && controller.summarizableStory(for: article) != nil
+		// An item with no action is dimmed.
+		let articleItem = menuItem(StorySummaryStrings.summarizeArticleTitle, canSummarizeArticle ? #selector(summarizeArticleFromContextualMenu(_:)) : nil, [article])
+		let storyItem = menuItem(StorySummaryStrings.summarizeStoryTitle, canSummarizeStory ? #selector(summarizeStoryFromContextualMenu(_:)) : nil, [article])
+		return [articleItem, storyItem]
 	}
 
 	func markArticles(_ articles: [Article], starred: Bool) {
@@ -183,6 +213,15 @@ private extension TimelineViewController {
 		if articles.count == 1, let link = articles.first!.preferredLink {
 			menu.addSeparatorIfNeeded()
 			menu.addItem(openInBrowserMenuItem(link))
+			menu.addSeparatorIfNeeded()
+			// Wireloom: the AI Summary commands, in their own group after Open in Browser.
+			for summarizeItem in summarizeMenuItems(articles[0]) {
+				menu.addItem(summarizeItem)
+			}
+			// Wireloom: Show Coverage Gap, with the summary commands (Coverage Gaps design 7.2).
+			if let coverageGapItem = coverageGapMenuItem(articles[0]) {
+				menu.addItem(coverageGapItem)
+			}
 			menu.addSeparatorIfNeeded()
 			menu.addItem(copyArticleURLMenuItem(link))
 
@@ -279,7 +318,7 @@ private extension TimelineViewController {
 		return menuItem(NSLocalizedString("Copy External URL", comment: "Command"), #selector(copyURLFromContextualMenu(_:)), urlString)
 	}
 
-	func menuItem(_ title: String, _ action: Selector, _ representedObject: Any) -> NSMenuItem {
+	func menuItem(_ title: String, _ action: Selector?, _ representedObject: Any) -> NSMenuItem {
 		let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
 		item.representedObject = representedObject
 		item.target = self

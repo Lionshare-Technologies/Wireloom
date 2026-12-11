@@ -7,6 +7,7 @@
 
 import Foundation
 import RSParser
+import RSWeb
 
 public struct HTMLMetadataRecord: Sendable {
 
@@ -102,6 +103,11 @@ public extension HTMLMetadataRecord {
 public extension HTMLMetadataRecord {
 
 	func bestHomePageIconURL() -> String? {
+		// Wireloom: YouTube’s mobile page names YouTube’s own logo as its apple-touch-icon.
+		// The channel’s picture is the page’s Open Graph image, on the mobile and the desktop page.
+		if SpecialCase.urlStringMatchesDomain(url, [SpecialCase.youtubeHostName]), let channelImageURL = largestOpenGraphImageURL() {
+			return channelImageURL
+		}
 		if let appleTouchIcon = largestAppleTouchIcon() {
 			return appleTouchIcon
 		}

@@ -27,15 +27,15 @@ enum MinifluxError: LocalizedError {
 		switch self {
 		case .serverVersionTooOld(let foundVersion):
 			guard let foundVersion else {
-				return NSLocalizedString("NetNewsWire requires Miniflux 2.0.49 or later.", comment: "Server version too old")
+				return NSLocalizedString("Wireloom requires Miniflux 2.0.49 or later.", comment: "Server version too old")
 			}
-			let localizedText = NSLocalizedString("This Miniflux server is version %@, but NetNewsWire requires Miniflux 2.0.49 or later.", comment: "Server version too old")
+			let localizedText = NSLocalizedString("This Miniflux server is version %@, but Wireloom requires Miniflux 2.0.49 or later.", comment: "Server version too old")
 			return NSString.localizedStringWithFormat(localizedText as NSString, foundVersion) as String
 		case .serverError(let message):
 			let localizedText = NSLocalizedString("The Miniflux server reported an error: %@", comment: "Server error")
 			return NSString.localizedStringWithFormat(localizedText as NSString, message) as String
 		case .entriesChangedDuringSync:
-			return NSLocalizedString("Articles on the Miniflux server kept changing during sync. NetNewsWire will try again on the next refresh.", comment: "Entries changed during sync")
+			return NSLocalizedString("Articles on the Miniflux server kept changing during sync. Wireloom will try again on the next refresh.", comment: "Entries changed during sync")
 		}
 	}
 }

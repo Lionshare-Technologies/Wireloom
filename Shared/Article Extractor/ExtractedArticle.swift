@@ -24,6 +24,9 @@ struct ExtractedArticle: Codable, Equatable {
 	let direction: String?
 	let totalPages: Int?
 	let renderedPages: Int?
+	/// Wireloom: the article's plain text from Readability, for AI summaries.
+	/// Not part of the coded form.
+	var textContent: String?
 
 	enum CodingKeys: String, CodingKey {
 		case title = "title"

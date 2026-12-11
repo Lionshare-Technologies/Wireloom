@@ -12,6 +12,7 @@ import UserNotifications
 import Articles
 import Account
 import RSCore
+import StorySummarizer
 
 enum TimelineSourceMode {
 	case regular, search
@@ -25,6 +26,12 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	private var isShowingExtractedArticle = false
 	private var articleExtractor: ArticleExtractor?
 	private var sharingServicePickerDelegate: SharingServicePickerDelegate?
+	// Wireloom: the AI Summary popover, and whether a summary was being made at the last look.
+	private let summaryPopoverController = SummaryPopoverController()
+	private var wasSummaryWorking = false
+	// Wireloom: the Coverage Gap popover, and a sheet over the window: Your Feeds by Side or Feed Lean Labels.
+	private let coverageGapPopoverController = CoverageGapPopoverController()
+	private var coverageGapSheetController: NSViewController?
 
 	private let windowAutosaveName = NSWindow.FrameAutosaveName("MainWindow")
 
@@ -129,6 +136,12 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 		NotificationCenter.default.addObserver(self, selector: #selector(articleThemeNamesDidChangeNotification(_:)), name: .ArticleThemeNamesDidChangeNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(currentArticleThemeDidChangeNotification(_:)), name: .CurrentArticleThemeDidChangeNotification, object: nil)
 
+		// Wireloom: the Summarize toolbar item follows summaries as they are made and stored.
+		summaryPopoverController.mainWindowController = self
+		coverageGapPopoverController.mainWindowController = self
+		NotificationCenter.default.addObserver(self, selector: #selector(summaryDidChange(_:)), name: .StorySummaryDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(summaryDidChange(_:)), name: .StoriesDidChange, object: nil)
+
 		DispatchQueue.main.async {
 			self.updateWindowTitle()
 		}
@@ -161,6 +174,28 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 		guard let articlePathUserInfo = userInfo[UserInfoKey.articlePath] as? [AnyHashable: Any] else { return }
 		sidebarViewController?.deepLinkRevealAndSelect(for: articlePathUserInfo)
 		currentTimelineViewController?.goToDeepLink(for: articlePathUserInfo)
+	}
+
+	/// Wireloom: shows an article chosen in the article view’s Coverage section.
+	/// It is selected where it is when the timeline already lists it; otherwise its feed is selected first.
+	func showArticle(withPath articlePathUserInfo: [AnyHashable: Any]) {
+		let accountID = articlePathUserInfo[ArticlePathKey.accountID] as? String
+		let articleID = articlePathUserInfo[ArticlePathKey.articleID] as? String
+		if let currentTimelineViewController, currentTimelineViewController.articles.contains(where: { $0.accountID == accountID && $0.articleID == articleID }) {
+			currentTimelineViewController.goToDeepLink(for: articlePathUserInfo)
+			return
+		}
+		sidebarViewController?.deepLinkRevealAndSelect(for: articlePathUserInfo)
+		currentTimelineViewController?.goToDeepLink(for: articlePathUserInfo)
+	}
+
+	/// Wireloom: shows the article of a source chosen in the article view’s Coverage section.
+	/// In Stories and Coverage Gaps only the article pane changes: the list and its selected row stay as they are.
+	func showCoverageSource(_ article: Article) {
+		if currentTimelineViewController?.showStorySource(article) ?? false {
+			return
+		}
+		showArticle(withPath: article.pathUserInfo)
 	}
 
 	func saveStateToUserDefaults() {
@@ -200,6 +235,11 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	}
 
 	@objc func refreshProgressDidChange(_ note: Notification) {
+		CoalescingQueue.standard.add(self, #selector(makeToolbarValidate))
+	}
+
+	/// Wireloom: a summary started, progressed, finished or failed, or a summary setting or a story changed.
+	@objc func summaryDidChange(_ note: Notification) {
 		CoalescingQueue.standard.add(self, #selector(makeToolbarValidate))
 	}
 
@@ -307,6 +347,22 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 
 		if item.action == #selector(toggleArticleExtractor(_:)) {
 			return validateToggleArticleExtractor(item)
+		}
+
+		if item.action == #selector(summarizeFromToolbar(_:)) {
+			return validateSummarizeToolbarItem(item)
+		}
+
+		if item.action == #selector(summarizeArticle(_:)) {
+			return validateSummarizeCommand(item, scope: .article)
+		}
+
+		if item.action == #selector(summarizeStory(_:)) {
+			return validateSummarizeCommand(item, scope: .story)
+		}
+
+		if item.action == #selector(showCoverageGap(_:)) {
+			return canShowCoverageGap
 		}
 
 		if item.action == #selector(toolbarShowShareMenu(_:)) {
@@ -475,6 +531,170 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 
 	@IBAction func toggleStarred(_ sender: Any?) {
 		currentTimelineViewController?.toggleStarredStatusForSelectedArticles()
+	}
+
+	// MARK: AI Summary (Wireloom)
+
+	/// The Summarize toolbar item: opens the AI Summary popover on Story when the article is shown
+	/// from Stories or Coverage Gaps and on Article from any other list, and starts that summary
+	/// when none is stored and the automatic start is on.
+	@IBAction func summarizeFromToolbar(_ sender: Any?) {
+		let controller = StorySummaryController.shared
+		guard let article = oneSelectedArticle, controller.isEnabled, controller.canSummarize(article) else {
+			return
+		}
+		let scope = controller.pressToolbarButton(article: article, isShownFromStoryList: isArticleShownFromStoryList)
+		showSummaryPopover(for: article, scope: scope)
+	}
+
+	/// Article > Summarize Article (⌘Y).
+	@IBAction func summarizeArticle(_ sender: Any?) {
+		summarize(.article)
+	}
+
+	/// Article > Summarize Story (⇧⌘Y).
+	@IBAction func summarizeStory(_ sender: Any?) {
+		summarize(.story)
+	}
+
+	/// A command that names its scope: opens the AI Summary popover on `scope` for the article in
+	/// the article pane, and starts that summary when none is stored.
+	func summarize(_ scope: SummaryScope) {
+		let controller = StorySummaryController.shared
+		guard let article = oneSelectedArticle, controller.isEnabled, controller.canSummarize(article) else {
+			return
+		}
+		if scope == .story && controller.summarizableStory(for: article) == nil {
+			return
+		}
+		controller.press(.namedCommand, scope: scope, article: article)
+		showSummaryPopover(for: article, scope: scope)
+	}
+
+	/// Summarize Article and Summarize Story from a row’s contextual menu: selects the article first.
+	func summarize(_ article: Article, scope: SummaryScope) {
+		if oneSelectedArticle != article {
+			currentTimelineViewController?.selectArticle(withID: article.articleID)
+		}
+		guard oneSelectedArticle == article else {
+			return
+		}
+		summarize(scope)
+	}
+
+	// MARK: Coverage Gaps (Wireloom)
+
+	/// True when the article in the article pane is shown from the Coverage Gaps list: it then
+	/// starts with the gap card (Coverage Gaps design 8.1).
+	var isArticleShownFromCoverageGaps: Bool {
+		currentTimelineViewController?.isCoverageGapsList ?? false
+	}
+
+	/// Article > Show Coverage Gap: enabled when the article in the pane belongs to a story with an
+	/// open listed gap and Coverage Gaps is unlocked, or when it is shown from Coverage Gaps (design 7.2).
+	var canShowCoverageGap: Bool {
+		guard let article = oneSelectedArticle else {
+			return false
+		}
+		let gapModel = CoverageGapModel.shared
+		if isArticleShownFromCoverageGaps {
+			return gapModel.gapSummary(for: article) != nil
+		}
+		return gapModel.hasOpenGap(for: article)
+	}
+
+	/// Article > Show Coverage Gap: the panel, from the Summarize toolbar item or the top of the article pane.
+	@IBAction func showCoverageGap(_ sender: Any?) {
+		guard canShowCoverageGap else {
+			return
+		}
+		showCoverageGapPopover(relativeTo: nil, of: nil)
+	}
+
+	/// Show Coverage Gap from a row’s contextual menu or its VoiceOver action: selects the article first.
+	func showCoverageGap(for article: Article) {
+		if oneSelectedArticle != article {
+			currentTimelineViewController?.selectArticle(withID: article.articleID)
+		}
+		guard oneSelectedArticle == article else {
+			return
+		}
+		showCoverageGapPopover(relativeTo: nil, of: nil)
+	}
+
+	/// The Coverage Gap popover for the article in the pane, from `positioningRect` of `anchorView`
+	/// (the link clicked in the page) when given; otherwise as the AI Summary popover is anchored.
+	func showCoverageGapPopover(relativeTo positioningRect: NSRect?, of anchorView: NSView?) {
+		guard let article = oneSelectedArticle else {
+			return
+		}
+		if let positioningRect, let anchorView, anchorView.window != nil {
+			coverageGapPopoverController.show(article: article, relativeTo: positioningRect, of: anchorView)
+			return
+		}
+		if let button = window?.toolbar?.existingItem(withIdentifier: .summarize)?.view, button.window != nil {
+			coverageGapPopoverController.show(article: article, relativeTo: button.bounds, of: button)
+			return
+		}
+		guard let detailView = detailViewController?.view, detailView.window != nil else {
+			return
+		}
+		let bounds = detailView.bounds
+		let topEdge = detailView.isFlipped ? bounds.minY : bounds.maxY - 1.0
+		let anchorRect = NSRect(x: bounds.midX, y: topEdge, width: 1.0, height: 1.0)
+		coverageGapPopoverController.show(article: article, relativeTo: anchorRect, of: detailView)
+	}
+
+	/// Your Feeds by Side, from the panel and the sidebar’s Coverage Gaps menu: a sheet on the window (design 4.4).
+	func showFeedsBySide() {
+		let sheetController = CoverageGapSheets.feedsBySide(labelFeeds: { [weak self] in
+			self?.dismissCoverageGapSheet()
+			// Once this sheet has gone, the next one can take its place.
+			DispatchQueue.main.async {
+				self?.showFeedLeanLabels()
+			}
+		}, close: { [weak self] in
+			self?.dismissCoverageGapSheet()
+		})
+		presentCoverageGapSheet(sheetController)
+	}
+
+	/// Label Feeds…: Feed Lean Labels in a sheet, showing only the feeds with no label when there are any (design 4.3).
+	func showFeedLeanLabels() {
+		let showsOnlyUnlabelled = CoverageGapModel.shared.feedMix.unlabelledCount > 0
+		let sheetController = CoverageGapSheets.feedLeanLabels(showsOnlyUnlabelled: showsOnlyUnlabelled) { [weak self] in
+			self?.dismissCoverageGapSheet()
+		}
+		presentCoverageGapSheet(sheetController)
+	}
+
+	/// Search for This Story: the search field, searching every article for `searchText`.
+	func searchAllArticles(for searchText: String) {
+		if let toolbar = window?.toolbar, !toolbar.isVisible {
+			toolbar.isVisible = true
+		}
+		guard let searchField = currentSearchField else {
+			return
+		}
+		window?.makeFirstResponder(searchField)
+		searchField.stringValue = searchText
+		runSearch(searchField)
+	}
+
+	private func presentCoverageGapSheet(_ viewController: NSViewController) {
+		guard coverageGapSheetController == nil, let contentViewController = window?.contentViewController else {
+			return
+		}
+		coverageGapSheetController = viewController
+		contentViewController.presentAsSheet(viewController)
+	}
+
+	private func dismissCoverageGapSheet() {
+		guard let coverageGapSheetController else {
+			return
+		}
+		self.coverageGapSheetController = nil
+		coverageGapSheetController.presentingViewController?.dismiss(coverageGapSheetController)
 	}
 
 	@IBAction func toggleArticleExtractor(_ sender: Any?) {
@@ -745,6 +965,12 @@ extension MainWindowController: TimelineContainerViewControllerDelegate {
 
 		detailViewController?.setState(detailState, mode: mode)
 		updateStatusBarLink()
+
+		// Wireloom: an open AI Summary popover follows the article in the article pane, and so does an open Coverage Gap popover.
+		wasSummaryWorking = false
+		let articleInPane = articles?.count == 1 ? articles?.first : nil
+		summaryPopoverController.articleDidChange(articleInPane)
+		coverageGapPopoverController.articleDidChange(articleInPane)
 	}
 
 	func timelineRequestedFeedSelection(_: TimelineContainerViewController, feed: Feed) {
@@ -829,6 +1055,11 @@ extension MainWindowController: NSSearchFieldDelegate {
 extension MainWindowController: ArticleExtractorDelegate {
 
 	func articleExtractionDidFail(with: Error) {
+		// Wireloom: when "always use reader view" put up the loading page, show the article itself instead.
+		if !isShowingExtractedArticle, let article = oneSelectedArticle {
+			detailViewController?.setState(.article(article, restoreArticleWindowScrollY), mode: timelineSourceMode)
+			restoreArticleWindowScrollY = nil
+		}
 		makeToolbarValidate()
 	}
 
@@ -925,6 +1156,7 @@ extension NSToolbarItem.Identifier {
 	static let markRead = NSToolbarItem.Identifier("markRead")
 	static let markStar = NSToolbarItem.Identifier("markStar")
 	static let readerView = NSToolbarItem.Identifier("readerView")
+	static let summarize = NSToolbarItem.Identifier("summarize") // Wireloom
 	static let openInBrowser = NSToolbarItem.Identifier("openInBrowser")
 	static let share = NSToolbarItem.Identifier("share")
 	static let articleThemeMenu = NSToolbarItem.Identifier("articleThemeMenu")
@@ -998,6 +1230,9 @@ extension MainWindowController: NSToolbarDelegate {
 			toolbarItem.menuFormRepresentation = NSMenuItem(title: description, action: #selector(toggleArticleExtractor(_:)), keyEquivalent: "")
 			return toolbarItem
 
+		case .summarize:
+			return buildSummarizeToolbarItem()
+
 		case .share:
 			let title = NSLocalizedString("Share", comment: "Share button")
 			return buildToolbarButton(.share, title, Assets.Images.share, "toolbarShowShareMenu:")
@@ -1048,6 +1283,7 @@ extension MainWindowController: NSToolbarDelegate {
 			.markRead,
 			.markStar,
 			.readerView,
+			.summarize,
 			.openInBrowser,
 			.share,
 			.articleThemeMenu,
@@ -1070,6 +1306,7 @@ extension MainWindowController: NSToolbarDelegate {
 			.markStar,
 			.nextUnread,
 			.readerView,
+			.summarize,
 			.share,
 			.openInBrowser,
 			.flexibleSpace,
@@ -1162,7 +1399,9 @@ private extension MainWindowController {
 			}
 			toolbar.isVisible = isToolbarVisible
 		} else {
-			window.toolbar = makeToolbar()
+			let toolbar = makeToolbar()
+			window.toolbar = toolbar
+			addSummarizeToolbarItemOnce(to: toolbar)
 		}
 
 		window.contentView?.layoutSubtreeIfNeeded()
@@ -1295,7 +1534,8 @@ private extension MainWindowController {
 	}
 
 	var selectedArticles: [Article]? {
-		return currentTimelineViewController?.selectedArticles
+		// Wireloom: the article in the article pane, which in a story list can be another source of the selected row’s story.
+		return currentTimelineViewController?.articlesForArticleCommands
 	}
 
 	var oneSelectedArticle: Article? {
@@ -1307,6 +1547,17 @@ private extension MainWindowController {
 
 	var currentLink: String? {
 		return oneSelectedArticle?.preferredLink
+	}
+
+	/// Wireloom: true when the article in the article pane is shown from the Stories or Coverage Gaps
+	/// list: a press on Summarize then opens on Story. Search results are another list.
+	var isArticleShownFromStoryList: Bool {
+		currentTimelineViewController?.isStoryList ?? false
+	}
+
+	/// Wireloom: true when the article pane shows another source of the selected story row’s story.
+	var isShowingStorySource: Bool {
+		currentTimelineViewController?.storySourceArticle != nil
 	}
 
 	// MARK: - State Restoration
@@ -1323,7 +1574,7 @@ private extension MainWindowController {
 							   isSidebarHidden: isSidebarHidden,
 							   sidebarWindowState: sidebarViewController?.windowState,
 							   timelineWindowState: timelineContainerViewController?.windowState,
-							   detailWindowState: detailViewController?.windowState)
+							   detailWindowState: isShowingStorySource ? nil : detailViewController?.windowState) // Wireloom: the row’s article is restored, so not another article’s scroll position
 	}
 
 	/// Reads the live split view positions into the remembered geometry for the current layout.
@@ -1519,10 +1770,6 @@ private extension MainWindowController {
 	}
 
 	func validateToggleArticleExtractor(_ item: NSValidatedUserInterfaceItem) -> Bool {
-		guard !AppDefaults.isDeveloperBuild else {
-			return false
-		}
-
 		guard let toolbarItem = item as? NSToolbarItem, let toolbarButton = toolbarItem.view as? ArticleExtractorButton else {
 			if let menuItem = item as? NSMenuItem {
 				menuItem.state = isShowingExtractedArticle ? .on : .off
@@ -1530,7 +1777,7 @@ private extension MainWindowController {
 			return currentLink != nil
 		}
 
-		if currentTimelineViewController?.selectedArticles.first?.feed != nil {
+		if selectedArticles?.first?.feed != nil { // Wireloom: the article in the article pane
 			toolbarButton.isEnabled = true
 		}
 
@@ -1549,6 +1796,113 @@ private extension MainWindowController {
 		}
 
 		return state != .processing
+	}
+
+	// MARK: AI Summary (Wireloom)
+
+	/// The Summarize toolbar item: its tooltip and state. With summaries Disabled it stays in the
+	/// toolbar, dimmed, and its tooltip says where to turn them on.
+	func validateSummarizeToolbarItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+		let controller = StorySummaryController.shared
+		let article = oneSelectedArticle
+		var canSummarize = false
+		var scope = SummaryScope.article
+		var buttonState = SummarizeButtonState.plain
+		if controller.isEnabled, let article {
+			canSummarize = controller.canSummarize(article)
+			scope = controller.scopeForToolbarPress(article: article, isShownFromStoryList: isArticleShownFromStoryList)
+			if controller.isWorking(for: article) {
+				buttonState = .working
+			} else if controller.hasStoredSummary(for: article) {
+				buttonState = .summaryAvailable
+			}
+		}
+
+		let commandTitle = StorySummaryStrings.toolbarTitle(for: scope)
+		if let toolbarItem = item as? NSToolbarItem {
+			toolbarItem.toolTip = controller.isEnabled ? commandTitle : StorySummaryStrings.disabledToolbarTooltip
+			if let button = toolbarItem.view as? SummarizeToolbarButton {
+				button.commandTitle = commandTitle
+				button.summaryState = buttonState
+				let isWorking = buttonState == .working
+				if wasSummaryWorking && !isWorking && buttonState == .summaryAvailable && !summaryPopoverController.isShowing {
+					// A summary was finished while the popover was closed.
+					button.bounce()
+				}
+				wasSummaryWorking = isWorking
+			}
+		}
+		return canSummarize
+	}
+
+	/// Summarize Article and Summarize Story in the Article menu and in the toolbar item’s menu.
+	/// With summaries Disabled both stay visible and dimmed. Summarize Story is dimmed when the
+	/// story has fewer than two sources.
+	func validateSummarizeCommand(_ item: NSValidatedUserInterfaceItem, scope: SummaryScope) -> Bool {
+		if let menuItem = item as? NSMenuItem {
+			menuItem.title = scope == .story ? StorySummaryStrings.summarizeStoryTitle : StorySummaryStrings.summarizeArticleTitle
+		}
+		let controller = StorySummaryController.shared
+		guard controller.isEnabled, let article = oneSelectedArticle, controller.canSummarize(article) else {
+			return false
+		}
+		if scope == .story {
+			return controller.summarizableStory(for: article) != nil
+		}
+		return true
+	}
+
+	/// Shows the AI Summary popover from the Summarize toolbar item, or from the top of the
+	/// article pane when the item is not in the toolbar.
+	func showSummaryPopover(for article: Article, scope: SummaryScope) {
+		if let button = window?.toolbar?.existingItem(withIdentifier: .summarize)?.view, button.window != nil {
+			summaryPopoverController.show(article: article, scope: scope, relativeTo: button.bounds, of: button)
+			return
+		}
+		guard let detailView = detailViewController?.view, detailView.window != nil else {
+			return
+		}
+		let bounds = detailView.bounds
+		let topEdge = detailView.isFlipped ? bounds.minY : bounds.maxY - 1.0
+		let anchorRect = NSRect(x: bounds.midX, y: topEdge, width: 1.0, height: 1.0)
+		summaryPopoverController.show(article: article, scope: scope, relativeTo: anchorRect, of: detailView)
+	}
+
+	func buildSummarizeToolbarItem() -> NSToolbarItem {
+		let toolbarItem = RSToolbarItem(itemIdentifier: .summarize)
+		toolbarItem.autovalidates = true
+		toolbarItem.label = StorySummaryStrings.summarizeTitle
+		toolbarItem.paletteLabel = StorySummaryStrings.summarizeTitle
+		toolbarItem.toolTip = StorySummaryStrings.summarizeArticleTitle
+		let button = SummarizeToolbarButton()
+		button.action = #selector(summarizeFromToolbar(_:))
+		toolbarItem.view = button
+
+		// The menu form offers both summaries by name.
+		let menu = NSMenu(title: StorySummaryStrings.summarizeTitle)
+		menu.addItem(NSMenuItem(title: StorySummaryStrings.summarizeArticleTitle, action: #selector(summarizeArticle(_:)), keyEquivalent: ""))
+		menu.addItem(NSMenuItem(title: StorySummaryStrings.summarizeStoryTitle, action: #selector(summarizeStory(_:)), keyEquivalent: ""))
+		let menuFormItem = NSMenuItem(title: StorySummaryStrings.summarizeTitle, action: nil, keyEquivalent: "")
+		menuFormItem.submenu = menu
+		toolbarItem.menuFormRepresentation = menuFormItem
+		return toolbarItem
+	}
+
+	/// A toolbar arrangement saved before the Summarize item existed does not have it. It is put
+	/// directly after Reader View, once; after that the arrangement is the user’s.
+	func addSummarizeToolbarItemOnce(to toolbar: NSToolbar) {
+		let defaultsKey = "didAddSummarizeToolbarItem"
+		guard !UserDefaults.standard.bool(forKey: defaultsKey) else {
+			return
+		}
+		UserDefaults.standard.set(true, forKey: defaultsKey)
+		guard toolbar.existingItem(withIdentifier: .summarize) == nil else {
+			return
+		}
+		guard let readerViewIndex = toolbar.items.firstIndex(where: { $0.itemIdentifier == .readerView }) else {
+			return
+		}
+		toolbar.insertItem(withItemIdentifier: .summarize, at: readerViewIndex + 1)
 	}
 
 	func canMarkAboveArticlesAsRead() -> Bool {

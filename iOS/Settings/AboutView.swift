@@ -10,69 +10,131 @@ import SwiftUI
 import RSCore
 
 struct AboutView: View {
-    var body: some View {
+
+	var body: some View {
 		ScrollView(.vertical) {
 			VStack(alignment: .center, spacing: 12) {
-				Image("nnwFeedIcon")
-					.resizable()
-					.frame(width: 100, height: 100)
-					.clipShape(RoundedRectangle(cornerRadius: 20))
-
-				Text(verbatim: "NetNewsWire")
-					.font(.largeTitle)
-
-				Text(verbatim: "\(Bundle.main.appName) \(Bundle.main.versionNumber) (build \(Bundle.main.buildNumber))")
-					.foregroundStyle(.secondary)
-					.textSelection(.enabled)
-
-				Text(verbatim: "By Brent Simmons and the NetNewsWire team")
-				Text("[netnewswire.com](https://netnewswire.com/)")
-
-				VStack(spacing: 6) {
-					Text(verbatim: "Credits")
-						.bold()
-						.foregroundStyle(.secondary)
-						.padding(.top, 16)
-					AboutCreditView(contributorType: "Contributing Developers", contributors: [.mauriceParker, .stuartBreckenridge])
-					AboutCreditView(contributorType: "App Icon", contributors: [.bradEllis])
-					AboutCreditView(contributorType: "Miniflux Syncing", contributors: [.daveMarquard])
-					AboutCreditView(contributorType: "Feedly Syncing", contributors: [.kielGillard])
-					AboutCreditView(contributorType: "NewsBlur Syncing", contributors: [.anhDo])
-					AboutCreditView(contributorType: "Under-the-hood magic & CSS", contributors: [.nateWeaver])
-					AboutCreditView(contributorType: "Newsfoot (JS footnote displayer)", contributors: [.andrewBrehaut])
-					AboutCreditView(contributorType: "Help Book", contributors: [.ryanDotson])
-					AboutCreditView(contributorType: "Featuring additional contributions from", contributors: [.danielJalkut, .joeHeck, .olofHellman, .rizwanMohamedIbrahim, .philViso, .others])
-				}
-
-				VStack(spacing: 6) {
-					Text(verbatim: "Thanks")
-						.bold()
-						.foregroundStyle(.secondary)
-						.padding(.top, 16)
-					Text("Thanks to Sheila and my family; thanks to my friends in Seattle and around the globe; thanks to the ever-patient and ever-awesome NetNewsWire beta testers.\n\nThanks to [Gus Mueller](https://shapeof.com/) for [FMDB](https://github.com/ccgus/fmdb) by [Flying Meat Software](http://flyingmeat.com/). Thanks to [GitHub](https://github.com) and [Discourse](https://discourse.com) for making open source collaboration easy and fun. Thanks to [Ben Ubois](https://benubois.com/) at [Feedbin](https://feedbin.com) for all the extra help with syncing and article rendering — and [for hosting the server for the Reader view](https://feedbin.com/blog/2019/03/11/the-future-of-full-content/).")
-				}
-
-				VStack(spacing: 6) {
-					Text(verbatim: "Dedication")
-						.bold()
-						.foregroundStyle(.secondary)
-						.padding(.top, 16)
-					Text("NetNewsWire 7 is dedicated to everyone working to save democracy in the United States and around the world.")
-				}
-
-				Text(verbatim: "Copyright © 2002-2026 Brent Simmons")
-					.font(.caption)
-					.foregroundStyle(.secondary)
-					.padding(.bottom)
+				header
+				credits
+				dedication
+				copyright
 			}
 			.scenePadding(.horizontal)
 		}
 		.multilineTextAlignment(.center)
 		.background(Color(uiColor: .systemBackground))
 		.navigationBarTitleDisplayMode(.inline)
-    }
+	}
+}
+
+private extension AboutView {
+
+	var header: some View {
+		VStack(alignment: .center, spacing: 12) {
+			Image("wireloomAboutIcon")
+				.resizable()
+				.frame(width: 100, height: 100)
+				.clipShape(RoundedRectangle(cornerRadius: 20))
+				.accessibilityHidden(true)
+
+			Text(verbatim: "Wireloom")
+				.font(.largeTitle)
+
+			Text(verbatim: "\(Bundle.main.appName) \(Bundle.main.versionNumber) (build \(Bundle.main.buildNumber))")
+				.foregroundStyle(.secondary)
+				.textSelection(.enabled)
+
+			AboutLinkText(title: WireloomAbout.repositoryTitle, urlString: WireloomAbout.repositoryURLString, suffix: "")
+		}
+	}
+
+	var credits: some View {
+		VStack(spacing: 6) {
+			AboutSectionTitle(title: WireloomAbout.creditsTitle)
+			AboutCreditRow(label: WireloomAbout.forkedFromLabel, linkTitle: WireloomAbout.netNewsWireName, urlString: WireloomAbout.netNewsWireURLString, suffix: WireloomAbout.netNewsWireAuthorSuffix)
+			AboutCreditRow(label: WireloomAbout.readerViewLabel, linkTitle: WireloomAbout.readabilityName, urlString: WireloomAbout.readabilityURLString, suffix: WireloomAbout.readabilityAuthorSuffix)
+		}
+	}
+
+	var dedication: some View {
+		VStack(spacing: 6) {
+			AboutSectionTitle(title: WireloomAbout.dedicationTitle)
+			Text(verbatim: WireloomAbout.dedicationQuote)
+				.italic()
+			Text(verbatim: WireloomAbout.dedicationQuoteAttribution)
+				.foregroundStyle(.secondary)
+			Text(verbatim: WireloomAbout.dedicationText)
+				.padding(.top, 8)
+		}
+	}
+
+	var copyright: some View {
+		VStack(spacing: 4) {
+			Text(verbatim: WireloomAbout.copyrightLine())
+			Text(verbatim: WireloomAbout.portionsCopyrightLine)
+			AboutLinkText(title: WireloomAbout.licensesTitle, urlString: WireloomAbout.licensesURLString, suffix: "")
+		}
+		.font(.caption)
+		.foregroundStyle(.secondary)
+		.padding(.top, 16)
+		.padding(.bottom)
+	}
+}
+
+/// The title of a section of the About screen.
+private struct AboutSectionTitle: View {
+
+	let title: String
+
+	var body: some View {
+		Text(verbatim: title)
+			.bold()
+			.foregroundStyle(.secondary)
+			.padding(.top, 16)
+	}
+}
+
+/// A link followed by plain text, such as “NetNewsWire by Brent Simmons”.
+private struct AboutLinkText: View {
+
+	let title: String
+	let urlString: String
+	let suffix: String
+
+	var body: some View {
+		Text(attributedText)
+	}
+
+	private var attributedText: AttributedString {
+		var link = AttributedString(title)
+		if let url = URL(string: urlString) {
+			link.link = url
+		}
+		return link + AttributedString(suffix)
+	}
+}
+
+/// One credit: what it is for on the left, and who it is by on the right.
+private struct AboutCreditRow: View {
+
+	let label: String
+	let linkTitle: String
+	let urlString: String
+	let suffix: String
+
+	var body: some View {
+		HStack(alignment: .top) {
+			Text(verbatim: label)
+				.foregroundStyle(.secondary)
+				.frame(maxWidth: .infinity, alignment: .trailing)
+				.multilineTextAlignment(.trailing)
+			AboutLinkText(title: linkTitle, urlString: urlString, suffix: suffix)
+				.frame(maxWidth: .infinity, alignment: .leading)
+				.multilineTextAlignment(.leading)
+		}
+	}
 }
 
 #Preview {
-    AboutView()
+	AboutView()
 }

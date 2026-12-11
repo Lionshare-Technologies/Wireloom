@@ -137,7 +137,7 @@ public final class ArticleThemeDownloader: Sendable {
 	/// The download directory used by the theme downloader: `Application Support/NetNewsWire/Downloads`
 	/// - Returns: `URL`
 	private func downloadDirectory() -> URL {
-		FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!.appendingPathComponent("NetNewsWire/Downloads", isDirectory: true)
+		FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!.appendingPathComponent("Wireloom/Downloads", isDirectory: true)
 	}
 
 	/// Removes downloaded themes, where themes == folders, from `Application Support/NetNewsWire/Downloads`.

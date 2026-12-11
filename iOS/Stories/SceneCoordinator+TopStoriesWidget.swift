@@ -1,0 +1,60 @@
+//
+//  SceneCoordinator+TopStoriesWidget.swift
+//  Wireloom
+//
+//  Handles a tap in the Top Stories widget. A tap on the header opens the
+//  Stories smart feed. A tap on a story opens the Stories smart feed and
+//  then the story's lead article, as the other widgets do with their smart
+//  feeds. When Stories is hidden from the sidebar, the article is opened in
+//  its own feed instead.
+//
+
+import UIKit
+import Account
+import Articles
+
+extension SceneCoordinator {
+
+	/// The other widgets wait this long between selecting a smart feed and selecting an article in it.
+	private static let articleSelectionDelay: TimeInterval = 0.6
+
+	func handleTopStoriesWidgetLink(_ url: URL) {
+		let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+		let articleID = queryItems?.first(where: { $0.name == "id" })?.value
+		let accountID = queryItems?.first(where: { $0.name == "accountID" })?.value
+
+		guard let articleID, !articleID.isEmpty else {
+			selectStoriesFeed()
+			return
+		}
+
+		if AccountManager.shared.isSuspended {
+			AccountManager.shared.resumeAll()
+		}
+
+		guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.storiesFeed) else {
+			showStoryArticleInItsFeed(articleID: articleID, accountID: accountID)
+			return
+		}
+
+		selectStoriesFeed {
+			DispatchQueue.main.asyncAfter(deadline: .now() + Self.articleSelectionDelay) {
+				self.selectArticleInCurrentFeed(articleID)
+			}
+		}
+	}
+}
+
+private extension SceneCoordinator {
+
+	func showStoryArticleInItsFeed(articleID: String, accountID: String?) {
+		guard let accountID, let account = AccountManager.shared.existingAccount(accountID: accountID) else {
+			return
+		}
+		let articles = account.fetchArticles(.articleIDs([articleID]))
+		guard let article = articles.first(where: { $0.articleID == articleID }) else {
+			return
+		}
+		showArticle(withPath: article.pathUserInfo)
+	}
+}

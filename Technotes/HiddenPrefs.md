@@ -26,3 +26,17 @@ Set `GruberFeedDoubleClickMarkAsRead` to true.
 #### Suppress the automatic sync on launch
 
 Set `DevroeSuppressSyncOnLaunch` to true.
+
+#### Wireloom: choose the text embedder for story clustering
+
+Set the string `StoryEmbedder` to `sentence` to group articles with Apple’s on-device sentence embeddings (NaturalLanguage), falling back to TF-IDF for languages without a sentence model. Any other value, or no value, uses TF-IDF, the default.
+
+On the Mac, quit Wireloom first, then for a Debug build:
+
+    defaults write io.lionsharetech.Wireloom-DEBUG StoryEmbedder sentence
+
+(Use your own `ORGANIZATION_IDENTIFIER` in place of `io.lionsharetech`; Release builds have no `-DEBUG`.) `defaults delete io.lionsharetech.Wireloom-DEBUG StoryEmbedder` goes back to TF-IDF.
+
+The setting is read when the story pipeline starts, at launch or when the clustering window changes. Stories already formed are kept; features for articles still in the window are recomputed with the new embedder.
+
+This is for testing only. The sentence embedder’s thresholds (`ClusteringConfiguration.sentenceEmbedding`) have not been tuned against the fixtures, so it may group unrelated articles or miss related ones. Dense vectors also turn off most of StoryKit’s faster candidate search, so clustering is slower on large libraries (see `StoryPipelinePerformance.md`).

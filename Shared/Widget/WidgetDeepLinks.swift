@@ -17,6 +17,8 @@ enum WidgetDeepLink {
 	case starred
 	case starredArticle(id: String)
 	case icon
+	case stories // Wireloom: the Stories smart feed
+	case storyArticle(id: String, accountID: String) // Wireloom: a story's lead article
 
 	var url: URL {
 		switch self {
@@ -40,6 +42,12 @@ enum WidgetDeepLink {
 			return url.url!
 		case .icon:
 			return URL(string: "nnw://icon")!
+		case .stories:
+			return URL(string: "nnw://showstories") ?? WidgetDeepLink.icon.url
+		case .storyArticle(let articleID, let accountID):
+			var components = URLComponents(url: WidgetDeepLink.stories.url, resolvingAgainstBaseURL: false)
+			components?.queryItems = [URLQueryItem(name: "id", value: articleID), URLQueryItem(name: "accountID", value: accountID)]
+			return components?.url ?? WidgetDeepLink.stories.url
 		}
 	}
 

@@ -23,7 +23,7 @@ import Sparkle
 import Images
 import HTMLMetadata
 
-let appName = "NetNewsWire"
+let appName = "Wireloom"
 
 @MainActor var appDelegate: AppDelegate!
 
@@ -124,6 +124,8 @@ let appName = "NetNewsWire"
 
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: AccountManager.shared)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(smartFeedUnreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUserInterfaceColorPaletteDidUpdate(_:)), name: .userInterfaceColorPaletteDidUpdate, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(inspectableObjectsDidChange(_:)), name: .InspectableObjectsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(importDownloadedTheme(_:)), name: .didEndDownloadingTheme, object: nil)
@@ -176,14 +178,17 @@ let appName = "NetNewsWire"
 		}
 
 		// Initialize Sparkle...
-		let hostBundle = Bundle.main
-		let updateDriver = SPUStandardUserDriver(hostBundle: hostBundle, delegate: self)
-		softwareUpdater = SPUUpdater(hostBundle: hostBundle, applicationBundle: hostBundle, userDriver: updateDriver, delegate: self)
+		// Wireloom: no release channel yet, so SUFeedURL is empty and Sparkle never starts.
+		if let feedURL = Bundle.main.infoDictionary?["SUFeedURL"] as? String, !feedURL.isEmpty {
+			let hostBundle = Bundle.main
+			let updateDriver = SPUStandardUserDriver(hostBundle: hostBundle, delegate: self)
+			softwareUpdater = SPUUpdater(hostBundle: hostBundle, applicationBundle: hostBundle, userDriver: updateDriver, delegate: self)
 
-		do {
-			try softwareUpdater?.start()
-		} catch {
-			Self.logger.error("Failed to start software updater with error: \(error.localizedDescription)")
+			do {
+				try softwareUpdater?.start()
+			} catch {
+				Self.logger.error("Failed to start software updater with error: \(error.localizedDescription)")
+			}
 		}
 
 		let isFirstRun = AppDefaults.isFirstRun
@@ -258,6 +263,7 @@ let appName = "NetNewsWire"
 
 		UNUserNotificationCenter.current().delegate = self
 		UserNotificationManager.shared.start()
+		StoryCoordinator.shared.start()
 
 		#if DEBUG
 		refreshTimer!.update()
@@ -274,6 +280,8 @@ let appName = "NetNewsWire"
 		}
 		#endif
 
+		addStoryCountsDebugMenuItem()
+		prepareStoryIntroduction(window: mainWindowController?.window) // Wireloom: the first-run introduction
 		if !AppDefaults.showDebugMenu {
 			debugMenuItem.menu?.removeItem(debugMenuItem)
 		}
@@ -367,6 +375,20 @@ let appName = "NetNewsWire"
 
 	@objc func handleUnreadCountDisplaySettingDidChange(_ notification: Notification) {
 		updateDockBadge()
+	}
+
+	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
+		updateDockBadge()
+	}
+
+	/// Wireloom: the Dock badge follows the smart feed the Badge Count setting names.
+	@objc func smartFeedUnreadCountDidChange(_ note: Notification) {
+		guard note.object is SmartFeed else {
+			return
+		}
+		if SmartFeedsController.shared.isBadgeFeed(note.object, for: AppDefaults.badgeCount) {
+			CoalescingQueue.standard.add(self, #selector(updateDockBadge))
+		}
 	}
 
 	@objc func handleUserInterfaceColorPaletteDidUpdate(_ notification: Notification) {
@@ -483,6 +505,10 @@ let appName = "NetNewsWire"
 			return !isDisplayingSheet && !AccountManager.shared.activeAccounts.isEmpty
 		}
 
+		if item.action == #selector(checkForUpdates(_:)) {
+			return softwareUpdater != nil
+		}
+
 		if item.action == #selector(showCloudKitStats(_:)) {
 			return AccountManager.shared.hasiCloudAccount
 		}
@@ -557,13 +583,20 @@ let appName = "NetNewsWire"
 	// MARK: - Dock Badge
 	@objc func updateDockBadge() {
 		Task { @MainActor in
-			NSApplication.shared.dockTile.badgeLabel = AppDefaults.unreadCountDisplay.text(for: unreadCount) ?? ""
+			// Wireloom: the badge counts the smart feed the Badge Count setting names.
+			let badgeUnreadCount: Int = SmartFeedsController.shared.badgeUnreadCount(for: AppDefaults.badgeCount, allUnreadCount: self.unreadCount)
+			NSApplication.shared.dockTile.badgeLabel = AppDefaults.unreadCountDisplay.text(for: badgeUnreadCount) ?? ""
 		}
 	}
 
 	// MARK: - Actions
 	@IBAction func showPreferences(_ sender: Any?) {
 		preferencesWindowController.showWindow(self)
+	}
+
+	/// Wireloom: opens Settings on the Stories pane.
+	func showStoriesPreferences() {
+		preferencesWindowController.showStoriesPane()
 	}
 
 	@IBAction func newMainWindow(_ sender: Any?) {

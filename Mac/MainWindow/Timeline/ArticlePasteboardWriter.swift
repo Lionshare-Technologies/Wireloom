@@ -26,12 +26,12 @@ extension Article: @retroactive PasteboardWriterOwner {
 
 	static let articleUTI = "com.ranchero.article"
 	static let articleUTIType = NSPasteboard.PasteboardType(rawValue: articleUTI)
-	static let articleUTIInternal = "com.ranchero.NetNewsWire-Evergreen.internal.article"
+	static let articleUTIInternal = "io.lionsharetech.Wireloom.internal.article"
 	static let articleUTIInternalType = NSPasteboard.PasteboardType(rawValue: articleUTIInternal)
 
 	@MainActor init(article: Article) {
 		self.article = article
-		let rendering = ArticleRenderer.articleHTML(article: article, theme: ArticleThemesManager.shared.currentTheme)
+		let rendering = ArticleRenderer.articleHTML(article: article, theme: ArticleThemesManager.shared.currentTheme, includesCoverage: false)
 		self.renderedHTML = rendering.html
 
 		self.feedURL = article.feed?.url

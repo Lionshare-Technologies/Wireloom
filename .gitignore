@@ -96,3 +96,13 @@ fastlane/test_output
 # Wireloom local verification output
 .verify/
 verify-report.txt
+
+# Wireloom: local signing material. Never commit certificates, keys or profiles.
+# (Mac/Resources/NetNewsWire.provisionprofile is upstream's and stays tracked.)
+buildscripts/certs/
+buildscripts/profile/
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile

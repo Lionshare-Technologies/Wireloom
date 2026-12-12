@@ -73,6 +73,8 @@ final class ArticleViewController: UIViewController {
 	private let fullScreenTapZone = UIView()
 	private var horizontalToolbarItems: [UIBarButtonItem]?
 	private var horizontalRightBarButtonItems: [UIBarButtonItem]?
+	/// Wireloom: the top bar's own items (the article arrows), before Share joins them on a narrow screen.
+	private var articleArrowBarButtonItems: [UIBarButtonItem]?
 
 	weak var coordinator: SceneCoordinator!
 
@@ -230,8 +232,12 @@ final class ArticleViewController: UIViewController {
 			]
 		}
 		toolbarItemsWithoutSummarize = toolbarItems
-		horizontalRightBarButtonItems = navigationItem.rightBarButtonItems
+		articleArrowBarButtonItems = navigationItem.rightBarButtonItems
 		installToolbarItems()
+		// Wireloom: Share moves between the bottom and top bars as the width changes.
+		registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (self: Self, _) in
+			self.installToolbarItems()
+		}
 
 		pageViewController = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [:])
 		pageViewController.delegate = self
@@ -802,6 +808,8 @@ private extension ArticleViewController {
 	}
 
 	/// Puts the Summarize button directly after Reader View, or leaves it out while summaries are Disabled.
+	/// On a narrow screen (iPhone, narrow iPad split view) the bar has no room for every button,
+	/// so Share moves up beside the article arrows and Open in Browser ends the bar.
 	func installToolbarItems() {
 		var items = toolbarItemsWithoutSummarize ?? []
 		let isEnabled = StorySummaryController.shared.isEnabled
@@ -813,6 +821,18 @@ private extension ArticleViewController {
 			}
 		}
 		isSummarizeButtonInBar = isEnabled
+
+		var rightItems = articleArrowBarButtonItems ?? []
+		if traitCollection.horizontalSizeClass == .compact, let shareIndex = items.firstIndex(where: { $0 === actionBarButtonItem }) {
+			items.remove(at: shareIndex)
+			if #unavailable(iOS 26), shareIndex > 0 {
+				// The flexible space that stood between Open in Browser and Share.
+				items.remove(at: shareIndex - 1)
+			}
+			// The first right item is the rightmost, so Share goes to the left of the arrows.
+			rightItems += [.fixedSpace(8.0), actionBarButtonItem]
+		}
+		horizontalRightBarButtonItems = rightItems
 		horizontalToolbarItems = items
 		updateBarItemsForVerticalBar()
 	}

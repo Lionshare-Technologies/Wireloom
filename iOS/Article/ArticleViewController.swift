@@ -55,6 +55,8 @@ final class ArticleViewController: UIViewController {
 	// Wireloom: the Summarize button, directly after Reader View, and the AI Summary panel it opens.
 	private var articleExtractorBarButtonItem: UIBarButtonItem?
 	private lazy var summarizeBarButtonItem: UIBarButtonItem = makeSummarizeBarButtonItem()
+	// Wireloom: Open in Browser, directly before Share.
+	private lazy var openInBrowserBarButtonItem: UIBarButtonItem = makeOpenInBrowserBarButtonItem()
 	private let summaryPanelPresenter = SummaryPanelPresenter()
 	/// The bar's items without the Summarize button, which is absent while summaries are Disabled.
 	private var toolbarItemsWithoutSummarize: [UIBarButtonItem]?
@@ -208,6 +210,9 @@ final class ArticleViewController: UIViewController {
 			}
 			#endif
 			toolbarItems?.insert(articleExtractorBarButtonItem, at: 5)
+			if let shareIndex = toolbarItems?.firstIndex(where: { $0 === actionBarButtonItem }) {
+				toolbarItems?.insert(openInBrowserBarButtonItem, at: shareIndex)
+			}
 		} else {
 			let flex = { UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil) }
 			toolbarItems = [
@@ -218,6 +223,8 @@ final class ArticleViewController: UIViewController {
 				nextUnreadBarButtonItem,
 				flex(),
 				articleExtractorBarButtonItem,
+				flex(),
+				openInBrowserBarButtonItem,
 				flex(),
 				actionBarButtonItem
 			]
@@ -338,6 +345,7 @@ final class ArticleViewController: UIViewController {
 			readBarButtonItem.isEnabled = false
 			starBarButtonItem.isEnabled = false
 			actionBarButtonItem.isEnabled = false
+			openInBrowserBarButtonItem.isEnabled = false
 			updateSummarizeButton()
 			return
 		}
@@ -351,6 +359,7 @@ final class ArticleViewController: UIViewController {
 		let permalinkPresent = article.preferredLink != nil
 		articleExtractorButton.isEnabled = permalinkPresent
 		actionBarButtonItem.isEnabled = permalinkPresent
+		openInBrowserBarButtonItem.isEnabled = permalinkPresent
 
 		if article.status.read {
 			readBarButtonItem.image = Assets.Images.circleOpen
@@ -729,6 +738,26 @@ private extension ArticleViewController {
 
 	func syncArticleExtractorButtonState() {
 		articleExtractorButton.buttonState = currentWebViewController?.articleExtractorButtonState ?? .off
+	}
+
+	// MARK: Open in Browser (Wireloom)
+
+	func makeOpenInBrowserBarButtonItem() -> UIBarButtonItem {
+		let item = UIBarButtonItem(image: Assets.Images.safari, style: .plain, target: self, action: #selector(openInBrowserFromToolbar(_:)))
+		let title = NSLocalizedString("Open in Browser", comment: "Command")
+		item.title = title
+		item.accessibilityLabel = title
+		#if compiler(>=6.4)
+		// visibilityPriority is new in iOS 27.
+		if #available(iOS 27, *) {
+			item.visibilityPriority = .low
+		}
+		#endif
+		return item
+	}
+
+	@objc func openInBrowserFromToolbar(_ sender: Any?) {
+		coordinator.showBrowserForCurrentArticle()
 	}
 
 	// MARK: AI Summary (Wireloom)

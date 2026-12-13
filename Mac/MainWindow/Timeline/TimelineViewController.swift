@@ -1687,8 +1687,8 @@ extension TimelineViewController: NSTableViewDelegate {
 extension TimelineViewController {
 
 	/// Selects one article’s row, for a command chosen from that row’s contextual menu.
-	func selectArticle(withID articleID: String) {
-		selectArticles([articleID])
+	func selectArticle(_ article: Article) {
+		selectArticles([ArticleIdentityKey(article)])
 	}
 }
 

@@ -578,7 +578,7 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	/// Summarize Article and Summarize Story from a row’s contextual menu: selects the article first.
 	func summarize(_ article: Article, scope: SummaryScope) {
 		if oneSelectedArticle != article {
-			currentTimelineViewController?.selectArticle(withID: article.articleID)
+			currentTimelineViewController?.selectArticle(article)
 		}
 		guard oneSelectedArticle == article else {
 			return
@@ -618,7 +618,7 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	/// Show Coverage Gap from a row’s contextual menu or its VoiceOver action: selects the article first.
 	func showCoverageGap(for article: Article) {
 		if oneSelectedArticle != article {
-			currentTimelineViewController?.selectArticle(withID: article.articleID)
+			currentTimelineViewController?.selectArticle(article)
 		}
 		guard oneSelectedArticle == article else {
 			return

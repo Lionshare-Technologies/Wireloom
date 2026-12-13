@@ -39,7 +39,7 @@ extension SceneCoordinator {
 
 		selectStoriesFeed {
 			DispatchQueue.main.asyncAfter(deadline: .now() + Self.articleSelectionDelay) {
-				self.selectArticleInCurrentFeed(articleID)
+				self.selectArticleInCurrentFeed(articleID, accountID: accountID)
 			}
 		}
 	}

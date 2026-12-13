@@ -348,6 +348,9 @@
     "Automatic" : {
       "comment" : "Automatic"
     },
+    "Back to Articles" : {
+      "comment" : "Keyboard command: moves keyboard focus from the Next button back to the articles"
+    },
     "Behavior" : {
       "comment" : "Behavior"
     },
@@ -732,6 +735,9 @@
     "Extra Large" : {
       "comment" : "X-Large"
     },
+    "Extracting article" : {
+      "comment" : "Extracting article"
+    },
     "Fade Read Articles" : {
       "comment" : "Timeline Layout: switch that fades read articles in the timeline"
     },
@@ -852,6 +858,9 @@
     },
     "Go to Feed" : {
       "comment" : "Go to Feed"
+    },
+    "Go to Next Feed or Folder" : {
+      "comment" : "Keyboard command: activates the Next button after the last article"
     },
     "Go To Settings" : {
       "comment" : "Go To Settings"
@@ -1047,6 +1056,9 @@
     "Manually" : {
       "comment" : "Manually"
     },
+    "Manually only" : {
+      "comment" : "Mark as Read setting: articles are marked read only by the user"
+    },
     "Mark Above as Read" : {
       "comment" : "Command"
     },
@@ -1223,6 +1235,9 @@
     },
     "Next Unread Article" : {
       "comment" : "Next Unread Article"
+    },
+    "Next: %@" : {
+      "comment" : "Button after the last article: goes to the next feed or folder with unread articles"
     },
     "No Activity Logged" : {
       "comment" : "Activity log empty state"
@@ -1642,30 +1657,6 @@
     "Swipe Between Articles" : {
       "comment" : "Swipe Between Articles"
     },
-    "Sync content of unread articles" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronizar el contenido de los artículos no leídos"
-          }
-        }
-      }
-    },
-    "Sync Content of Unread Articles" : {
-      "comment" : "Sync Content of Unread Articles"
-    },
-    "Syncing article content increases iCloud storage use, sync time, and battery use.\n\nArticle status and the content of starred articles are always synced." : {
-      "comment" : "Sync content of unread articles footer",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sincronizar el contenido de los artículos aumenta el uso del almacenamiento de iCloud, el tiempo de sincronización y el consumo de batería.\n\nEl estado de los artículos y el contenido de los artículos destacados siempre se sincronizan."
-          }
-        }
-      }
-    },
     "System" : {
       "comment" : "System"
     },
@@ -1753,9 +1744,6 @@
     },
     "This will delete any not-starred content records.\n\nThis may take several minutes." : {
       "comment" : "Clean up confirmation when plan is stale"
-    },
-    "This will delete any read content records.\n\nThis may take several minutes." : {
-      "comment" : "Clean up confirmation when sync unread is on and plan is stale"
     },
     "This will delete:" : {
       "comment" : "Clean up confirmation prefix"
@@ -1996,6 +1984,12 @@
     },
     "Web accounts sync your feeds across all your devices." : {
       "comment" : "Web Account"
+    },
+    "When selected" : {
+      "comment" : "Mark as Read setting: articles are marked read when selected"
+    },
+    "When selected or scrolled past" : {
+      "comment" : "Mark as Read setting: articles are marked read when selected or when scrolled off the top of the timeline"
     },
     "You can enable Wireloom notifications in System Preferences." : {
       "comment" : "Notifications are not enabled."

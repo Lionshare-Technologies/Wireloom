@@ -1,6 +1,6 @@
 //
 //  ArticleExtractorTests.swift
-//  NetNewsWireTests
+//  ArticleExtractorTests
 //
 //  Created by Brent Simmons on 12/3/26.
 //
@@ -13,7 +13,7 @@ import Foundation
 import Testing
 import WebKit
 
-@testable import NetNewsWire
+@testable import ArticleExtractor
 
 // MARK: - Article links
 

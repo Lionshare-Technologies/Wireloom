@@ -1,6 +1,6 @@
 //
 //  ExtractedArticle.swift
-//  NetNewsWire
+//  ArticleExtractor
 //
 //  Created by Maurice Parker on 9/18/19.
 //  Copyright © 2019 Ranchero Software. All rights reserved.
@@ -8,25 +8,25 @@
 
 import Foundation
 
-struct ExtractedArticle: Codable, Equatable {
+public struct ExtractedArticle: Codable, Equatable {
 
-	let title: String?
-	let author: String?
-	let datePublished: String?
-	let dek: String?
-	let leadImageURL: String?
-	let content: String?
-	let nextPageURL: String?
-	let url: String?
-	let domain: String?
-	let excerpt: String?
-	let wordCount: Int?
-	let direction: String?
-	let totalPages: Int?
-	let renderedPages: Int?
+	public let title: String?
+	public let author: String?
+	public let datePublished: String?
+	public let dek: String?
+	public let leadImageURL: String?
+	public let content: String?
+	public let nextPageURL: String?
+	public let url: String?
+	public let domain: String?
+	public let excerpt: String?
+	public let wordCount: Int?
+	public let direction: String?
+	public let totalPages: Int?
+	public let renderedPages: Int?
 	/// Wireloom: the article's plain text from Readability, for AI summaries.
 	/// Not part of the coded form.
-	var textContent: String?
+	public var textContent: String?
 
 	enum CodingKeys: String, CodingKey {
 		case title = "title"

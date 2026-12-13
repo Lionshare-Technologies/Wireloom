@@ -10,9 +10,11 @@ import AppKit
 import os
 import UserNotifications
 import Articles
+import ArticleExtractor
 import Account
 import RSCore
 import StorySummarizer
+import RSCoreObjC
 
 enum TimelineSourceMode {
 	case regular, search
@@ -32,6 +34,7 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	// Wireloom: the Coverage Gap popover, and a sheet over the window: Your Feeds by Side or Feed Lean Labels.
 	private let coverageGapPopoverController = CoverageGapPopoverController()
 	private var coverageGapSheetController: NSViewController?
+	private var sharingServiceDelegate: SharingServiceDelegate?
 
 	private let windowAutosaveName = NSWindow.FrameAutosaveName("MainWindow")
 
@@ -123,6 +126,7 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 		installSplitViewController(for: timelineLayout)
 
 		sharingServicePickerDelegate = SharingServicePickerDelegate(self.window)
+		sharingServiceDelegate = SharingServiceDelegate(self.window)
 
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUserDefaultsDidChange(_:)), name: UserDefaults.didChangeNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(refreshProgressDidChange(_:)), name: .AccountRefreshDidBegin, object: nil)
@@ -820,8 +824,7 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 			return
 		}
 
-		let sortedArticles = selectedArticles.sortedByDate(.orderedAscending)
-		let items = sortedArticles.map { ArticlePasteboardWriter(article: $0) }
+		let items = pasteboardWriters(for: selectedArticles)
 
 		detailViewController?.fetchSelectedHTML { selectedHTML in
 			self.sharingServicePickerDelegate?.selectedHTML = selectedHTML
@@ -829,6 +832,39 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 			sharingServicePicker.delegate = self.sharingServicePickerDelegate
 			sharingServicePicker.show(relativeTo: anchorRect, of: anchorView, preferredEdge: .minY)
 		}
+	}
+
+	/// Items for the File ▸ Share submenu: sharing services for the selected articles. Empty when nothing is selected.
+	func shareMenuItems() -> [NSMenuItem] {
+		guard let selectedArticles, !selectedArticles.isEmpty else {
+			return []
+		}
+
+		let items = pasteboardWriters(for: selectedArticles)
+		let standardServices = NSSharingService.sharingServices(forItems_noDeprecationWarning: items) as? [NSSharingService] ?? []
+		let services = SharingServicePickerDelegate.filteredSharingServices(standardServices) + SharingServicePickerDelegate.customSharingServices(for: items)
+		return services.map { service in
+			service.delegate = sharingServiceDelegate
+			let menuItem = NSMenuItem(title: service.menuItemTitle, action: #selector(performSharingService(_:)), keyEquivalent: "")
+			menuItem.target = self
+			menuItem.rs_shouldShowImage = true
+			menuItem.image = service.image
+			#if compiler(>=6.4)
+			// preferredImageVisibility is new in macOS 27, which hides menu item images by default.
+			if #available(macOS 27, *) {
+				menuItem.preferredImageVisibility = .visible
+			}
+			#endif
+			menuItem.representedObject = SharingServiceMenuItemInfo(service: service, items: items)
+			return menuItem
+		}
+	}
+
+	@objc func performSharingService(_ sender: Any?) {
+		guard let menuItem = sender as? NSMenuItem, let info = menuItem.representedObject as? SharingServiceMenuItemInfo else {
+			return
+		}
+		info.service.perform(withItems: info.items)
 	}
 
 	@IBAction func moveFocusToSearchField(_ sender: Any?) {
@@ -931,6 +967,10 @@ extension MainWindowController: SidebarDelegate {
 		Self.logger.debug("MainWindowController: sidebarInvalidatedRestorationState")
 		invalidateRestorableState()
 	}
+
+	func sidebar(_: SidebarViewController, markAllAsRead articles: [Article], in objects: [AnyObject]) {
+		regularTimelineViewController?.markAllAsRead(articles, in: objects)
+	}
 }
 
 // MARK: - TimelineContainerViewControllerDelegate
@@ -979,6 +1019,14 @@ extension MainWindowController: TimelineContainerViewControllerDelegate {
 
 	func timelineInvalidatedRestorationState(_: TimelineContainerViewController) {
 		invalidateRestorableState()
+	}
+
+	func timelineNextSidebarItemWithUnreadArticles(_: TimelineContainerViewController) -> SidebarItem? {
+		sidebarViewController?.nextSidebarItemWithUnreadArticles(wrappingToTop: true)
+	}
+
+	func timelineRequestedSidebarItemSelection(_: TimelineContainerViewController, sidebarItem: SidebarItem) {
+		sidebarViewController?.selectFeed(sidebarItem)
 	}
 
 }
@@ -1055,10 +1103,12 @@ extension MainWindowController: NSSearchFieldDelegate {
 extension MainWindowController: ArticleExtractorDelegate {
 
 	func articleExtractionDidFail(with: Error) {
-		// Wireloom: when "always use reader view" put up the loading page, show the article itself instead.
-		if !isShowingExtractedArticle, let article = oneSelectedArticle {
-			detailViewController?.setState(.article(article, restoreArticleWindowScrollY), mode: timelineSourceMode)
+		// Replace the Loading page with the article’s own content.
+		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5429>
+		if let article = oneSelectedArticle, articleExtractor?.state != .cancelled, detailViewController?.state(for: timelineSourceMode) == .loading {
+			let detailState = DetailState.article(article, restoreArticleWindowScrollY)
 			restoreArticleWindowScrollY = nil
+			detailViewController?.setState(detailState, mode: timelineSourceMode)
 		}
 		makeToolbarValidate()
 	}
@@ -1142,6 +1192,16 @@ extension MainWindowController: MainWindowStatusBarViewDelegate {
 }
 
 // MARK: - NSToolbarDelegate
+
+private final class SharingServiceMenuItemInfo {
+	let service: NSSharingService
+	let items: [Any]
+
+	init(service: NSSharingService, items: [Any]) {
+		self.service = service
+		self.items = items
+	}
+}
 
 extension NSToolbarItem.Identifier {
 	static let newFeed = NSToolbarItem.Identifier("newFeed")
@@ -1913,6 +1973,10 @@ private extension MainWindowController {
 		return currentTimelineViewController?.canMarkBelowArticlesAsRead() ?? false
 	}
 
+	func pasteboardWriters(for articles: [Article]) -> [ArticlePasteboardWriter] {
+		articles.sortedByDate(.orderedAscending).map { ArticlePasteboardWriter(article: $0) }
+	}
+
 	func canShowShareMenu() -> Bool {
 
 		guard let selectedArticles = selectedArticles else {
@@ -2090,6 +2154,7 @@ private extension MainWindowController {
 	}
 
 	func startArticleExtractorForCurrentLink() {
+		articleExtractor?.cancel()
 		if let link = currentLink, let extractor = ArticleExtractor(link, delegate: self) {
 			extractor.process()
 			articleExtractor = extractor

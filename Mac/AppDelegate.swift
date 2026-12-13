@@ -56,6 +56,8 @@ let appName = "Wireloom"
 	@IBOutlet var showStatusBarMenuItem: NSMenuItem?
 	@IBOutlet var showStatusBarThemeMenuMenuItem: NSMenuItem?
 	@IBOutlet var checkForUpdatesMenuItem: NSMenuItem!
+	@IBOutlet var shareMenuItem: NSMenuItem?
+	@IBOutlet var shareMenu: NSMenu?
 
 	var unreadCount = 0 {
 		didSet {
@@ -1089,6 +1091,28 @@ extension AppDelegate: ScriptingAppDelegate {
     var scriptingSelectedFeeds: [Feed] {
         scriptingMainWindowController?.scriptingSelectedFeeds ?? []
     }
+}
+
+// MARK: - NSMenuDelegate
+
+extension AppDelegate: NSMenuDelegate {
+
+	func menuNeedsUpdate(_ menu: NSMenu) {
+		guard let shareMenuItem, let shareMenu, shareMenuItem.menu === menu else {
+			return
+		}
+
+		let menuItems = mainWindowController?.shareMenuItems() ?? []
+		shareMenu.removeAllItems()
+
+		// With no action and no submenu, menu autoenabling dims the item.
+		shareMenuItem.submenu = menuItems.isEmpty ? nil : shareMenu
+
+		// Add items after the submenu is attached: user-defined shortcuts match on the full menu path (File ▸ Share ▸ item).
+		for menuItem in menuItems {
+			shareMenu.addItem(menuItem)
+		}
+	}
 }
 
 extension AppDelegate: NSWindowRestoration {

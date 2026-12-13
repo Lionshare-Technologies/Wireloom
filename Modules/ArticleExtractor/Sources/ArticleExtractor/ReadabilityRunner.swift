@@ -191,7 +191,7 @@ private extension ReadabilityRunner {
 		}
 		var scripts = [WKUserScript]()
 		for scriptName in scriptNames {
-			guard let scriptURL = Bundle.main.url(forResource: scriptName, withExtension: "js"),
+			guard let scriptURL = Bundle.module.url(forResource: scriptName, withExtension: "js"),
 				  let source = try? String(contentsOf: scriptURL, encoding: .utf8) else {
 				logger.error("ReadabilityRunner: \(scriptName).js is missing from the app bundle")
 				throw ArticleExtractorError.unavailable

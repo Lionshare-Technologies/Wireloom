@@ -20,9 +20,9 @@ import RSWeb
 ///
 /// The whole extraction is limited to `timeLimit`. The completion is called once, on the main actor,
 /// unless the extraction is cancelled first; the hidden web view is released either way.
-@MainActor final class ReaderViewExtraction {
+@MainActor public final class ReaderViewExtraction {
 
-	typealias Completion = @MainActor (Result<ExtractedArticle, any Error>) -> Void
+	public typealias Completion = @MainActor (Result<ExtractedArticle, any Error>) -> Void
 
 	static let timeLimit: Duration = .seconds(45)
 
@@ -34,12 +34,12 @@ import RSWeb
 	private var timeLimitTask: Task<Void, Never>?
 	private var runner: ReadabilityRunner?
 
-	init(url: URL, completion: @escaping Completion) {
+	public init(url: URL, completion: @escaping Completion) {
 		self.url = url
 		self.completion = completion
 	}
 
-	func start() {
+	public func start() {
 		extractionTask = Task { [weak self] in
 			await self?.extract()
 		}
@@ -55,7 +55,7 @@ import RSWeb
 	}
 
 	/// Stops the extraction without calling the completion.
-	func cancel() {
+	public func cancel() {
 		completion = nil
 		tearDown()
 	}

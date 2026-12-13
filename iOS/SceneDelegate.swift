@@ -161,13 +161,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 			if urlString.contains(WidgetDeepLink.unread.url.absoluteString) {
 				guard let comps = URLComponents(string: urlString ) else { return  }
 				let id = comps.queryItems?.first(where: { $0.name == "id" })?.value
-				if id != nil {
+				if let id {
 					if AccountManager.shared.isSuspended {
 						AccountManager.shared.resumeAll()
 					}
 					self.coordinator.selectAllUnreadFeed {
 						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-							self.coordinator.selectArticleInCurrentFeed(id!)
+							self.coordinator.selectArticleInCurrentFeed(id, accountID: nil)
 						}
 					}
 				} else {
@@ -180,13 +180,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 			if urlString.contains(WidgetDeepLink.today.url.absoluteString) {
 				guard let comps = URLComponents(string: urlString ) else { return  }
 				let id = comps.queryItems?.first(where: { $0.name == "id" })?.value
-				if id != nil {
+				if let id {
 					if AccountManager.shared.isSuspended {
 						AccountManager.shared.resumeAll()
 					}
 					self.coordinator.selectTodayFeed {
 						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-							self.coordinator.selectArticleInCurrentFeed(id!)
+							self.coordinator.selectArticleInCurrentFeed(id, accountID: nil)
 						}
 					}
 				} else {
@@ -199,13 +199,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 			if urlString.contains(WidgetDeepLink.starred.url.absoluteString) {
 				guard let comps = URLComponents(string: urlString ) else { return  }
 				let id = comps.queryItems?.first(where: { $0.name == "id" })?.value
-				if id != nil {
+				if let id {
 					if AccountManager.shared.isSuspended {
 						AccountManager.shared.resumeAll()
 					}
 					self .coordinator.selectStarredFeed {
 						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-							self.coordinator.selectArticleInCurrentFeed(id!)
+							self.coordinator.selectArticleInCurrentFeed(id, accountID: nil)
 						}
 					}
 				} else {

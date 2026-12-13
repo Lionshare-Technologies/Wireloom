@@ -15,6 +15,7 @@ import Account
 import Articles
 import Symbols
 import StorySummarizer
+import ArticleExtractor
 
 final class ArticleViewController: UIViewController {
 
@@ -75,6 +76,10 @@ final class ArticleViewController: UIViewController {
 	private var horizontalRightBarButtonItems: [UIBarButtonItem]?
 	/// Wireloom: the top bar's own items (the article arrows), before Share joins them on a narrow screen.
 	private var articleArrowBarButtonItems: [UIBarButtonItem]?
+	/// Wireloom: kept, so rebuilding the bars with unchanged items does not reassign them.
+	private let shareFixedSpace = UIBarButtonItem.fixedSpace(8.0)
+	private let verticalBarFixedSpace = UIBarButtonItem.fixedSpace(0.0)
+	private var isUsingVerticalBarLayout = false
 
 	weak var coordinator: SceneCoordinator!
 
@@ -719,27 +724,63 @@ private extension ArticleViewController {
 
 	/// No tap zone with a vertical bar (Duo) — it would be the only thing in the top bar.
 	func updateFullScreenTapZone() {
-		#if compiler(>=6.4.2)
-		if #available(iOS 27.1, *), traitCollection.verticalBarEdge != .unspecified {
-			navigationItem.titleView = nil
+		let titleView = hasVerticalBar ? nil : fullScreenTapZone
+		guard navigationItem.titleView !== titleView else {
 			return
 		}
-		#endif
-		navigationItem.titleView = fullScreenTapZone
+		navigationItem.titleView = titleView
 	}
 
 	/// With a vertical bar (Duo), Next Unread moves up below Previous and Next Article, near mid-column where the thumb rests.
 	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5566>
+	///
+	/// Rebuilds the bars only when the layout changes. The trait-change handler fires even when
+	/// the vertical bar edge hasn’t changed, and rebuilding the toolbar during the push transition
+	/// can leave the Reader View and Share buttons drawn in the navigation bar.
+	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5595>
 	func updateBarItemsForVerticalBar() {
-		#if compiler(>=6.4.2)
-		if #available(iOS 27.1, *), traitCollection.verticalBarEdge != .unspecified {
-			toolbarItems = horizontalToolbarItems?.filter { $0 !== nextUnreadBarButtonItem }
-			navigationItem.rightBarButtonItems = [nextUnreadBarButtonItem, .fixedSpace()] + (horizontalRightBarButtonItems ?? [])
+		let useVerticalBarLayout = hasVerticalBar
+		guard useVerticalBarLayout != isUsingVerticalBarLayout else {
 			return
 		}
+		isUsingVerticalBarLayout = useVerticalBarLayout
+		applyBarItems()
+	}
+
+	/// Wireloom: puts the current items in the bars. Split from `updateBarItemsForVerticalBar`, which only
+	/// rebuilds when the vertical bar comes or goes, because Summarize, Open in Browser and Share also
+	/// change the items. A bar is only reassigned when its items differ, as #5595 asks.
+	func applyBarItems() {
+		let newToolbarItems: [UIBarButtonItem]?
+		let newRightBarButtonItems: [UIBarButtonItem]?
+		if #available(iOS 26, *), isUsingVerticalBarLayout {
+			newToolbarItems = horizontalToolbarItems?.filter { $0 !== nextUnreadBarButtonItem }
+			newRightBarButtonItems = [nextUnreadBarButtonItem, verticalBarFixedSpace] + (horizontalRightBarButtonItems ?? [])
+		} else {
+			newToolbarItems = horizontalToolbarItems
+			newRightBarButtonItems = horizontalRightBarButtonItems
+		}
+		if !Self.areSameItems(toolbarItems, newToolbarItems) {
+			toolbarItems = newToolbarItems
+		}
+		if !Self.areSameItems(navigationItem.rightBarButtonItems, newRightBarButtonItems) {
+			navigationItem.rightBarButtonItems = newRightBarButtonItems
+		}
+	}
+
+	static func areSameItems(_ items: [UIBarButtonItem]?, _ otherItems: [UIBarButtonItem]?) -> Bool {
+		let items = items ?? []
+		let otherItems = otherItems ?? []
+		return items.count == otherItems.count && zip(items, otherItems).allSatisfy { $0 === $1 }
+	}
+
+	var hasVerticalBar: Bool {
+		#if compiler(>=6.4.2)
+		if #available(iOS 27.1, *) {
+			return traitCollection.verticalBarEdge != .unspecified
+		}
 		#endif
-		toolbarItems = horizontalToolbarItems
-		navigationItem.rightBarButtonItems = horizontalRightBarButtonItems
+		return false
 	}
 
 	func syncArticleExtractorButtonState() {
@@ -830,11 +871,11 @@ private extension ArticleViewController {
 				items.remove(at: shareIndex - 1)
 			}
 			// The first right item is the rightmost, so Share goes to the left of the arrows.
-			rightItems += [.fixedSpace(8.0), actionBarButtonItem]
+			rightItems += [shareFixedSpace, actionBarButtonItem]
 		}
 		horizontalRightBarButtonItems = rightItems
 		horizontalToolbarItems = items
-		updateBarItemsForVerticalBar()
+		applyBarItems()
 	}
 
 	/// The Summarize button’s state: plain, working, or tinted when a summary exists for the article or its story.

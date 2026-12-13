@@ -14,6 +14,7 @@ import RSCore
 import RSWeb
 import Articles
 import Account
+import ArticleExtractor
 import StoryKit
 import StorySummarizer
 

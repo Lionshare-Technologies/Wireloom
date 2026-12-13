@@ -21,6 +21,7 @@ extension Notification.Name {
 	func sidebarSelectionDidChange(_: SidebarViewController, selectedObjects: [AnyObject]?)
 	func unreadCount(for: AnyObject) -> Int
 	func sidebarInvalidatedRestorationState(_: SidebarViewController)
+	func sidebar(_: SidebarViewController, markAllAsRead articles: [Article], in objects: [AnyObject])
 }
 
 @objc final class SidebarViewController: NSViewController, NSOutlineViewDelegate, NSMenuDelegate, UndoableCommandRunner {
@@ -307,10 +308,8 @@ extension Notification.Name {
 		guard outlineView.clickedRow == outlineView.selectedRow else {
 			return
 		}
-		if AppDefaults.feedDoubleClickMarkAsRead, let articles = singleSelectedFeed?.fetchUnreadArticles() {
-			if let undoManager = undoManager, let markReadCommand = MarkStatusCommand(initialArticles: Array(articles), markingRead: true, undoManager: undoManager) {
-				runCommand(markReadCommand)
-			}
+		if AppDefaults.feedDoubleClickMarkAsRead, let feed = singleSelectedFeed {
+			delegate?.sidebar(self, markAllAsRead: Array(feed.fetchUnreadArticles()), in: [feed])
 		}
 		openInBrowser(sender)
 	}
@@ -356,6 +355,14 @@ extension Notification.Name {
 			return true
 		}
 		return false
+	}
+
+	/// The feed or folder that `goToNextUnread` would select, without selecting it.
+	func nextSidebarItemWithUnreadArticles(wrappingToTop wrapping: Bool = false) -> SidebarItem? {
+		guard let row = nextSelectableRowWithUnreadArticle(wrappingToTop: wrapping) else {
+			return nil
+		}
+		return nodeForRow(row)?.representedObject as? SidebarItem
 	}
 
 	func goToNextUnread(wrappingToTop wrapping: Bool = false) {

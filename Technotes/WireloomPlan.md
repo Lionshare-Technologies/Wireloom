@@ -22,7 +22,7 @@ Naming and design decisions (owner, 2026-12-04):
 - Approved mock-ups for the timeline row, the article Coverage section and the feed lean picker are in the design review deck, summarised in the Phase 4 brief.
 - Summaries: the user chooses Local (Apple's on-device model, where available), Claude (own API key) or Disabled, in an onboarding screen and in Settings > Stories. Nothing falls back from Local to Claude.
 - Reader view runs on the device with Mozilla Readability; it contacts only the article's own site (confirmed with a firewall on 2026-12-06). The remote parser is not used.
-- Organisation identifier: `io.lionsharetech`.
+- Organisation identifier: `io.lionsharetech.apps` (was `io.lionsharetech` until 2026-12-13; the owner's free personal team holds the `io.lionsharetech.Wireloom` bundle IDs). iOS bundle ID: `io.lionsharetech.apps.Wireloom.iOS`, registered to the Lionshare Technologies team.
 - Article list rows (owner's decisions, 2026-12-06 and 2026-12-07):
   - Stories and Coverage Gaps: no source name or logo. The story image (the article's image from its feed data, else another source's, never a logo) is at the left even when Thumbnails is None. The coverage line shares the first line with the date. Each story is listed by its most recent article, in the standard date order. Mark All as Read marks every source's article in the listed stories.
   - Other lists with Small thumbnails: a 76 pt logo slot at the left, at the top of the row; the 76 pt article image at the right, directly under the date line and never pushed down by the coverage line; small logos sit centred on a faint fill.

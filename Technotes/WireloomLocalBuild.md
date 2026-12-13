@@ -14,7 +14,7 @@ CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Development
 CODE_SIGN_IDENTITY[sdk=iphonesimulator*] = Apple Development
 CODE_SIGN_STYLE = Automatic
 DEVELOPMENT_TEAM = <your personal Team ID>
-ORGANIZATION_IDENTIFIER = io.lionsharetech
+ORGANIZATION_IDENTIFIER = io.lionsharetech.apps
 DEVELOPER_ENTITLEMENTS = -dev
 PROVISIONING_PROFILE_SPECIFIER =
 ```
@@ -25,7 +25,7 @@ The file must be plain text. TextEdit saves rich text by default, which Xcode ca
 
 `DEVELOPER_ENTITLEMENTS = -dev` makes the Mac and iOS apps use `NetNewsWire-dev.entitlements`, which has no iCloud or push entitlements. The Mac app also runs without the App Sandbox in this mode.
 
-Bundle identifiers are built from `ORGANIZATION_IDENTIFIER` and must be unique to your team. If Xcode says one is already taken, change `ORGANIZATION_IDENTIFIER` here, for example to `io.lionsharetech.<yourname>`.
+Bundle identifiers are built from `ORGANIZATION_IDENTIFIER` and must be unique to your team. If Xcode says one is already taken, change `ORGANIZATION_IDENTIFIER` here, for example to `io.lionsharetech.apps.<yourname>`. The project uses `io.lionsharetech.apps` rather than `io.lionsharetech` because a free personal team already holds the `io.lionsharetech.Wireloom` bundle IDs.
 
 ## What a developer build leaves out
 
@@ -66,4 +66,4 @@ These must be your own keys, issued to you by each service. Developer builds sti
 
 ## Where data is stored
 
-Wireloom does not share data with an installed copy of NetNewsWire. A developer build on the Mac stores its data in `~/Library/Application Support/Wireloom` and its preferences under `io.lionsharetech.Wireloom-DEBUG`. The app group is `group.io.lionsharetech.Wireloom` on the Mac and `group.io.lionsharetech.Wireloom.iOS` on iOS, each with `-DEBUG` added in Debug builds.
+Wireloom does not share data with an installed copy of NetNewsWire. A developer build on the Mac stores its data in `~/Library/Application Support/Wireloom` and its preferences under `io.lionsharetech.apps.Wireloom-DEBUG`. The app group is `group.io.lionsharetech.apps.Wireloom` on the Mac and `group.io.lionsharetech.apps.Wireloom.iOS` on iOS, each with `-DEBUG` added in Debug builds.

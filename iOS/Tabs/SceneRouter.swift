@@ -88,10 +88,12 @@ import Account
 		feedsCoordinator.router = self
 
 		tabBarController.router = self
-		let allTabs = makeTabs()
-		tabBarController.tabs = allTabs
-		tabBarController.selectedTab = tabs[.stories] // The app opens on Stories.
+		makeTabs()
+		tabBarController.tabs = visibleTabs()
+		// The app opens on Stories, or the first shown of Coverage Gaps and Feeds.
+		tabBarController.selectedTab = tabBarController.tabs.first
 
+		NotificationCenter.default.addObserver(self, selector: #selector(sidebarSmartFeedsVisibilityDidChange(_:)), name: .sidebarSmartFeedsVisibilityDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
 		updateBadges()
@@ -176,7 +178,9 @@ import Account
 	}
 
 	/// Selects the tab, then runs `action` once the tab’s split view is on screen.
-	func show(_ tab: Tab, then action: @escaping (SceneCoordinator) -> Void) {
+	/// A hidden Stories or Coverage Gaps tab gives way to Feeds; callers that care check `isVisible` first.
+	func show(_ requestedTab: Tab, then action: @escaping (SceneCoordinator) -> Void) {
+		let tab = isVisible(requestedTab) ? requestedTab : .feeds
 		if tab == .feeds {
 			// An external action navigates, so the saved selection isn’t restored as well.
 			pendingFeedsRestorationInfo = nil
@@ -264,9 +268,10 @@ import Account
 			return
 		}
 
-		// Wireloom: the Top Stories widget, in the Stories tab.
+		// Wireloom: the Top Stories widget, in the Stories tab. With that tab hidden, the Feeds tab
+		// opens the article in its own feed, as the classic layout does when Stories is hidden.
 		if urlString.contains(WidgetDeepLink.stories.url.absoluteString) {
-			show(.stories) { coordinator in
+			show(isVisible(.stories) ? .stories : .feeds) { coordinator in
 				coordinator.handleTopStoriesWidgetLink(url)
 			}
 			return
@@ -299,7 +304,8 @@ import Account
 
 private extension SceneRouter {
 
-	func makeTabs() -> [UITab] {
+	/// Makes every tab once. Hiding a tab only takes it out of `tabBarController.tabs`.
+	func makeTabs() {
 		let smartFeeds = SmartFeedsController.shared
 		// The same symbols as the smart feeds’ icons (StoryFeedIcons).
 		let storiesTab = UITab(title: smartFeeds.storiesFeed.nameForDisplay, image: UIImage(systemName: "square.stack.3d.up.fill"), identifier: Tab.stories.rawValue) { [weak self] _ in
@@ -330,7 +336,48 @@ private extension SceneRouter {
 			return self.articleTab(.search, role: .search)
 		})
 		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .subscriptions: subscriptionsTab, .search: searchTab]
-		return [storiesTab, coverageGapsTab, feedsTab, subscriptionsTab, searchTab]
+	}
+
+	/// The Show Stories and Show Coverage Gaps settings hide those tabs.
+	func isVisible(_ tab: Tab) -> Bool {
+		switch tab {
+		case .stories:
+			return StorySettings.showStoriesFeed
+		case .coverageGaps:
+			return StorySettings.showCoverageGapsFeed
+		case .feeds, .subscriptions, .search:
+			return true
+		}
+	}
+
+	/// The shown tabs, in tab order.
+	func visibleTabs() -> [UITab] {
+		let order: [Tab] = [.stories, .coverageGaps, .feeds, .subscriptions, .search]
+		return order.filter { isVisible($0) }.compactMap { tabs[$0] }
+	}
+
+	/// A Stories or Coverage Gaps tab that is hidden keeps its coordinator and split view, so nothing
+	/// is torn down while it might be mid-navigation; it is simply off screen until shown again.
+	@objc func sidebarSmartFeedsVisibilityDidChange(_ note: Notification) {
+		let shownTabs = visibleTabs()
+		guard shownTabs.map({ $0.identifier }) != tabBarController.tabs.map({ $0.identifier }) else {
+			return
+		}
+		let previouslySelectedTab = tabBarController.selectedTab
+		tabBarController.tabs = shownTabs
+		if let previouslySelectedTab, shownTabs.contains(where: { $0 === previouslySelectedTab }) {
+			if tabBarController.selectedTab !== previouslySelectedTab {
+				tabBarController.selectedTab = previouslySelectedTab
+			}
+			return
+		}
+		// The selected tab was hidden: Stories if shown, else Coverage Gaps, else Feeds.
+		guard let firstTab = shownTabs.first else {
+			return
+		}
+		tabBarController.selectedTab = firstTab
+		tabBarController.setTabBarHidden(false, animated: false)
+		userDidSelect(firstTab)
 	}
 
 	/// A Stories, Coverage Gaps or Search tab’s split view, made the first time it’s asked for.
@@ -356,11 +403,12 @@ private extension SceneRouter {
 			return nil
 		}
 		let smartFeeds = SmartFeedsController.shared
+		// A hidden tab’s activity goes to Feeds, which handles it as the classic layout would.
 		if sidebarItemID == smartFeeds.storiesFeed.sidebarItemID {
-			return .stories
+			return isVisible(.stories) ? .stories : nil
 		}
 		if sidebarItemID == smartFeeds.coverageGapsFeed.sidebarItemID {
-			return .coverageGaps
+			return isVisible(.coverageGaps) ? .coverageGaps : nil
 		}
 		return nil
 	}
@@ -410,7 +458,7 @@ private extension SceneRouter {
 	}
 
 	func select(_ tab: Tab) {
-		guard let uiTab = tabs[tab] else {
+		guard let uiTab = tabs[tab], tabBarController.tabs.contains(where: { $0 === uiTab }) else {
 			return
 		}
 		if tabBarController.selectedTab !== uiTab {

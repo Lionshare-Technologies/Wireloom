@@ -23,7 +23,7 @@ Open an issue first, describing the bug or the change. Wait for a reply before w
 
 ## Keeping the fork mergeable
 
-`main` mirrors upstream NetNewsWire. Wireloom's work lives on the `wireloom` branch, which is the repository's default branch, so pull requests target it. The repository is still linked to NetNewsWire as a GitHub fork, so when opening a pull request check that the base repository is `friedITguy/Wireloom`, not NetNewsWire.
+`main` mirrors upstream NetNewsWire. Wireloom's work lives on the `wireloom` branch, which is the repository's default branch, so pull requests target it. The repository is still linked to NetNewsWire as a GitHub fork, so when opening a pull request check that the base repository is `Lionshare-Technologies/Wireloom`, not NetNewsWire.
 
 - Put new code in new files and packages (`Modules/StoryKit`, `Modules/StoriesDatabase`, `Shared/Stories/`) where you can.
 - Change existing NetNewsWire files as little as possible, and mark Wireloom changes there with a `Wireloom:` comment.

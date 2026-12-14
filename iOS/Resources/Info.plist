@@ -218,8 +218,8 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>
 	<key>UserAgent</key>
-	<string>Wireloom (RSS Reader; https://github.com/friedITguy/Wireloom)</string>
+	<string>Wireloom (RSS Reader; https://github.com/Lionshare-Technologies/Wireloom)</string>
 	<key>UserAgentExtended</key>
-	<string>Wireloom (RSS Reader; https://github.com/friedITguy/Wireloom; [platform]; [version] ([build]))</string>
+	<string>Wireloom (RSS Reader; https://github.com/Lionshare-Technologies/Wireloom; [platform]; [version] ([build]))</string>
 </dict>
 </plist>

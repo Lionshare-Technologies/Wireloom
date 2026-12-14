@@ -20,7 +20,7 @@ An optional feature writes a short AI summary of a story when you ask for one: o
 
 Wireloom is a fork of [NetNewsWire](https://github.com/Ranchero-Software/NetNewsWire) by Brent Simmons and the NetNewsWire contributors. Almost everything that makes it a good feed reader is their work. The interface, accounts, sync services, themes and AppleScript support are NetNewsWire's, and NetNewsWire's [help pages](https://netnewswire.com/help/) apply to them.
 
-Wireloom is not made or endorsed by the NetNewsWire project. Please report Wireloom problems [here](https://github.com/friedITguy/Wireloom/issues), not to NetNewsWire.
+Wireloom is not made or endorsed by the NetNewsWire project. Please report Wireloom problems [here](https://github.com/Lionshare-Technologies/Wireloom/issues), not to NetNewsWire.
 
 Wireloom is released under the MIT licence, as NetNewsWire is. See [LICENSE](LICENSE).
 

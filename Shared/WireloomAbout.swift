@@ -24,8 +24,8 @@ enum WireloomAbout {
 	static let readabilityAuthorSuffix = " by Mozilla"
 	static let readabilityURLString = "https://github.com/mozilla/readability"
 
-	static let repositoryTitle = "github.com/friedITguy/Wireloom"
-	static let repositoryURLString = "https://github.com/friedITguy/Wireloom"
+	static let repositoryTitle = "github.com/Lionshare-Technologies/Wireloom"
+	static let repositoryURLString = "https://github.com/Lionshare-Technologies/Wireloom"
 
 	// MARK: Dedication
 
@@ -45,7 +45,7 @@ enum WireloomAbout {
 	static let portionsCopyrightLine = "Portions copyright © 2002–2026 Brent Simmons"
 
 	static let licensesTitle = "Licenses"
-	static let licensesURLString = "https://github.com/friedITguy/Wireloom/blob/wireloom/Technotes/Licenses.md"
+	static let licensesURLString = "https://github.com/Lionshare-Technologies/Wireloom/blob/wireloom/Technotes/Licenses.md"
 
 	/// “2026” in the first year, and a range from then on: “2026–2027”.
 	static func copyrightYears(currentYear: Int) -> String {

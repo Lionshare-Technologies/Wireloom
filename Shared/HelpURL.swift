@@ -15,16 +15,16 @@ enum HelpURL: String {
 	// Supporting NetNewsWire is deliberately left pointing upstream.
 	// `discourse` is not shown in the Help menu or iOS Settings, because the
 	// repository has no Discussions yet; add the menu item and row back when it does.
-	case helpHome = "https://github.com/friedITguy/Wireloom/blob/wireloom/Technotes/UserGuide.md"
-	case website = "https://github.com/friedITguy/Wireloom#readme"
-	case releaseNotes = "https://github.com/friedITguy/Wireloom/releases/"
+	case helpHome = "https://github.com/Lionshare-Technologies/Wireloom/blob/wireloom/Technotes/UserGuide.md"
+	case website = "https://github.com/Lionshare-Technologies/Wireloom#readme"
+	case releaseNotes = "https://github.com/Lionshare-Technologies/Wireloom/releases/"
 	case howToSupportNetNewsWire = "https://github.com/Ranchero-Software/NetNewsWire/blob/main/Technotes/HowToSupportNetNewsWire.markdown"
-	case githubRepo = "https://github.com/friedITguy/Wireloom"
-	case bugTracker = "https://github.com/friedITguy/Wireloom/issues"
-	case discourse = "https://github.com/friedITguy/Wireloom/discussions"
+	case githubRepo = "https://github.com/Lionshare-Technologies/Wireloom"
+	case bugTracker = "https://github.com/Lionshare-Technologies/Wireloom/issues"
+	case discourse = "https://github.com/Lionshare-Technologies/Wireloom/discussions"
 	case themesGallery = "https://dave-atx.github.io/nnw-theme-marketplace/"
-	case technotes = "https://github.com/friedITguy/Wireloom/tree/wireloom/Technotes"
-	case privacyPolicy = "https://github.com/friedITguy/Wireloom/blob/wireloom/Technotes/privacypolicy.markdown"
+	case technotes = "https://github.com/Lionshare-Technologies/Wireloom/tree/wireloom/Technotes"
+	case privacyPolicy = "https://github.com/Lionshare-Technologies/Wireloom/blob/wireloom/Technotes/privacypolicy.markdown"
 
 #if os(macOS)
 	@MainActor func open() {

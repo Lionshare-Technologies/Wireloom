@@ -150,3 +150,45 @@ A tab bar app, built with what iOS 26 offers (owner's decision: tab bar; Xcode 2
 ### 4.3 What does not change
 
 The article view and its toolbar, the rows, the Coverage section, the AI Summary sheet, Settings screens, keyboard shortcuts (new: ⌘1 to ⌘5 select tabs), widgets and deep links (they select the right tab first).
+
+---
+
+## 5. Revision 2: the owner's answers (14 December 2026)
+
+These replace anything above that they contradict.
+
+### 5.1 Approved as drawn
+
+- The warning and disclaimer wording; the warning stays **above** the Summarize button in the idle state (frame 1a, not the alternative).
+- Health level names, rules and thresholds.
+- Mac sidebar order, and Subscriptions as a Mac sidebar entry with the table (section 2.2).
+- Mac table widths: Last Article 130 pt, Feed Text 160 pt (two lines), Lean hides below a 900 pt pane, then Account, then Reader View merges into Feed Text.
+- The Subscriptions symbol is `gauge.with.needle` (not `stethoscope`).
+- The balance strip capitalises the sides: "3 Left · 1 Center · 0 Right".
+- In the picker the text levels read "Full text", "Partial text", "Short excerpts", as in Subscriptions.
+
+### 5.2 Dismissing the warning
+
+- A close button at the callout's top trailing corner: `xmark`, 11 pt semibold, secondary colour, in a 28 pt hit area (44 pt on iOS), no background. VoiceOver: "Hide warning".
+- Pressing it opens a small popover anchored to the button (a real popover on iPhone too, not a sheet), about 260 pt wide, 14 pt padding:
+  - Text, `.subheadline`: **Hide this warning?**
+  - Two full-width bordered buttons, stacked, 8 pt apart: **Just This One**, then **For All Articles and Stories**.
+  - Clicking or tapping outside closes it and hides nothing.
+- **Just This One** hides the callout for that article or story (and it stays hidden for it later). **For All Articles and Stories** turns off a setting.
+- Settings > Stories, directly under "Use Reader View Text": a switch **Warn About Limited Source Text**, on by default, footer "Shows a warning in AI Summary and Coverage Gap analysis when a feed carries too little text." Hidden when Use Reader View Text is on or summaries are Disabled. This is how the warning is brought back.
+- The same close button and popover are on the Coverage Gap section's callout.
+
+### 5.3 iOS: Feeds and Subscriptions are one page
+
+There is no Subscriptions tab on iOS. The tabs are **Stories, Coverage Gaps, Feeds, Settings, Search**.
+
+- **Settings** tab: `gearshape`, the existing Settings screens as the tab's root (large title "Settings"). The gear button and the `…` menu are removed from every other tab; refreshing is pull-to-refresh, as today.
+- **Feeds** tab: `list.bullet`, large title "Feeds". One list: the existing one (Smart Feeds section with Starred and, when on, Today and All Unread; then accounts, folders and feeds).
+  - Top bar trailing: **+** (a menu: Browse Sources, Add Feed by Address, Add Folder), and to its left a filter button `line.3.horizontal.decrease` (a menu with a checkmark on the current choice: **All Feeds**, **Needs Attention (2)**, **Limited (3)**; counts shown, a choice with zero is dimmed). The button is drawn filled (`line.3.horizontal.decrease.circle.fill`, accent colour) while a filter is on. Top bar leading: nothing.
+  - **All Feeds** (default): rows exactly as today, with one addition. A feed that is not Healthy shows its health symbol (orange `exclamationmark.triangle.fill` or yellow `minus.circle.fill`), 15 pt, immediately before the unread count at the trailing edge. Healthy feeds show nothing extra. A collapsed folder shows the worst symbol among its feeds the same way.
+  - **Needs Attention** or **Limited**: the Smart Feeds section and folders are hidden; the list is flat, one row per matching feed across accounts, sorted by name, using the three-line health row from section 2.3 (name and symbol; activity; the Feed Text and Reader View capsules and lean dot). Tapping a row opens the feed's articles, as everywhere else in this tab; the trailing accessory is an info button (`info.circle`) that opens Get Info. Under the title a single line in `.footnote` secondary says what is shown, with a **Show All** button at the trailing edge. No matches: "No feeds need attention." centred.
+  - **Get Info** (the existing feed inspector, from long-press, swipe or the info button) gains a **Health** section at the top, as in frame 2d: the level with one plain sentence saying why when it is not Healthy, then Activity, Feed Text and Reader View with a one-line note each.
+  - Unsubscribing uses the existing swipe and long-press actions; nothing new.
+  - Refresh status: the subtitle under "Feeds" on iOS 26; on iOS 18, one centred `.footnote` line as the list's footer ("Updated 2 minutes ago").
+- iPad: the same five tabs. In sidebar form there is no Feeds group for this release.
+- Empty Feeds list: `ContentUnavailableView` with `list.bullet`, "No Feeds Yet", "Add sources to see their articles here.", button **Browse Sources**.

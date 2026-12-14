@@ -664,6 +664,15 @@ let appName = "Wireloom"
 	}
 
 	@IBAction func refreshAll(_ sender: Any?) {
+		// Wireloom: a manual refresh within a minute of the last one does nothing. The feed open
+		// in the front window's timeline may skip the openrss.org timing limits.
+		var openFeedURLs = Set<String>()
+		if let representedObjects = mainWindowController?.currentTimelineViewController?.representedObjects, representedObjects.count == 1, let feed = representedObjects.first as? Feed {
+			openFeedURLs.insert(feed.url)
+		}
+		guard ManualRefresh.begin(openFeedURLs: openFeedURLs) else {
+			return
+		}
 		AccountManager.shared.refreshAllWithoutWaiting(errorHandler: ErrorHandler.present)
 	}
 

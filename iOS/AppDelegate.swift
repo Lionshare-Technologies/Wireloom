@@ -171,6 +171,12 @@ import Images
 
 	func manualRefresh(errorHandler: @escaping @Sendable (Error) -> Void) {
 		let sceneDelegates = UIApplication.shared.connectedScenes.compactMap { $0.delegate as? SceneDelegate }
+		// Wireloom: a manual refresh within a minute of the last one does nothing; the pull to
+		// refresh simply ends. The feed open in each window may skip the openrss.org timing limits.
+		let openFeedURLs = Set(sceneDelegates.compactMap { ($0.coordinator?.timelineFeed as? Feed)?.url })
+		guard ManualRefresh.begin(openFeedURLs: openFeedURLs) else {
+			return
+		}
 		for sceneDelegate in sceneDelegates {
 			sceneDelegate.cleanUp(conditional: true)
 		}

@@ -90,14 +90,33 @@ import os
 
 		var filteredFeeds = Set<Feed>()
 		var skippedFeeds = [(Feed, String)]() // feed and skip reason
+		var openRSSOrgPriorityFeeds = Set<Feed>() // Wireloom
 
 		for feed in feeds {
+			// Wireloom: the openrss.org feed open in a manual refresh skips the timing limits,
+			// but not openrss.org's Cache-Control.
+			if Self.isOpenRSSOrgFeed(feed) && ManualRefresh.takeOpenFeedURL(feed.url) {
+				let (shouldSkip, reason) = Self.feedShouldBeSkippedForCacheControlReasons(feed)
+				if shouldSkip, let reason {
+					skippedFeeds.append((feed, reason))
+				} else {
+					filteredFeeds.insert(feed)
+					openRSSOrgPriorityFeeds.insert(feed)
+				}
+				continue
+			}
 			let (shouldSkip, reason) = Self.feedShouldBeSkipped(feed, specialCaseCutoffDate)
 			if shouldSkip, let reason {
 				skippedFeeds.append((feed, reason))
 			} else {
 				filteredFeeds.insert(feed)
 			}
+		}
+
+		// Wireloom: one openrss.org feed that has never been fetched (just added, or imported)
+		// gets its first fetch now rather than waiting its turn in the hourly limit.
+		if let neverFetchedFeed = filteredFeeds.filter({ Self.isOpenRSSOrgFeed($0) && $0.lastCheckDate == nil && !openRSSOrgPriorityFeeds.contains($0) }).min(by: { $0.url < $1.url }) {
+			openRSSOrgPriorityFeeds.insert(neverFetchedFeed)
 		}
 
 		feedsTotal = feeds.count
@@ -152,7 +171,8 @@ import os
 		}
 
 		self.completion = completion
-		downloadSession.download(urls)
+		let openRSSOrgPriorityURLs = Set(openRSSOrgPriorityFeeds.compactMap { Self.url(for: $0) })
+		downloadSession.download(urls, openRSSOrgPriorityURLs: openRSSOrgPriorityURLs)
 	}
 
 	private var activityOwner: ActivityOwner? {
@@ -606,6 +626,11 @@ private extension LocalAccountRefresher {
 
 	static func url(for feed: Feed) -> URL? {
 		URL(string: feed.url)
+	}
+
+	/// Wireloom: whether the feed is served by openrss.org, which limits how often apps fetch from it.
+	static func isOpenRSSOrgFeed(_ feed: Feed) -> Bool {
+		SpecialCase.urlStringContainSpecialCase(feed.url, [SpecialCase.openRSSOrgHostName])
 	}
 }
 

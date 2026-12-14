@@ -121,10 +121,13 @@ struct HTTP4xxResponse {
 		}
 	}
 
-	@MainActor public func download(_ urls: Set<URL>) {
+	/// - Parameter openRSSOrgPriorityURLs: Wireloom: openrss.org URLs to fetch in this session even if
+	///   the hourly openrss.org limit would skip them: the feed open in a manual refresh, and at most one
+	///   feed that has never been fetched. A previous 429 from openrss.org still stops them.
+	@MainActor public func download(_ urls: Set<URL>, openRSSOrgPriorityURLs: Set<URL> = []) {
 		cleanUp4xxResponsesCache()
 
-		let filteredURLs = Self.filteredURLs(urls)
+		let filteredURLs = Self.filteredURLs(urls, openRSSOrgPriorityURLs: openRSSOrgPriorityURLs)
 
 		if filteredURLs.isEmpty {
 			delegate.downloadSessionDidComplete(self)
@@ -524,6 +527,12 @@ private extension DownloadSession {
 	static private var canDownloadFromOpenRSSOrg: Bool {
 		let okayToDownloadDate = lastOpenRSSOrgFeedRefresh + openRSSOrgMinimumRefreshInterval
 		return Date() > okayToDownloadDate
+	}
+
+	/// Wireloom: the priority openrss.org URLs pass; the rest follow the hourly limit below.
+	static func filteredURLs(_ urls: Set<URL>, openRSSOrgPriorityURLs: Set<URL>) -> Set<URL> {
+		let priorityURLs = urls.openRSSOrgURLs().intersection(openRSSOrgPriorityURLs)
+		return filteredURLs(urls.subtracting(priorityURLs)).union(priorityURLs)
 	}
 
 	static func filteredURLs(_ urls: Set<URL>) -> Set<URL> {

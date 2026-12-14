@@ -143,14 +143,14 @@ private extension FeedHealthStore {
 			return
 		}
 		isTrackingViewModel = true
-		withObservationTracking {
+		withObservationTracking({
 			_ = viewModel.rows
 			_ = viewModel.isLoading
-		} onChange: { [weak self] in
+		}, onChange: { [weak self] in
 			Task { @MainActor in
 				self?.viewModelDidChange()
 			}
-		}
+		})
 	}
 
 	func viewModelDidChange() {

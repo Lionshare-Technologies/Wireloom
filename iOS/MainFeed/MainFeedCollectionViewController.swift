@@ -149,16 +149,13 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	/// Wireloom: in the tab layout the bottom toolbar would stack above the tab bar, so its items move to the
-	/// navigation bar: Settings and Current Activity leading, Add trailing beside the filter. The refresh text
+	/// navigation bar: Current Activity leading, Add trailing beside the filter. Settings is a tab. The refresh text
 	/// is the navigation bar’s subtitle on iOS 26 (SceneCoordinator.updateNavigationBarSubtitles); on iOS 18 it isn’t shown.
 	func configureNavigationBarForTabLayout() {
 		guard SceneRouter.isTabLayout else {
 			return
 		}
-		let settingsButton = UIBarButtonItem(image: UIImage(systemName: "gear"), style: .plain, target: self, action: #selector(settings(_:)))
-		settingsButton.accessibilityLabel = NSLocalizedString("Settings", comment: "Settings")
-		let leadingItems: [UIBarButtonItem?] = [settingsButton, currentActivityButton]
-		navigationItem.leftBarButtonItems = leadingItems.compactMap { $0 }
+		navigationItem.leftBarButtonItem = currentActivityButton
 		let trailingItems: [UIBarButtonItem?] = [addNewItemButton, filterButton]
 		navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
 		toolbarItems = nil

@@ -32,6 +32,8 @@ The first time Wireloom runs, it groups the articles you already have from insid
 
 In the sidebar, **Stories** lists one article for each multi-source story: the story's most recent article. Sorted by date, a story that is still growing stays near the top, and it shows as unread again when a new source covers it. Select it to read it; the other sources are in its Coverage section (see below).
 
+Stories comes first among the smart feeds, then Coverage Gaps, Starred, Today and All Unread. On a new install Today and All Unread are hidden. To show them, use Settings > Appearance on the Mac, or Settings > Sidebar on iPhone and iPad.
+
 A row in Stories, and in Coverage Gaps, stands for the whole story, so it names no source and shows no source's icon. It shows the coverage line and the date together on one line (the coverage where a feed name would be, the date at the other end), the headline and the story's image:
 
 - The image comes from the feed's own data for the listed article, chosen the same way as the thumbnail in any other list. Nothing is fetched from the article's web page.

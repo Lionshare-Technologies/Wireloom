@@ -165,6 +165,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 					if AccountManager.shared.isSuspended {
 						AccountManager.shared.resumeAll()
 					}
+					// Wireloom: All Unread is hidden by default, so the article opens in its own feed.
+					guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.unreadFeed) else {
+						self.coordinator.showWidgetArticleInItsFeed(articleID: id, accountID: nil)
+						return
+					}
 					self.coordinator.selectAllUnreadFeed {
 						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
 							self.coordinator.selectArticleInCurrentFeed(id, accountID: nil)
@@ -183,6 +188,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 				if let id {
 					if AccountManager.shared.isSuspended {
 						AccountManager.shared.resumeAll()
+					}
+					// Wireloom: Today is hidden by default, so the article opens in its own feed.
+					guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.todayFeed) else {
+						self.coordinator.showWidgetArticleInItsFeed(articleID: id, accountID: nil)
+						return
 					}
 					self.coordinator.selectTodayFeed {
 						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {

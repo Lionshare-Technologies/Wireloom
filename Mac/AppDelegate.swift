@@ -793,6 +793,16 @@ let appName = "Wireloom"
 		HelpURL.privacyPolicy.open()
 	}
 
+	@IBAction func gotoStories(_ sender: Any?) {
+		let windowController = createAndShowMainWindowIfNecessary()
+		windowController.gotoStories(sender)
+	}
+
+	@IBAction func gotoCoverageGaps(_ sender: Any?) {
+		let windowController = createAndShowMainWindowIfNecessary()
+		windowController.gotoCoverageGaps(sender)
+	}
+
 	@IBAction func gotoToday(_ sender: Any?) {
 		let windowController = createAndShowMainWindowIfNecessary()
 		windowController.gotoToday(sender)

@@ -140,14 +140,15 @@ private extension KeyboardManager {
 		let nextUnreadTitle = NSLocalizedString("Next Unread", comment: "Next Unread")
 		keys.append(KeyboardManager.createKeyCommand(title: nextUnreadTitle, action: "nextUnread:", input: "/", modifiers: [.command]))
 
+		// Wireloom: in sidebar order.
+		let goToStarredTitle = NSLocalizedString("Go To Starred", comment: "Go To Starred")
+		keys.append(KeyboardManager.createKeyCommand(title: goToStarredTitle, action: "goToStarred:", input: "3", modifiers: [.command]))
+
 		let goToTodayTitle = NSLocalizedString("Go To Today", comment: "Go To Today")
 		keys.append(KeyboardManager.createKeyCommand(title: goToTodayTitle, action: "goToToday:", input: "1", modifiers: [.command]))
 
 		let goToAllUnreadTitle = NSLocalizedString("Go To All Unread", comment: "Go To All Unread")
 		keys.append(KeyboardManager.createKeyCommand(title: goToAllUnreadTitle, action: "goToAllUnread:", input: "2", modifiers: [.command]))
-
-		let goToStarredTitle = NSLocalizedString("Go To Starred", comment: "Go To Starred")
-		keys.append(KeyboardManager.createKeyCommand(title: goToStarredTitle, action: "goToStarred:", input: "3", modifiers: [.command]))
 
 		let gotoSettings = NSLocalizedString("Go To Settings", comment: "Go To Settings")
 			keys.append(KeyboardManager.createKeyCommand(title: gotoSettings, action: "goToSettings:", input: ",", modifiers: [.command]))

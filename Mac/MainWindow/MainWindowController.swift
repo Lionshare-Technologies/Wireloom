@@ -219,6 +219,9 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 			Self.logger.debug("MainWindowController: restoring state from UserDefaults: \(state)")
 			window?.setFrameUsingName(windowAutosaveName, force: true)
 			restoreState(from: state)
+		} else {
+			// Wireloom: first launch selects Stories.
+			sidebarViewController?.selectDefaultSmartFeedIfNothingSelected()
 		}
 	}
 
@@ -788,6 +791,14 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 
 	@IBAction func goToNextSubscription(_ sender: Any?) {
 		sidebarViewController?.outlineView.selectNextRow(sender)
+	}
+
+	@IBAction func gotoStories(_ sender: Any?) {
+		sidebarViewController?.gotoStories(sender)
+	}
+
+	@IBAction func gotoCoverageGaps(_ sender: Any?) {
+		sidebarViewController?.gotoCoverageGaps(sender)
 	}
 
 	@IBAction func gotoToday(_ sender: Any?) {

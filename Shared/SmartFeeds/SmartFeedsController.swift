@@ -23,25 +23,38 @@ import Account
 	let storiesFeed = SmartFeed(delegate: StoriesFeedDelegate()) // Wireloom
 	let coverageGapsFeed = SmartFeed(delegate: CoverageGapsFeedDelegate()) // Wireloom
 
-	/// The smart feeds shown in the sidebar. All smart feeds exist regardless.
+	/// The smart feeds shown in the sidebar, in sidebar order. All smart feeds exist regardless.
+	/// Wireloom: Stories and Coverage Gaps come first.
 	var shownSmartFeeds: [SidebarItem] {
 		var feeds = [SidebarItem]()
-		if AppDefaults.showTodayFeed {
-			feeds.append(todayFeed)
-		}
-		if AppDefaults.showUnreadFeed {
-			feeds.append(unreadFeed)
-		}
-		if AppDefaults.showStarredFeed {
-			feeds.append(starredFeed)
-		}
 		if StorySettings.showStoriesFeed {
 			feeds.append(storiesFeed)
 		}
 		if StorySettings.showCoverageGapsFeed {
 			feeds.append(coverageGapsFeed)
 		}
+		if AppDefaults.showStarredFeed {
+			feeds.append(starredFeed)
+		}
+		if AppDefaults.showTodayFeed {
+			feeds.append(todayFeed)
+		}
+		if AppDefaults.showUnreadFeed {
+			feeds.append(unreadFeed)
+		}
 		return feeds
+	}
+
+	/// Wireloom: the smart feed to select when nothing else is selected — at first launch, or when
+	/// the restored selection is a smart feed that is now hidden. See `DefaultSmartFeedSelection`.
+	var defaultSelection: SidebarItem? {
+		let shownFeeds = shownSmartFeeds
+		let shownIdentifiers = shownFeeds.compactMap { Self.smartFeedIdentifier($0) }
+		guard let storiesIdentifier = Self.smartFeedIdentifier(storiesFeed),
+			  let identifier = DefaultSmartFeedSelection.identifier(shown: shownIdentifiers, stories: storiesIdentifier, notArticleLists: []) else {
+			return nil
+		}
+		return shownFeeds.first { Self.smartFeedIdentifier($0) == identifier }
 	}
 
 	func isShown(_ smartFeed: SidebarItem) -> Bool {
@@ -49,7 +62,7 @@ import Account
 	}
 
 	private init() {
-		self.smartFeeds = [todayFeed, unreadFeed, starredFeed, storiesFeed, coverageGapsFeed]
+		self.smartFeeds = [storiesFeed, coverageGapsFeed, starredFeed, todayFeed, unreadFeed]
 		NotificationCenter.default.addObserver(self, selector: #selector(storiesDidChange(_:)), name: .StoriesDidChange, object: nil)
 	}
 
@@ -80,7 +93,16 @@ import Account
 			return nil
 		}
 	}
+}
 
+private extension SmartFeedsController {
+
+	static func smartFeedIdentifier(_ sidebarItem: SidebarItem) -> String? {
+		guard case .smartFeed(let identifier)? = sidebarItem.sidebarItemID else {
+			return nil
+		}
+		return identifier
+	}
 }
 
 // MARK: - Badge Count

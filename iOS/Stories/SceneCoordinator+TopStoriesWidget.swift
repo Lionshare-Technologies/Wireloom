@@ -6,7 +6,8 @@
 //  Stories smart feed. A tap on a story opens the Stories smart feed and
 //  then the story's lead article, as the other widgets do with their smart
 //  feeds. When Stories is hidden from the sidebar, the article is opened in
-//  its own feed instead.
+//  its own feed instead. The Today and All Unread widgets do the same when
+//  their smart feed is hidden.
 //
 
 import UIKit
@@ -33,7 +34,7 @@ extension SceneCoordinator {
 		}
 
 		guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.storiesFeed) else {
-			showStoryArticleInItsFeed(articleID: articleID, accountID: accountID)
+			showWidgetArticleInItsFeed(articleID: articleID, accountID: accountID)
 			return
 		}
 
@@ -45,16 +46,26 @@ extension SceneCoordinator {
 	}
 }
 
-private extension SceneCoordinator {
+extension SceneCoordinator {
 
-	func showStoryArticleInItsFeed(articleID: String, accountID: String?) {
-		guard let accountID, let account = AccountManager.shared.existingAccount(accountID: accountID) else {
-			return
+	/// Opens a widget’s article in its own feed, for when the widget’s smart feed is hidden from the sidebar.
+	/// The Today and All Unread widgets’ links have no account ID: then the active accounts are searched.
+	func showWidgetArticleInItsFeed(articleID: String, accountID: String?) {
+		let accounts: [Account]
+		if let accountID {
+			guard let account = AccountManager.shared.existingAccount(accountID: accountID) else {
+				return
+			}
+			accounts = [account]
+		} else {
+			accounts = AccountManager.shared.activeAccounts
 		}
-		let articles = account.fetchArticles(.articleIDs([articleID]))
-		guard let article = articles.first(where: { $0.articleID == articleID }) else {
-			return
+		for account in accounts {
+			let articles = account.fetchArticles(.articleIDs([articleID]))
+			if let article = articles.first(where: { $0.articleID == articleID }) {
+				showArticle(withPath: article.pathUserInfo)
+				return
+			}
 		}
-		showArticle(withPath: article.pathUserInfo)
 	}
 }

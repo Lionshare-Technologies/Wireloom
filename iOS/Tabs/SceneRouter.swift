@@ -41,6 +41,7 @@ import Account
 		case coverageGaps
 		case feeds
 		case subscriptions
+		case search
 	}
 
 	let tabBarController = MainTabBarController()
@@ -147,10 +148,24 @@ import Account
 			return
 		}
 		tabBarController.setTabBarHidden(false, animated: false)
-		guard tab != .subscriptions else {
-			return
+		switch tab {
+		case .subscriptions:
+			break
+		case .search:
+			// The search field is ready to type in, unless the tab still shows the last search.
+			whenOnScreen(tab) { coordinator in
+				coordinator.activateSearch(for: nil)
+			}
+		case .stories, .coverageGaps, .feeds:
+			whenOnScreen(tab) { _ in }
 		}
-		whenOnScreen(tab) { _ in }
+	}
+
+	/// The Search tab, searching every article for `searchText` when given.
+	func showSearch(for searchText: String?) {
+		show(.search) { coordinator in
+			coordinator.activateSearch(for: searchText)
+		}
 	}
 
 	/// Selects the tab, then runs `action` once the tab’s split view is on screen.
@@ -192,9 +207,7 @@ import Account
 				coordinator.selectFirstUnreadInAllUnread()
 			}
 		case "com.ranchero.NetNewsWire.ShowSearch":
-			show(.feeds) { coordinator in
-				coordinator.showSearch()
-			}
+			showSearch(for: nil)
 		case "com.ranchero.NetNewsWire.ShowAdd":
 			show(.feeds) { coordinator in
 				coordinator.showAddFeed()
@@ -303,8 +316,14 @@ private extension SceneRouter {
 		let subscriptionsTab = UITab(title: SubscriptionsStrings.title, image: UIImage(systemName: "stethoscope"), identifier: Tab.subscriptions.rawValue) { _ in
 			Self.makeSubscriptionsViewController()
 		}
-		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .subscriptions: subscriptionsTab]
-		return [storiesTab, coverageGapsTab, feedsTab, subscriptionsTab]
+		let searchTab = UISearchTab(viewControllerProvider: { [weak self] _ in
+			guard let self else {
+				return UIViewController()
+			}
+			return self.articleTab(.search, role: .search)
+		})
+		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .subscriptions: subscriptionsTab, .search: searchTab]
+		return [storiesTab, coverageGapsTab, feedsTab, subscriptionsTab, searchTab]
 	}
 
 	/// A Stories, Coverage Gaps or Search tab’s split view, made the first time it’s asked for.
@@ -370,7 +389,10 @@ private extension SceneRouter {
 	}
 
 	func tab(for uiTab: UITab) -> Tab? {
-		Tab(rawValue: uiTab.identifier)
+		if uiTab === tabs[.search] {
+			return .search // The system names the search tab.
+		}
+		return Tab(rawValue: uiTab.identifier)
 	}
 
 	var selectedTab: Tab? {
@@ -400,7 +422,7 @@ private extension SceneRouter {
 			return feedsSplitViewController
 		case .subscriptions:
 			return nil
-		case .stories, .coverageGaps:
+		case .stories, .coverageGaps, .search:
 			return articleTabs[tab]?.splitViewController
 		}
 	}

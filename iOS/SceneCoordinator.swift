@@ -750,6 +750,11 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	/// Search for This Story: the search field, searching every article for `searchText` (decision 12).
 	func searchAllArticles(for searchText: String) {
+		// Wireloom: in the tab layout searching is the Search tab’s.
+		if let router {
+			router.showSearch(for: searchText)
+			return
+		}
 		selectSidebarItem(indexPath: nil) {
 			self.rootSplitViewController.showColumn(.supplementary)
 			DispatchQueue.main.async {
@@ -830,6 +835,11 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func showSearch() {
+		// Wireloom: in the tab layout searching is the Search tab’s.
+		if let router {
+			router.showSearch(for: nil)
+			return
+		}
 		selectSidebarItem(indexPath: nil) {
 			self.rootSplitViewController.showColumn(.supplementary)
 			DispatchQueue.main.asyncAfter(deadline: .now()) {
@@ -2434,6 +2444,25 @@ extension SceneCoordinator {
 			self?.selectPinnedSmartFeedIfNeeded()
 		})
 		selectPinnedSmartFeedIfNeeded()
+	}
+
+	/// The Search tab: back to the results and into the search field, searching every article for `searchText`
+	/// when given. Without text, a search the user left is left as it is.
+	func activateSearch(for searchText: String?) {
+		guard role.isSearch else {
+			return
+		}
+		if searchText == nil && isSearching {
+			return
+		}
+		rootSplitViewController.showColumn(.primary)
+		DispatchQueue.main.async {
+			if let searchText {
+				self.mainTimelineViewController?.showSearchAll(for: searchText)
+			} else {
+				self.mainTimelineViewController?.showSearchAll()
+			}
+		}
 	}
 
 	/// A Stories or Coverage Gaps tab: back to its list, then the article in `articleUserInfo` when the list has it.

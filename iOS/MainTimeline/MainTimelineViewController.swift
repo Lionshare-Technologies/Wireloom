@@ -955,7 +955,17 @@ private extension MainTimelineViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleCoverageGapsDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
 	}
 
+	/// Wireloom: in the tab layout only the Search tab searches. Its search is always of every article.
+	private var isSearchTab: Bool {
+		coordinator?.role.isSearch ?? false
+	}
+
 	private func configureSearchController() {
+		// Wireloom: the per-timeline search (Here / All Articles) is the classic layout’s.
+		guard !SceneRouter.isTabLayout || isSearchTab else {
+			return
+		}
+
 		// Setup the Search Controller
 		searchController.delegate = self
 		searchController.searchResultsUpdater = self
@@ -970,6 +980,11 @@ private extension MainTimelineViewController {
 		searchController.searchBar.scopeBarBackgroundImage = UIImage()
 		searchController.searchBar.autocapitalizationType = .none
 		navigationItem.searchController = searchController
+
+		if isSearchTab {
+			searchController.searchBar.selectedScopeButtonIndex = SearchScope.global.rawValue
+			navigationItem.hidesSearchBarWhenScrolling = false
+		}
 
 		if traitCollection.userInterfaceIdiom == .pad {
 			searchController.searchBar.selectedScopeButtonIndex = 1
@@ -1747,7 +1762,7 @@ extension MainTimelineViewController: UISearchControllerDelegate {
 
 	func willPresentSearchController(_ searchController: UISearchController) {
 		coordinator?.beginSearching()
-		searchController.searchBar.showsScopeBar = true
+		searchController.searchBar.showsScopeBar = !isSearchTab // Wireloom: the Search tab searches every article
 	}
 
 	func willDismissSearchController(_ searchController: UISearchController) {

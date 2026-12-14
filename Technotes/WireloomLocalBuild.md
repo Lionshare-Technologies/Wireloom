@@ -67,3 +67,7 @@ These must be your own keys, issued to you by each service. Developer builds sti
 ## Where data is stored
 
 Wireloom does not share data with an installed copy of NetNewsWire. A developer build on the Mac stores its data in `~/Library/Application Support/Wireloom` and its preferences under `io.lionsharetech.Wireloom.Debug` (inside `~/Library/Containers/io.lionsharetech.Wireloom.Debug` when the build is sandboxed, that is, without `DEVELOPER_ENTITLEMENTS = -dev`). The app group is `group.io.lionsharetech.apps.Wireloom` on the Mac and `group.io.lionsharetech.apps.Wireloom.iOS` on iOS, each with `-DEBUG` added in Debug builds.
+
+## Updating the checkout
+
+Run `buildscripts/wireloom-pull.sh` instead of `git pull`. Xcode rewrites the string catalogs (`*.xcstrings`) on every build, to match the text in the code, and re-saves `Info.plist` files with their keys sorted. Those changes are Xcode's own output, but they make `git pull` refuse to run. The script discards local changes to those files only, then pulls. If any other file has local changes, it stops and lists them without touching anything.

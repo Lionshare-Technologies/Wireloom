@@ -495,14 +495,12 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="xbe-2a-mp4"/>
-                            <menuItem title="Stories" id="wGS-tM-i01">
-                                <modifierMask key="keyEquivalentModifierMask"/>
+                            <menuItem title="Stories" keyEquivalent="1" id="wGS-tM-i01">
                                 <connections>
                                     <action selector="gotoStories:" target="-1" id="wGS-tA-c01"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Coverage Gaps" id="wGC-gM-i01">
-                                <modifierMask key="keyEquivalentModifierMask"/>
+                            <menuItem title="Coverage Gaps" keyEquivalent="2" id="wGC-gM-i01">
                                 <connections>
                                     <action selector="gotoCoverageGaps:" target="-1" id="wGC-gA-c01"/>
                                 </connections>
@@ -512,12 +510,12 @@
                                     <action selector="gotoStarred:" target="-1" id="p7p-rP-Ezb"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Today" keyEquivalent="1" id="L20-jv-7c9">
+                            <menuItem title="Today" keyEquivalent="4" id="L20-jv-7c9">
                                 <connections>
                                     <action selector="gotoToday:" target="-1" id="GyO-dW-XCy"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="All Unread" keyEquivalent="2" id="8ZT-ew-JNc">
+                            <menuItem title="All Unread" keyEquivalent="5" id="8ZT-ew-JNc">
                                 <connections>
                                     <action selector="gotoAllUnread:" target="-1" id="xGb-dU-hH7"/>
                                 </connections>

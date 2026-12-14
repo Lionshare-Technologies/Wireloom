@@ -529,12 +529,6 @@ private extension DownloadSession {
 		return Date() > okayToDownloadDate
 	}
 
-	/// Wireloom: the priority openrss.org URLs pass; the rest follow the hourly limit below.
-	static func filteredURLs(_ urls: Set<URL>, openRSSOrgPriorityURLs: Set<URL>) -> Set<URL> {
-		let priorityURLs = urls.openRSSOrgURLs().intersection(openRSSOrgPriorityURLs)
-		return filteredURLs(urls.subtracting(priorityURLs)).union(priorityURLs)
-	}
-
 	static func filteredURLs(_ urls: Set<URL>) -> Set<URL> {
 
 		// Possibly remove some openrss.org URLs.
@@ -547,6 +541,18 @@ private extension DownloadSession {
 		}
 
 		return urls.byRemovingOpenRSSOrgURLs()
+	}
+}
+
+// MARK: - Wireloom
+
+extension DownloadSession {
+
+	/// Wireloom: the priority openrss.org URLs pass; the rest follow the hourly openrss.org limit.
+	/// Not private, so the tests can reach it.
+	static func filteredURLs(_ urls: Set<URL>, openRSSOrgPriorityURLs: Set<URL>) -> Set<URL> {
+		let priorityURLs = urls.openRSSOrgURLs().intersection(openRSSOrgPriorityURLs)
+		return filteredURLs(urls.subtracting(priorityURLs)).union(priorityURLs)
 	}
 }
 

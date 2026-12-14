@@ -73,7 +73,7 @@ import Account
 	}
 	private var pendingActions = [PendingAction]()
 	private var isPendingActionRunScheduled = false
-	private static let pendingActionAttempts = 20
+	private static let pendingActionAttempts = 50
 	private static let pendingActionRetryInterval: TimeInterval = 0.1
 
 	init(feedsSplitViewController: RootSplitViewController) {
@@ -159,6 +159,13 @@ import Account
 		case .stories, .coverageGaps, .feeds:
 			whenOnScreen(tab) { _ in }
 		}
+	}
+
+	/// A tab’s split view is on screen. A tab’s first appearance doesn’t depend on a pending action
+	/// running in time, however long launch takes.
+	func splitViewControllerDidAppear(_ coordinator: SceneCoordinator) {
+		prepareForFirstAppearance(coordinator)
+		coordinator.updateTabBarVisibility()
 	}
 
 	/// The Search tab, searching every article for `searchText` when given.
@@ -442,9 +449,9 @@ private extension SceneRouter {
 		return splitViewController.coordinator
 	}
 
-	/// The first time a tab is on screen.
-	func prepareForFirstAppearance(_ tab: Tab, _ coordinator: SceneCoordinator) {
-		if tab == .feeds, let stateInfo = pendingFeedsRestorationInfo {
+	/// The first time a tab is on screen. Also called by every later action, so it does its work once.
+	func prepareForFirstAppearance(_ coordinator: SceneCoordinator) {
+		if coordinator === feedsCoordinator, let stateInfo = pendingFeedsRestorationInfo {
 			pendingFeedsRestorationInfo = nil
 			coordinator.restoreSelection(stateInfo)
 		}
@@ -477,7 +484,7 @@ private extension SceneRouter {
 		var stillWaiting = [PendingAction]()
 		for var pendingAction in actions {
 			if let coordinator = onScreenCoordinator(for: pendingAction.tab) {
-				prepareForFirstAppearance(pendingAction.tab, coordinator)
+				prepareForFirstAppearance(coordinator)
 				coordinator.updateTabBarVisibility()
 				pendingAction.action(coordinator)
 			} else if pendingAction.attemptsLeft > 0 {

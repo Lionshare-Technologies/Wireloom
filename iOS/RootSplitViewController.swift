@@ -38,6 +38,7 @@ final class RootSplitViewController: UISplitViewController {
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
+		coordinator.router?.splitViewControllerDidAppear(coordinator) // Wireloom: the tab layout
 		coordinator.resetFocus()
 	}
 

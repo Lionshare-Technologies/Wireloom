@@ -1,102 +1,86 @@
 # iOS tab bar: how it is wired
 
-Status: chosen approach, 14 December 2026, from a read-only study of the code. Nothing compiled. The look is in `PrePublishDesign.md` section 4; this file is the wiring. Deployment target iOS 18.0; built with Xcode 26 (iOS 26 SDK). Nothing iOS 27-only.
+Status: built, 14 December 2026 (workstream E). Not yet compiled or run by the owner. The look is in `PrePublishDesign.md` section 4; this file is the wiring. Deployment target iOS 18.0; built with Xcode 26 (iOS 26 SDK). Nothing iOS 27-only.
+
+## The kill switch
+
+The tab layout is the default. The classic layout (one split view, Stories and Coverage Gaps in the feeds list) comes back with the user default `WireloomClassicLayout` = YES. In Xcode: Product > Scheme > Edit Scheme > Run > Arguments > Arguments Passed On Launch, add `-WireloomClassicLayout YES`. It is read once at launch (`SceneRouter.isClassicLayout`). With it on, `SceneDelegate` runs the code it ran before the tab layout, `SceneRouter` is never created, and every change below is behind `router != nil`, `SceneRouter.isTabLayout` or a role other than `.feeds`.
 
 ## Three facts that decide it
 
-1. **The coordinator chooses timelines by sidebar row, not by feed** (`selectSidebarItem(indexPath:)`, `SceneCoordinator.swift` about line 1404). Collapse logic, Next Unread, `clearTimelineIfNoLongerAvailable` and restoration all read the selected row. A coordinator cannot show a smart feed that is not a row in its own feeds list.
-2. **A split view's column style cannot change after creation.** One shared three-column split cannot become "list | article" for Stories, and collapsed on iPhone it would always start at the feeds list.
+1. **The coordinator chooses timelines by sidebar row, not by feed** (`SceneCoordinator.selectSidebarItem(indexPath:)`). Collapse logic, Next Unread, `clearTimelineIfNoLongerAvailable` and restoration all read the selected row. A coordinator cannot show a smart feed that is not a row in its own feeds list.
+2. **A split view's column style cannot change after creation.** One shared three-column split cannot become "list | article" for Stories.
 3. **The article screens use the concrete `SceneCoordinator`** in about 50 calls (`ArticleViewController`, `WebViewController`, `ArticleIconSchemeHandler`, the Summary and Coverage Gap panel presenters).
 
 ## Approach: one coordinator and one split view per article tab
 
-Rejected: one shared split re-parented between tabs (fragile appearance calls, loses your place when switching tabs, ruled out by fact 2); small purpose-built list controllers (amounts to writing a second coordinator and a second timeline).
+Each article tab owns a `RootSplitViewController` and a `SceneCoordinator` with a `CoordinatorRole` (`iOS/Tabs/CoordinatorRole.swift`):
 
-Each article tab owns a `RootSplitViewController` and a `SceneCoordinator` with a role:
+- `.feeds`: the storyboard's three-column split, as in the classic layout. The only role that restores and saves state.
+- `.pinned(smartFeed)`: Stories or Coverage Gaps. Its feeds tree is that one smart feed (`SidebarTreeControllerDelegate.onlySmartFeed`), so every row-based code path works with the timeline at row (0,0). It drives a two-column split from `TimelineSplitFactory` (timeline primary, article secondary, list 375 pt) and keeps a storyboard `MainFeedCollectionViewController` that is never shown, only so its row data exists.
+- `.search`: the Search tab, same two-column shape, empty tree (`SidebarTreeControllerDelegate.isTreeEmpty`).
 
-- `.feeds`: today's storyboard split, unchanged.
-- `.pinned(smartFeed)`: Stories or Coverage Gaps. Its feeds tree is reduced to that one smart feed, so every row-based code path keeps working with the timeline always at row (0,0). It drives a two-column split built in code (`RootSplitViewController(style: .doubleColumn)`: timeline primary, article secondary) and keeps a feeds-list controller that is never shown, only so its row data exists.
-- `.search`: the Search tab, same two-column shape.
+In the tab layout the Feeds tab's tree leaves out Stories and Coverage Gaps (`SidebarTreeControllerDelegate.excludedSmartFeedIDs`); Starred, and Today and All Unread when switched on, stay. Mac uses none of these options.
 
 ## Hierarchy
 
-`MainTabBarController` (`UITabBarController` subclass), tabs via `UITab`:
+`MainTabBarController` (`iOS/Tabs/MainTabBarController.swift`) is the window's root; `SceneRouter` (`iOS/Tabs/SceneRouter.swift`) owns it and the coordinators. Tabs via `UITab`, in this order:
 
-| Tab | Content |
-|---|---|
-| Stories | two-column split, `.pinned(storiesFeed)` |
-| Coverage Gaps | two-column split, `.pinned(coverageGapsFeed)` |
-| Feeds | storyboard `RootSplitViewController`, `.feeds` |
-| Subscriptions | `UINavigationController` > `UIHostingController` (SwiftUI) |
-| Search (`UISearchTab`) | two-column split, `.search` |
+| Tab | Symbol | Content |
+|---|---|---|
+| Stories | `square.stack.3d.up.fill` | two-column split, `.pinned(storiesFeed)`; badge |
+| Coverage Gaps | `circle.lefthalf.filled` | two-column split, `.pinned(coverageGapsFeed)`; badge |
+| Feeds | `list.bullet` | the storyboard split (the window's original root), `.feeds` |
+| Subscriptions | `stethoscope` | `UINavigationController` > `UIHostingController(SubscriptionsHosting.makeRootView())`, large title |
+| Search (`UISearchTab`) | system | two-column split, `.search` |
 
-iPad: the same, with `mode = .tabSidebar`. Tabs are created the first time they are needed.
+The app opens on Stories. Stories, Coverage Gaps and Search are created the first time their tab is needed (`SceneRouter.articleTab(_:role:)`). The Feeds coordinator is created at launch, like the classic one. Badges are `UnreadCountDisplay.text(for:)` of each smart feed's unread count (a number, a dot, or nothing), updated on `.UnreadCountDidChange` from those smart feeds and on `.unreadCountDisplaySettingDidChange`. iPad: `mode = .tabSidebar`. iOS 26: `tabBarMinimizeBehavior = .onScrollDown`.
 
 ## Behaviour
 
-- Opens on Stories. **Never drive a coordinator whose split is not on screen**: the router selects the tab, then acts on the next run-loop turn.
-- Restoration: Feeds restores as today, the first time its tab appears. Stories and Coverage Gaps restore the list only.
-- Hiding the tab bar in the article on iPhone: in the coordinator's navigation-controller delegate `willShow`, call `tabBarController?.setTabBarHidden(_:animated:)` alongside the transition; re-assert in the completion when a back swipe is cancelled. Do not rely on `hidesBottomBarWhenPushed`.
-- Deep links: notifications, Unread/Today/Starred widgets, "first unread" shortcut go to Feeds; Top Stories widget to Stories; Handoff or Spotlight carrying the Stories or Coverage Gaps feed ID to that tab, anything else to Feeds; "show search" to Search; `feed:` and `wireloom://theme` as today.
-- Keyboard: the responder chain reaches the visible tab's split. Go to Today/All Unread/Starred, Add Folder, previous/next feed and Go to Feed, when invoked in a pinned coordinator, hand off to the router, which switches to Feeds. ⌘1 to ⌘5 select tabs.
-- Next Unread: unchanged in Feeds; elsewhere it stays in that list.
+- **Never drive a coordinator whose split is not on screen.** `SceneRouter.show(_:then:)` selects the tab, then `whenOnScreen` queues the action until that tab's split view is in the window (retried every 0.1 s, up to 50 times). A tab's first appearance runs `prepareForFirstAppearance` from `RootSplitViewController.viewDidAppear` (via `SceneRouter.splitViewControllerDidAppear`) and before every queued action, so it never depends on a queued action running in time.
+- **Launch and restoration.** `SceneRouter.start(in:restoresFeedsSelection:)` runs the Feeds coordinator's `restoreWindowState(restoreSelection: false)` at launch (expanded folders, hide-read state, read-feeds filter, the feeds list built off screen exactly as the classic layout does). On iPad the saved selection is restored the first time the Feeds tab is on screen (`SceneCoordinator.restoreSelection(_:)`), unless an external action is navigating. On iPhone the Feeds tab opens on the feeds list. The Feeds tab never falls back to Stories (`restoreSelectedSidebarItemAndArticle` skips `selectDefaultSmartFeedDuringRestoration` when there is a router). Stories and Coverage Gaps restore only their list (`SceneCoordinator.startTabRoleIfNeeded`).
+- **Saved state** (risk 2). Only the Feeds role writes `selectedArticle`, `selectedSidebarItem`, the column widths, the display mode, the expanded containers, the hide-read state, and (in `WebViewController`) the article's scroll position and Reader View state. Every role checks `role.writesSavedState`. One `HidingReadArticlesState` is shared by every coordinator.
+- **Tab bar in the article** (iPhone, and any collapsed split). `SceneCoordinator.navigationController(_:willShow:animated:)` calls `setTabBarHidden` alongside the push or pop, and again in the transition's completion when a back swipe is cancelled; `didShow`, collapse, expand and every router action re-assert it (`updateTabBarVisibility`). Only the coordinator on screen changes it. `hidesBottomBarWhenPushed` is not used.
+- **Toolbars.** In the tab layout the feeds list's Settings, Current Activity and Add move to its navigation bar (gear and Current Activity leading; Add trailing, beside the existing feeds filter) in `MainFeedCollectionViewController.configureNavigationBarForTabLayout`, and its toolbar is hidden. Current Activity is a button on iOS 18 too. The refresh text is the feeds list's navigation subtitle on iOS 26 (`updateNavigationBarSubtitles`, as before); on iOS 18 it is not shown in the tab layout. On iPhone the timeline's toolbar is hidden (`SceneRouter.hidesTimelineToolbar`) and Mark All as Read sits trailing in its navigation bar, then the read filter (`MainTimelineViewController.resetUI`); Next Unread stays in the article's toolbar and on the keyboard. On iPad the timeline keeps its toolbar.
+- **Stories and Coverage Gaps** have a leading `ellipsis` menu with Settings and Refresh (`MainTimelineViewController.configureMoreMenuForPinnedList`).
+- **Next Unread** is unchanged in Feeds. Elsewhere it stays in the list and goes round to the top (`selectNextUnread`, `selectPrevUnread`, `isNextUnreadAvailable`); the timeline's "Next: feed" footer is hidden (`nextSidebarItemWithUnreadArticles` returns nil).
+- **Hand-offs to Feeds** (`SceneCoordinator.handOffToFeeds`). In the other roles these go to the Feeds tab: Go to Today, All Unread and Starred (`selectSmartFeed`), previous and next feed (`selectPrevFeed`, `selectNextFeed`), Go to Feed (`discloseFeed`), and an article opened in its own feed (`handleReadArticle`, used by the Coverage section and the widgets' fallback). Add Folder presents its sheet over the current tab instead. Toggle Read Feeds Filter does nothing outside Feeds.
+- **Deep links** (`SceneRouter`): notifications, the Unread, Today and Starred widgets, the First Unread shortcut, `feed:` URLs and the Add shortcut go to Feeds; the Top Stories widget to Stories; Handoff or Spotlight naming the Stories or Coverage Gaps feed to that tab (`SceneCoordinator.showPinnedList(articleUserInfo:)`), anything else to Feeds; Show Search, Article Search (⌥⌘F) and Search for This Story to Search; theme files and `wireloom://theme` as before, presented over whatever is on screen (`SceneRouter.presentingCoordinator`; `SceneCoordinator.presentationBase` starts at the tab bar controller). Theme download notifications are handled only by the presenting coordinator.
+- **Search.** The per-timeline search ("Here" / "All Articles") is installed only in the classic layout and the Search role (`MainTimelineViewController.configureSearchController`). The Search tab always searches every article and hides the scope bar. Selecting the tab puts the cursor in the search field unless a search is still showing (`SceneCoordinator.activateSearch(for:)`).
+- **Keyboard.** ⌘1 to ⌘5 select the tabs (`MainTabBarController.keyCommands`). In the tab layout Go To Today, All Unread and Starred move from ⌘1, ⌘2, ⌘3 to ⌘6, ⌘7, ⌘8 (`KeyboardManager.globalAuxilaryKeyCommands`).
 - The introduction presents from `window.rootViewController`: no change.
-- The per-timeline search ("Here" / "All Articles") goes away in tab mode.
-- Toolbars: the gear, Current Activity and + are today in the Feeds *bottom* toolbar (`Main.storyboard` about lines 369 to 376). In tab mode they move to the navigation bar; the timeline's bottom toolbar is hidden on iPhone and Mark All as Read moves to the navigation bar, so two bars never stack above the tab bar.
 
-## APIs
+## Risks and how each is handled
 
-| API | Minimum | Confidence |
-|---|---|---|
-| `UITab(title:image:identifier:viewControllerProvider:)`, `UITabBarController.tabs` / `selectedTab` / `mode` / `sidebar` | iOS 18 | high |
-| `tabBarController(_:didSelectTab:previousTab:)` | iOS 18 | high |
-| `setTabBarHidden(_:animated:)` | iOS 18 | high |
-| `UISearchTab(viewControllerProvider:)` | iOS 18 | high |
-| `UISearchTab.automaticallyActivatesSearch` | iOS 26 | medium |
-| `tabBarMinimizeBehavior = .onScrollDown` | iOS 26 | medium to high |
-| `UISplitViewController(style:)` | iOS 14 | high |
-
-Unknown: whether the search field moves into the tab bar on iOS 26 when the Search tab's content is a split view. If not, it shows in the timeline's navigation bar.
-
-## Stages (each leaves the app working)
-
-0. A router and a kill switch: with the launch argument or user default `WireloomClassicLayout` = YES, `SceneDelegate` runs today's code exactly and Stories and Coverage Gaps are back in the feeds list.
-1. Tab shell with Feeds and Subscriptions; tab bar hiding; toolbar items moved to the navigation bar.
-2. Coordinator roles, tree configuration, Stories and Coverage Gaps tabs, deep-link routing.
-3. Search tab.
-4. iPad sidebar polish, ⌘1 to ⌘5.
-
-## Risks
-
-1. **The hidden feeds-list controller.** Assumes a diffable data source's `apply` completion runs when its view is not in a window. If it does not, pinned tabs stay empty. Load its view explicitly; route its `sidebarDidLayout`, `becomeFirstResponder` and presentation calls through role checks.
-2. **Shared saved state.** Coordinators would overwrite each other's `selectedArticle`, `selectedSidebarItem`, column widths, display mode, expanded folders, the scroll and reader-view state written by `WebViewController` (lines 64 to 85) and hide-read state. Only the Feeds role saves these; one shared `HidingReadArticlesState` is passed to every coordinator.
-3. **Two-column collapse.** `topColumnForCollapsing` must never return `.supplementary` for a two-column split; `showColumn` maps `.supplementary` to `.primary`.
-4. **Timeline set up too early.** `MainTimelineViewController.viewDidLoad` returns before installing its title view when it has no navigation controller (about lines 263 to 266): install it in the split before its view loads.
+1. **The hidden feeds list.** `startTabRoleIfNeeded` loads its view, builds the snapshot, and selects row (0,0) both straight after the apply and in its completion, so it works whether or not the completion runs off screen. Its `viewDidLoad` doesn't become first responder outside Feeds; `resetFocus`, `navigateToFeeds`, `showInAppBrowser`, `showAddFolder` and `dismissIfLaunchingFromExternalAction` don't use it outside Feeds; `saveSidebarWidth` is Feeds-only.
+2. **Shared saved state.** See Behaviour.
+3. **Two-column collapse.** `topColumnForCollapsing` returns `.secondary` (with an article) or `.primary` outside Feeds. `RootSplitViewController.showColumn` maps `.supplementary` to `.primary` in a two-column split (`timelineColumn`); `revealColumnInCollapsedMode` uses the timeline's navigation controller.
+4. **Timeline set up too early.** `TimelineSplitFactory` calls `setViewController(_:for:)` before anything loads the timeline's view, so `viewDidLoad` has its navigation controller. The storyboard scene has `storyboardIdentifier="MainTimelineViewController"`.
 5. iPad Feeds tab may be crowded (tab sidebar plus three columns).
 6. Memory: up to four article web views; lazy tabs limit this.
 
-## Touch points
+## Not built
 
-| File | Where | Change |
+The iPad sidebar's **Feeds group** (design 4.2: accounts and folders under the tabs). It would take a `UITabGroup` for Feeds whose children are `UITab`s built from `AccountManager.shared.sortedActiveAccounts` and their folders, rebuilt on `.ChildrenDidChange`, `.DisplayNameDidChange`, `.UserDidAddAccount` and `.UserDidDeleteAccount`; each child's selection routed to the Feeds coordinator (`show(.feeds) { $0.discloseFeed(...) }` for a feed, a new folder-selecting call for a folder), every child showing the same Feeds split, and sidebar delegate handling so the children appear only in sidebar form. About a day's work, mostly keeping the group in step with the accounts.
+
+## Touch points (by function)
+
+| File | Function | Change |
 |---|---|---|
-| `iOS/SceneDelegate.swift` | 20–74, 76–115, 119–217, 222–233 | Classic or tab root; lifecycle calls to all coordinators; URL, shortcut and activity handling to the router; restoration activity from the selected tab |
-| `iOS/SceneCoordinator.swift` | 63–93, 397–460 | `role`, weak `router`, shared hide-read state; columns and widths by role |
-| | 302–313, 1436/1448, 1063–1111, 2164–2175 | Only the Feeds role writes saved state |
-| | 351–359, 1651–1724 | Next Unread limited to the current list outside Feeds |
-| | 462–512 | Pinned role selects row (0,0) |
-| | 574–588, 676–683, 740–747, 1468–1494, 1872–1918, 3049–3082 | Hand off to the router |
-| | 940–947, 1778–1784, 2064–2068 | Skipped in the pinned role |
-| | 2004, 2052, 2121–2133 | Present from the split, not the feeds list |
-| | 2141–2162, 2191–2225, 2249–2283 | Two-column collapse; tab bar hiding in `willShow`; navigation controller by role |
-| `iOS/RootSplitViewController.swift` | `showColumn` 56–82 | Column mapping for two columns |
-| `iOS/Stories/SceneCoordinator+TopStoriesWidget.swift` | 21–44 | Go to the Stories tab |
-| `Shared/Tree/SidebarTreeControllerDelegate.swift` | 43–63 | Optional excluded / only-this smart feeds (Mac unaffected by default) |
-| `iOS/MainTimeline/MainTimelineViewController.swift` | 287–308, 956–978, 1222–1297 | Search controller only in the Search role; toolbar hidden in tab mode |
-| `iOS/MainFeed/MainFeedCollectionViewController.swift` | 117–151, 802–826 | Gear, Activity and + to the navigation bar in tab mode |
-| `iOS/Article/WebViewController.swift` | 64–85 | Save scroll and reader state only in the Feeds role |
-| `iOS/Base.lproj/Main.storyboard` | about line 103 | `storyboardIdentifier="MainTimelineViewController"` |
-| new `iOS/Tabs/MainTabBarController.swift` | | Tabs, delegate, status bar forwarding, ⌘1–5 |
-| new `iOS/Tabs/SceneRouter.swift` | | Owns coordinators, builds tabs lazily, routing |
-| new `iOS/Tabs/CoordinatorRole.swift`, `TimelineSplitFactory.swift` | | Role enum; two-column split builder |
-
-Line numbers are from `wireloom` on 14 December 2026, before the sidebar-order work merged; recheck them.
+| `iOS/SceneDelegate.swift` | `scene(_:willConnectTo:options:)`, `connectTabLayout`, and each lifecycle and routing method | Tab layout through `SceneRouter`; classic path unchanged |
+| `iOS/SceneCoordinator.swift` | `init`, `restoreSelection`, `restoreSelectedSidebarItemAndArticle`, `currentArticle`, `isNextUnreadAvailable`, `didEnterBackground`, `saveTimelineWidth`, `saveSidebarWidth`, `saveExpandedContainers`, `selectSidebarItem`, `splitViewController(_:willChangeTo:)` | Roles; saved state only from Feeds |
+| | `selectNextUnread`, `selectPrevUnread`, `nextSidebarItemWithUnreadArticles` | Next Unread stays in the list outside Feeds |
+| | `selectPrevFeed`, `selectNextFeed`, `selectSmartFeed`, `discloseFeed`, `handleReadArticle`, `showSearch`, `searchAllArticles` | Hand off to the router |
+| | `resetFocus`, `navigateToFeeds`, `showInAppBrowser`, `showAddFolder`, `dismissIfLaunchingFromExternalAction`, `toggleReadFeedsFilter`, `markAsReadAndShowSidebar`, `handleSidebarSmartFeedsVisibilityDidChange`, `userDidAddFeed`, `importDownloadedTheme`, `themeDownloadDidFail` | Role checks |
+| | `topColumnForCollapsing`, `splitViewControllerDidCollapse`/`DidExpand`, `navigationController(_:willShow:)`/`didShow`, `revealColumnInCollapsedMode`, `withFrontmostController`, `topPresentingViewController` | Two columns; tab bar; presentation |
+| | new: `startTabRoleIfNeeded`, `showPinnedList`, `activateSearch`, `updateTabBarVisibility`, `handOffToFeeds` | Tab layout |
+| `iOS/RootSplitViewController.swift` | `showColumn`, `timelineColumn`, `viewDidAppear`, `markAllAsReadAndGoToNextUnread` | Two-column mapping; first appearance |
+| `iOS/Stories/SceneCoordinator+TopStoriesWidget.swift` | `handleTopStoriesWidgetLink` | The Stories tab always has its list |
+| `Shared/Tree/SidebarTreeControllerDelegate.swift` | `childNodesForRootNode`, `smartFeedsInTree` | Excluded / only-this smart feeds / empty tree |
+| `iOS/MainTimeline/MainTimelineViewController.swift` | `viewWillAppear`, `configureToolbar`, `resetUI`, `rebuildToolbarItems`, `configureSearchController`, `willPresentSearchController`, `configureMoreMenuForPinnedList` | Toolbar, search, menu |
+| `iOS/MainFeed/MainFeedCollectionViewController.swift` | `viewDidLoad`, `configureCurrentActivityButton`, `configureNavigationBarForTabLayout`, `viewWillAppear`, `configureToolbarWithProgressView` | Navigation bar items |
+| `iOS/Article/WebViewController.swift` | `isShowingExtractedArticle`, `windowScrollY` | Saved only by Feeds |
+| `iOS/KeyboardManager.swift` | `globalAuxilaryKeyCommands` | ⌘6–⌘8 in the tab layout |
+| `iOS/Base.lproj/Main.storyboard` | Timeline scene | `storyboardIdentifier="MainTimelineViewController"` |
+| `iOS/Tabs/*` | new | Router, tab bar controller, role, split factory |

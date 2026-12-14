@@ -140,15 +140,17 @@ private extension KeyboardManager {
 		let nextUnreadTitle = NSLocalizedString("Next Unread", comment: "Next Unread")
 		keys.append(KeyboardManager.createKeyCommand(title: nextUnreadTitle, action: "nextUnread:", input: "/", modifiers: [.command]))
 
-		// Wireloom: in sidebar order.
+		// Wireloom: in sidebar order. In the tab layout ⌘1 to ⌘5 select tabs (MainTabBarController),
+		// so these move to ⌘6 to ⌘8.
+		let isTabLayout = SceneRouter.isTabLayout
 		let goToStarredTitle = NSLocalizedString("Go To Starred", comment: "Go To Starred")
-		keys.append(KeyboardManager.createKeyCommand(title: goToStarredTitle, action: "goToStarred:", input: "3", modifiers: [.command]))
+		keys.append(KeyboardManager.createKeyCommand(title: goToStarredTitle, action: "goToStarred:", input: isTabLayout ? "8" : "3", modifiers: [.command]))
 
 		let goToTodayTitle = NSLocalizedString("Go To Today", comment: "Go To Today")
-		keys.append(KeyboardManager.createKeyCommand(title: goToTodayTitle, action: "goToToday:", input: "1", modifiers: [.command]))
+		keys.append(KeyboardManager.createKeyCommand(title: goToTodayTitle, action: "goToToday:", input: isTabLayout ? "6" : "1", modifiers: [.command]))
 
 		let goToAllUnreadTitle = NSLocalizedString("Go To All Unread", comment: "Go To All Unread")
-		keys.append(KeyboardManager.createKeyCommand(title: goToAllUnreadTitle, action: "goToAllUnread:", input: "2", modifiers: [.command]))
+		keys.append(KeyboardManager.createKeyCommand(title: goToAllUnreadTitle, action: "goToAllUnread:", input: isTabLayout ? "7" : "2", modifiers: [.command]))
 
 		let gotoSettings = NSLocalizedString("Go To Settings", comment: "Go To Settings")
 			keys.append(KeyboardManager.createKeyCommand(title: gotoSettings, action: "goToSettings:", input: ",", modifiers: [.command]))

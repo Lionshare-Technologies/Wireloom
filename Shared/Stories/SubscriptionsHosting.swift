@@ -30,10 +30,10 @@ import SwiftUI
 		return hostingController
 	}
 
-	/// What Browse Sources does in the Subscriptions view's empty state. For
-	/// now it opens the Add Feed sheet; the source picker takes its place here.
+	/// What Browse Sources does in the Subscriptions view's empty state:
+	/// it opens Add Feed on the source picker.
 	static var browseSources: @MainActor () -> Void = {
-		appDelegate.showAddFeedWindow(nil)
+		appDelegate.showBrowseSources(nil)
 	}
 	#endif
 }

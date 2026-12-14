@@ -18,6 +18,10 @@
 //  Local request never falls back to any network provider; and nothing here
 //  logs the API key, a request or a response.
 //
+//  Unless the user has accepted the disclaimer and turned on Use Reader View
+//  Text, no page is loaded: every source is read from its feed text
+//  (PrePublishPlan B), and the panel warns when that text is short.
+//
 
 import Foundation
 import os
@@ -97,11 +101,21 @@ import StorySummarizer
 		let gap: SummaryGapContext?
 	}
 
+	/// The feed-text warning for a target, and the story members it was
+	/// worked out for, so it is worked out again when they change.
+	fileprivate struct FeedTextCheck {
+		let memberKeys: Set<ArticleKey>
+		let warning: SummaryIncompleteDataWarning?
+	}
+
 	fileprivate struct Job {
 		let id: UUID
 		let provider: JobProvider
 		/// "Summarize on This Device" from a Private Cloud Compute error.
 		let isOnDeviceByRequest: Bool
+		/// Whether its pages may be loaded. Such a job is stopped if Use
+		/// Reader View Text is turned off before it starts writing.
+		let loadsPages: Bool
 		var rows: [SummarySourceRow]
 		var condensingProgress: SummaryStageProgress?
 		var isWriting = false
@@ -116,6 +130,10 @@ import StorySummarizer
 	private var storedStorySummaries = [String: Stored<StorySummaryRecord>]()
 	private var storedArticleSummaries = [ArticleKey: Stored<ArticleSummaryRecord>]()
 	private var lookupsInFlight = Set<SummaryTarget>()
+	/// "Limited source text." before anything is written, by target, worked
+	/// out from the feed text already stored. Cleared when a setting changes.
+	private var feedTextChecks = [SummaryTarget: FeedTextCheck]()
+	private var feedTextChecksInFlight = Set<SummaryTarget>()
 	private var isChangeNotificationPending = false
 	/// Made on first use, so nothing network-related exists until a request is sent to Anthropic.
 	private lazy var claudeSummarizer = StorySummarizer()
@@ -288,7 +306,8 @@ import StorySummarizer
 	/// Call when a summary setting changes, or the API key is stored or
 	/// removed. Requests under way for a provider that is no longer the
 	/// user's choice are cancelled, and so are requests to Anthropic once
-	/// the key is gone.
+	/// the key is gone, and requests still loading pages once Use Reader
+	/// View Text is turned off.
 	func settingsDidChange() {
 		let choice = StorySummarySettings.choice
 		for (target, job) in jobs where !Self.mayContinue(job, choice: choice) {
@@ -296,7 +315,16 @@ import StorySummarizer
 			jobs[target] = nil
 		}
 		failures.removeAll()
+		feedTextChecks.removeAll()
 		postSummaryDidChange()
+	}
+
+	// MARK: - Use Reader View Text
+
+	/// True while Use Reader View Text is off, so the "Limited source text."
+	/// warning can offer Use Reader View Text…, which shows the disclaimer.
+	var canOfferReaderViewText: Bool {
+		!StorySummarySettings.usesReaderViewText
 	}
 }
 
@@ -319,7 +347,7 @@ extension StorySummaryController {
 				return .confirmation(idle)
 			}
 			let modelName = idle.choice == .claude ? idle.modelName : nil
-			return .notStarted(CoverageGapAIIdle(choice: idle.choice, modelName: modelName, stopNote: idle.stopNote))
+			return .notStarted(CoverageGapAIIdle(choice: idle.choice, modelName: modelName, stopNote: idle.stopNote, incompleteDataWarning: idle.incompleteDataWarning, canOfferReaderViewText: idle.canOfferReaderViewText))
 		case .reading(let reading):
 			return .reading(reading)
 		case .writing(let writing):
@@ -488,7 +516,8 @@ private extension StorySummaryController {
 		}
 
 		let rows = plan.articles.map { row(for: $0, plan: plan, state: .waiting) }
-		jobs[target] = Job(id: UUID(), provider: provider, isOnDeviceByRequest: isOnDeviceByRequest, rows: rows)
+		let pageLoading = SummarySourceReader.shared.pageLoading
+		jobs[target] = Job(id: UUID(), provider: provider, isOnDeviceByRequest: isOnDeviceByRequest, loadsPages: pageLoading.loadsPages, rows: rows)
 		guard let jobID = jobs[target]?.id else {
 			return
 		}
@@ -496,18 +525,17 @@ private extension StorySummaryController {
 		stopNotes[target] = nil
 		newlyWritten.remove(target)
 		let task = Task {
-			await self.perform(jobID: jobID, plan: plan, provider: provider)
+			await self.perform(jobID: jobID, plan: plan, provider: provider, pageLoading: pageLoading)
 		}
 		jobs[target]?.task = task
 		postSummaryDidChange()
 	}
 
-	func perform(jobID: UUID, plan: SummaryPlan, provider: JobProvider) async {
+	func perform(jobID: UUID, plan: SummaryPlan, provider: JobProvider, pageLoading: SummaryPageLoading) async {
 		let target = plan.target
 		do {
-			let isLowDataMode = SummarySourceReader.shared.isLowDataMode
-			let readings = try await readSources(of: plan, jobID: jobID, isLowDataMode: isLowDataMode)
-			if let error = Self.readingError(for: readings, scope: target.scope) {
+			let readings = try await readSources(of: plan, jobID: jobID, pageLoading: pageLoading)
+			if let error = Self.readingError(for: readings, scope: target.scope, pageLoading: pageLoading) {
 				throw error
 			}
 			let summaryInput = Self.input(for: plan, readings: readings)
@@ -516,7 +544,7 @@ private extension StorySummaryController {
 			guard isCurrent(jobID, target) else {
 				return
 			}
-			let recordDetails = Self.details(for: plan, readings: readings, result: result, isLowDataMode: isLowDataMode)
+			let recordDetails = Self.details(for: plan, readings: readings, result: result, pageLoading: pageLoading)
 			await store(result, details: recordDetails, plan: plan, provider: provider)
 			finish(jobID: jobID, target: target, failure: nil)
 		} catch is CancellationError {
@@ -534,7 +562,18 @@ private extension StorySummaryController {
 	}
 
 	/// Reads each source's page, or its feed text.
-	func readSources(of plan: SummaryPlan, jobID: UUID, isLowDataMode: Bool) async throws -> [SummarySourceReading] {
+	func readSources(of plan: SummaryPlan, jobID: UUID, pageLoading: SummaryPageLoading) async throws -> [SummarySourceReading] {
+		let requests = await sourceRequests(for: plan)
+		try Task.checkCancellation()
+		let target = plan.target
+		return try await SummarySourceReader.shared.read(requests, pageLoading: pageLoading) { key, progressState in
+			self.updateRow(key, to: progressState, jobID: jobID, target: target)
+		}
+	}
+
+	/// What to read for each of the plan's sources, in credited order: its
+	/// page link and its feed text. Reads only the local database.
+	func sourceRequests(for plan: SummaryPlan) async -> [SummarySourceRequest] {
 		let reader = SummarySourceReader.shared
 		let keys = plan.articles.compactMap(\.articleKey)
 		var articlesByKey = [ArticleKey: Article]()
@@ -543,7 +582,6 @@ private extension StorySummaryController {
 		} else {
 			articlesByKey = await reader.articles(for: keys)
 		}
-		try Task.checkCancellation()
 
 		let found = keys.compactMap { articlesByKey[$0] }
 		let foundRequests = await reader.requests(for: found)
@@ -559,11 +597,7 @@ private extension StorySummaryController {
 			}
 			requests.append(requestsByKey[key] ?? SummarySourceRequest(id: key, pageLink: nil, feedText: summaryArticle.leadText))
 		}
-
-		let target = plan.target
-		return try await reader.read(requests, isLowDataMode: isLowDataMode) { key, progressState in
-			self.updateRow(key, to: progressState, jobID: jobID, target: target)
-		}
+		return requests
 	}
 
 	/// Writes the summary with the job's provider.
@@ -635,6 +669,10 @@ private extension StorySummaryController {
 	}
 
 	static func mayContinue(_ job: Job, choice: SummaryProviderChoice) -> Bool {
+		// Use Reader View Text was turned off while pages were loading.
+		if job.loadsPages && !job.isWriting && !StorySummarySettings.usesReaderViewText {
+			return false
+		}
 		if job.isOnDeviceByRequest {
 			return choice == .privateCloudCompute
 		}
@@ -786,13 +824,13 @@ private extension StorySummaryController {
 		choice.usesReadingLimits ? StorySummarySettings.readingLimits.sourcesPerStory : SummaryLimits.onDevice.maximumSources
 	}
 
-	static func readingError(for readings: [SummarySourceReading], scope: SummaryScope) -> StorySummaryError? {
+	static func readingError(for readings: [SummarySourceReading], scope: SummaryScope, pageLoading: SummaryPageLoading) -> StorySummaryError? {
 		switch scope {
 		case .article:
 			guard let reading = readings.first else {
-				return .pageUnreadable
+				return pageLoading == .feedTextOnly ? .noFeedText : .pageUnreadable
 			}
-			return SummarySourceGatherer.articleError(for: reading)
+			return SummarySourceGatherer.articleError(for: reading, pageLoading: pageLoading)
 		case .story:
 			return SummarySourceGatherer.storyError(for: readings)
 		}
@@ -812,14 +850,14 @@ private extension StorySummaryController {
 		return SummaryInput(scope: plan.target.scope, sources: articles, gap: plan.gap)
 	}
 
-	static func details(for plan: SummaryPlan, readings: [SummarySourceReading], result: SummaryGenerationResult, isLowDataMode: Bool) -> SummaryRecordDetails {
+	static func details(for plan: SummaryPlan, readings: [SummarySourceReading], result: SummaryGenerationResult, pageLoading: SummaryPageLoading) -> SummaryRecordDetails {
 		// Sources left out on the device to fit are not credited, so the
 		// partial notice says "Written from 6 of 11 sources." (design 9.4).
 		let omitted = Set(result.omittedArticleKeys)
 		let sources = readings.filter { !omitted.contains($0.id) }.map { reading in
-			SummarySourceStatusRecord(articleKey: reading.id, status: reading.status.rawValue, sourceID: plan.sourceIDs[reading.id])
+			SummarySourceStatusRecord(articleKey: reading.id, status: reading.status.rawValue, sourceID: plan.sourceIDs[reading.id], textLength: reading.text.count)
 		}
-		return SummaryRecordDetails(sources: sources, storySourceCount: plan.storySourceCount, wasShortened: result.wasShortened, usedLowDataMode: isLowDataMode)
+		return SummaryRecordDetails(sources: sources, storySourceCount: plan.storySourceCount, wasShortened: result.wasShortened, usedLowDataMode: pageLoading == .lowDataMode, usedFeedTextOnly: pageLoading == .feedTextOnly)
 	}
 
 	func row(for summaryArticle: SummaryArticle, plan: SummaryPlan, state rowState: SummarySourceRowState) -> SummarySourceRow {
@@ -872,7 +910,9 @@ private extension StorySummaryController {
 		if let unavailable = unavailableFailure(for: scope) {
 			return .failed(unavailable)
 		}
-		return .idle(idleState(for: scope, story: story, stopNote: stopNotes[target]))
+		var idle = idleState(for: scope, story: story, stopNote: stopNotes[target])
+		idle.incompleteDataWarning = feedTextWarning(for: target, article: article, story: story)
+		return .idle(idle)
 	}
 
 	/// The error layout that replaces the idle state's button when the choice
@@ -907,7 +947,40 @@ private extension StorySummaryController {
 		let readSourceCount = min(sourceCount, Self.maximumSources(for: choice))
 		let modelName = choice == .claude ? StorySummarySettings.model(for: scope).displayName : nil
 		let isCloseToLimit = choice == .privateCloudCompute && PrivateCloudComputeSupport.isApproachingDailyLimit
-		return SummaryIdleState(scope: scope, choice: choice, sourceCount: sourceCount, readSourceCount: readSourceCount, modelName: modelName, stopNote: stopNote, isConfirmation: StorySummarySettings.needsFullTextConfirmation, isCloseToDailyLimit: isCloseToLimit)
+		return SummaryIdleState(scope: scope, choice: choice, sourceCount: sourceCount, readSourceCount: readSourceCount, modelName: modelName, stopNote: stopNote, isConfirmation: StorySummarySettings.needsFullTextConfirmation, isCloseToDailyLimit: isCloseToLimit, canOfferReaderViewText: canOfferReaderViewText)
+	}
+
+	/// "Limited source text." before anything is written: nil while Use
+	/// Reader View Text is on. Worked out once per target, from the feed
+	/// text already stored, with no network, and again when the story's
+	/// members change; until then the last answer, or nil.
+	func feedTextWarning(for target: SummaryTarget, article: Article, story: Story?) -> SummaryIncompleteDataWarning? {
+		guard !StorySummarySettings.usesReaderViewText else {
+			return nil
+		}
+		let memberKeys: Set<ArticleKey> = story.map { Set($0.members.map(\.id)) } ?? [Self.articleKey(for: article)]
+		if let check = feedTextChecks[target], check.memberKeys == memberKeys {
+			return check.warning
+		}
+		checkFeedText(for: target, article: article, memberKeys: memberKeys)
+		return feedTextChecks[target]?.warning
+	}
+
+	func checkFeedText(for target: SummaryTarget, article: Article, memberKeys: Set<ArticleKey>) {
+		guard !feedTextChecksInFlight.contains(target) else {
+			return
+		}
+		feedTextChecksInFlight.insert(target)
+		Task {
+			var warning: SummaryIncompleteDataWarning?
+			if let plan = self.makePlan(for: target, article: article) {
+				let requests = await self.sourceRequests(for: plan)
+				warning = SummaryIncompleteDataWarning(feedTexts: requests.map(\.feedText), isArticleScope: target.scope == .article)
+			}
+			self.feedTextChecks[target] = FeedTextCheck(memberKeys: memberKeys, warning: warning)
+			self.feedTextChecksInFlight.remove(target)
+			self.postSummaryDidChange()
+		}
 	}
 
 	func articleDisplay(for record: ArticleSummaryRecord, article: Article, isNew: Bool) -> SummaryDisplay {
@@ -921,11 +994,8 @@ private extension StorySummaryController {
 		if SummaryFreshness.articleWasUpdated(articleDateModified: article.dateModified, since: record.dateCreated) {
 			notices.append(.articleUpdated)
 		}
-		if details.usedLowDataMode {
-			notices.append(.lowDataMode)
-		} else if status == .excerptOnly {
-			notices.append(.articleFromFeedText)
-		}
+		let notFullyReadCount = status == .excerptOnly ? 1 : 0
+		notices.append(contentsOf: SummaryNotice.readNotices(usedFeedTextOnly: details.usedFeedTextOnly, usedLowDataMode: details.usedLowDataMode, isArticleScope: true, notFullyReadCount: notFullyReadCount, totalCount: 1, usesReaderViewText: StorySummarySettings.usesReaderViewText))
 		if details.wasShortened {
 			notices.append(.coversFirstPart)
 		}
@@ -934,7 +1004,9 @@ private extension StorySummaryController {
 		let output = SummaryOutputParser.parse(record.summary)
 		let readCount = status == .read ? 1 : 0
 		let excerptCount = status == .excerptOnly ? 1 : 0
-		return SummaryDisplay(scope: .article, output: output, earlierVersionParagraphs: [], writer: writer, dateCreated: record.dateCreated, sources: [articleRow], notices: notices, readCount: readCount, excerptCount: excerptCount, readSideCount: 0, isNew: isNew)
+		var display = SummaryDisplay(scope: .article, output: output, earlierVersionParagraphs: [], writer: writer, dateCreated: record.dateCreated, sources: [articleRow], notices: notices, readCount: readCount, excerptCount: excerptCount, readSideCount: 0, isNew: isNew)
+		addReaderViewTextState(to: &display, details: details)
+		return display
 	}
 
 	func storyDisplay(for record: StorySummaryRecord, story: Story?, currentArticleKey: ArticleKey, isNew: Bool) -> SummaryDisplay {
@@ -964,19 +1036,29 @@ private extension StorySummaryController {
 		let excerptCount = rows.count(where: { $0.state == .excerptOnly })
 		let readSides = Set(rows.filter { $0.state != .notRead }.compactMap(\.side))
 		let output = SummaryOutputParser.parse(record.summary)
-		return SummaryDisplay(scope: .story, output: output, earlierVersionParagraphs: [], writer: writer, dateCreated: record.dateCreated, sources: rows, notices: notices, readCount: readCount, excerptCount: excerptCount, readSideCount: readSides.count, isNew: isNew)
+		var display = SummaryDisplay(scope: .story, output: output, earlierVersionParagraphs: [], writer: writer, dateCreated: record.dateCreated, sources: rows, notices: notices, readCount: readCount, excerptCount: excerptCount, readSideCount: readSides.count, isNew: isNew)
+		addReaderViewTextState(to: &display, details: details)
+		return display
+	}
+
+	/// The warning, or the offer to write it again, for a summary written
+	/// only from feed text. Its notices are already reconciled (see
+	/// `SummaryNotice.readNotices`).
+	func addReaderViewTextState(to display: inout SummaryDisplay, details: SummaryRecordDetails) {
+		let usesReaderViewText = StorySummarySettings.usesReaderViewText
+		display.canOfferReaderViewText = !usesReaderViewText
+		display.canRewriteWithReaderViewText = usesReaderViewText && details.usedFeedTextOnly
+		guard !usesReaderViewText, details.usedFeedTextOnly else {
+			return
+		}
+		let textLengths = details.sources.map { $0.textLength ?? 0 }
+		display.incompleteDataWarning = SummaryIncompleteDataWarning(textLengths: textLengths, isArticleScope: display.scope == .article)
 	}
 
 	static func partialNotices(for details: SummaryRecordDetails, rows: [SummarySourceRow]) -> [SummaryNotice] {
 		var notices = [SummaryNotice]()
-		if details.usedLowDataMode {
-			notices.append(.lowDataMode)
-		} else {
-			let notFullyReadCount = rows.count(where: { $0.state != .read })
-			if notFullyReadCount > 0 {
-				notices.append(.sourcesNotFullyRead(count: notFullyReadCount, total: rows.count))
-			}
-		}
+		let notFullyReadCount = rows.count(where: { $0.state != .read })
+		notices.append(contentsOf: SummaryNotice.readNotices(usedFeedTextOnly: details.usedFeedTextOnly, usedLowDataMode: details.usedLowDataMode, isArticleScope: false, notFullyReadCount: notFullyReadCount, totalCount: rows.count, usesReaderViewText: StorySummarySettings.usesReaderViewText))
 		if details.wasShortened {
 			notices.append(.coversFirstPart)
 		}

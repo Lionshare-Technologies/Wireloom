@@ -64,16 +64,16 @@ import StorySummarizer
 	}
 
 	static var localNotice: String {
-		NSLocalizedString("Wireloom loads each article’s page from its own website, reads it in Reader View, and writes the summary on this device with Apple’s on-device model. The text is not sent to any AI service. Summaries are plainer than the other options. Summaries are written by AI and can contain mistakes.", comment: "AI summaries: explains the Local choice")
+		NSLocalizedString("Wireloom uses each article’s text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and writes the summary on this device with Apple’s on-device model. The text is not sent to any AI service. Summaries are plainer than the other options. Summaries are written by AI and can contain mistakes.", comment: "AI summaries: explains the Local choice")
 	}
 
 	static var privateCloudComputeNotice: String {
-		NSLocalizedString("When you press Summarize, Wireloom loads each article’s page from its own website, reads it in Reader View, and sends that text, with source names and your lean labels, to Apple’s Private Cloud Compute. Apple says the text is used only to answer your request, is not kept afterwards, and is not available to Apple. There is no key and no charge; Apple sets a daily limit. Summaries are written by AI and can contain mistakes.", comment: "AI summaries: explains the Private Cloud Compute choice")
+		NSLocalizedString("When you press Summarize, Wireloom uses each article’s text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and sends that text, with source names and your lean labels, to Apple’s Private Cloud Compute. Apple says the text is used only to answer your request, is not kept afterwards, and is not available to Apple. There is no key and no charge; Apple sets a daily limit. Summaries are written by AI and can contain mistakes.", comment: "AI summaries: explains the Private Cloud Compute choice")
 	}
 
 	/// What pressing Summarize sends with Claude, and to whom.
 	static var claudeNotice: String {
-		NSLocalizedString("When you press Summarize, Wireloom loads each article’s page from its own website, reads it in Reader View, and sends that full text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize. Summaries are written by AI and can contain mistakes.", comment: "AI summaries: explains the Claude choice")
+		NSLocalizedString("When you press Summarize, Wireloom uses each article’s text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and sends that text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize. Summaries are written by AI and can contain mistakes.", comment: "AI summaries: explains the Claude choice")
 	}
 
 	static var disabledNotice: String {
@@ -356,32 +356,32 @@ import StorySummarizer
 		let modelName = idle.modelName ?? ""
 		switch (idle.choice, idle.scope) {
 		case (.local, .article):
-			return NSLocalizedString("Wireloom reads this page in Reader View and writes a short summary on this device.", comment: "AI Summary idle message: Local, article")
+			return NSLocalizedString("Wireloom reads this article and writes a short summary on this device.", comment: "AI Summary idle message: Local, article")
 		case (.local, .story):
 			if isSubset {
-				let format = NSLocalizedString("Wireloom reads %d of this story’s %d sources in Reader View, then writes what happened and how coverage differs, on this device.", comment: "AI Summary idle message: Local, story with more sources than the limit; the numbers are sources read and the story’s sources")
+				let format = NSLocalizedString("Wireloom reads %d of this story’s %d sources, then writes what happened and how coverage differs, on this device.", comment: "AI Summary idle message: Local, story with more sources than the limit; the numbers are sources read and the story’s sources")
 				return String.localizedStringWithFormat(format, idle.readSourceCount, idle.sourceCount)
 			}
-			let format = NSLocalizedString("Wireloom reads all %d sources in Reader View, then writes what happened and how coverage differs, on this device.", comment: "AI Summary idle message: Local, story; %d is the number of sources")
+			let format = NSLocalizedString("Wireloom reads all %d sources, then writes what happened and how coverage differs, on this device.", comment: "AI Summary idle message: Local, story; %d is the number of sources")
 			return String.localizedStringWithFormat(format, idle.sourceCount)
 		case (.privateCloudCompute, .article):
-			return NSLocalizedString("Wireloom reads this page in Reader View and sends that text to Apple’s Private Cloud Compute, where Apple’s larger model writes a short summary.", comment: "AI Summary idle message: Private Cloud Compute, article")
+			return NSLocalizedString("Wireloom reads this article and sends its text to Apple’s Private Cloud Compute, where Apple’s larger model writes a short summary.", comment: "AI Summary idle message: Private Cloud Compute, article")
 		case (.privateCloudCompute, .story):
 			if isSubset {
-				let format = NSLocalizedString("Wireloom reads %d of this story’s %d sources in Reader View and sends that text, with source names and your lean labels, to Apple’s Private Cloud Compute, where Apple’s larger model writes the summary.", comment: "AI Summary idle message: Private Cloud Compute, story with more sources than the limit")
+				let format = NSLocalizedString("Wireloom reads %d of this story’s %d sources and sends their text, with source names and your lean labels, to Apple’s Private Cloud Compute, where Apple’s larger model writes the summary.", comment: "AI Summary idle message: Private Cloud Compute, story with more sources than the limit")
 				return String.localizedStringWithFormat(format, idle.readSourceCount, idle.sourceCount)
 			}
-			let format = NSLocalizedString("Wireloom reads all %d sources in Reader View and sends that text, with source names and your lean labels, to Apple’s Private Cloud Compute, where Apple’s larger model writes the summary.", comment: "AI Summary idle message: Private Cloud Compute, story; %d is the number of sources")
+			let format = NSLocalizedString("Wireloom reads all %d sources and sends their text, with source names and your lean labels, to Apple’s Private Cloud Compute, where Apple’s larger model writes the summary.", comment: "AI Summary idle message: Private Cloud Compute, story; %d is the number of sources")
 			return String.localizedStringWithFormat(format, idle.sourceCount)
 		case (.claude, .article):
-			let format = NSLocalizedString("Wireloom reads this page in Reader View and sends that text to Anthropic, where %@ writes a short summary.", comment: "AI Summary idle message: Claude, article; %@ is the model, such as Claude Sonnet 5.5")
+			let format = NSLocalizedString("Wireloom reads this article and sends its text to Anthropic, where %@ writes a short summary.", comment: "AI Summary idle message: Claude, article; %@ is the model, such as Claude Sonnet 5.5")
 			return String.localizedStringWithFormat(format, modelName)
 		case (.claude, .story):
 			if isSubset {
-				let format = NSLocalizedString("Wireloom reads %1$d of this story’s %2$d sources in Reader View and sends that text, with source names and your lean labels, to Anthropic, where %3$@ writes the summary.", comment: "AI Summary idle message: Claude, story with more sources than the limit; sources read, the story’s sources, and the model")
+				let format = NSLocalizedString("Wireloom reads %1$d of this story’s %2$d sources and sends their text, with source names and your lean labels, to Anthropic, where %3$@ writes the summary.", comment: "AI Summary idle message: Claude, story with more sources than the limit; sources read, the story’s sources, and the model")
 				return String.localizedStringWithFormat(format, idle.readSourceCount, idle.sourceCount, modelName)
 			}
-			let format = NSLocalizedString("Wireloom reads all %1$d sources in Reader View and sends that text, with source names and your lean labels, to Anthropic, where %2$@ writes the summary.", comment: "AI Summary idle message: Claude, story; the number of sources and the model, such as Claude Opus 5.5")
+			let format = NSLocalizedString("Wireloom reads all %1$d sources and sends their text, with source names and your lean labels, to Anthropic, where %2$@ writes the summary.", comment: "AI Summary idle message: Claude, story; the number of sources and the model, such as Claude Opus 5.5")
 			return String.localizedStringWithFormat(format, idle.sourceCount, modelName)
 		case (.disabled, _):
 			return disabledNotice
@@ -452,11 +452,11 @@ import StorySummarizer
 	// MARK: - One-time confirmation (5.1b)
 
 	static var confirmationTitle: String {
-		NSLocalizedString("Summaries Now Use the Full Article", comment: "AI Summary: title of the one-time notice for people who chose Claude before summaries read full pages")
+		NSLocalizedString("Summaries Now Use Article Text", comment: "AI Summary: title of the one-time notice for people who chose Claude before summaries read full pages")
 	}
 
 	static var confirmationMessage: String {
-		NSLocalizedString("Wireloom now reads each page in Reader View and sends that full text to Anthropic, instead of headlines and excerpts. From now on, pressing Summarize sends the article straight away.", comment: "AI Summary: message of the one-time notice for people who chose Claude before summaries read full pages")
+		NSLocalizedString("Wireloom now sends each article’s text to Anthropic, instead of headlines and excerpts. From now on, pressing Summarize sends the article straight away.", comment: "AI Summary: message of the one-time notice for people who chose Claude before summaries read full pages")
 	}
 
 	static var openStoriesSettingsTitle: String {
@@ -609,6 +609,8 @@ import StorySummarizer
 			return NSLocalizedString("This article was updated after this summary was written.", comment: "AI Summary notice: the article changed after its summary")
 		case .earlierVersion:
 			return earlierVersionNoticeText
+		case .writtenFromFeedTextOnly:
+			return NSLocalizedString("This summary was written only from the text in the feed.", comment: "AI Summary notice, with Update: the summary was written from feed text, and Use Reader View Text has been turned on since")
 		case .sourcesNotFullyRead(let count, let total):
 			let format = NSLocalizedString("Wireloom could not read %1$d of %2$d sources in full.", comment: "AI Summary notice: some of a story’s sources were not read in full")
 			return String.localizedStringWithFormat(format, count, total)
@@ -639,6 +641,8 @@ import StorySummarizer
 		switch failure.error {
 		case .pageUnreadable:
 			return FailureContent(symbolName: "doc.text.magnifyingglass", title: NSLocalizedString("Could Not Read This Page", comment: "AI Summary error title"), message: NSLocalizedString("Reader View could not find the article’s text. The page may need a subscription or sign-in.", comment: "AI Summary error: the page could not be read and the feed has no text"), actions: [.tryAgain, .openInBrowser])
+		case .noFeedText:
+			return FailureContent(symbolName: "doc.text.magnifyingglass", title: NSLocalizedString("No Text in the Feed", comment: "AI Summary error title: the feed has no text for the article, and only feed text may be used"), message: NSLocalizedString("The feed has no text for this article, and Wireloom is working only from the text in the feed.", comment: "AI Summary error: the feed has no text for the article, and Use Reader View Text is off"), actions: [.openInBrowser])
 		case .pageNotLoaded:
 			return FailureContent(symbolName: "wifi.slash", title: noConnectionTitle, message: NSLocalizedString("Wireloom could not load the article’s page. Check your internet connection.", comment: "AI Summary error: the page could not be loaded"), actions: [.tryAgain])
 		case .notEnoughSourcesRead(let readCount, let totalCount):
@@ -746,6 +750,82 @@ import StorySummarizer
 
 	static var summaryReadyAnnouncement: String {
 		NSLocalizedString("Summary ready", comment: "VoiceOver announcement when an AI summary is finished")
+	}
+
+	// MARK: - Use Reader View Text (PrePublishPlan B)
+
+	/// The warning's title, in bold before its text.
+	static var incompleteDataWarningTitle: String {
+		NSLocalizedString("Limited source text.", comment: "AI Summary and Coverage Gap panel: title of the warning that the feed text is short")
+	}
+
+	/// The warning's text. `isCoverageGap` is the Coverage Gap panel's What
+	/// the Coverage Emphasises section, which says "analysis".
+	static func incompleteDataWarningText(for warning: SummaryIncompleteDataWarning, isCoverageGap: Bool = false) -> String {
+		let shortText: String
+		if warning.isArticleScope {
+			shortText = NSLocalizedString("Wireloom is working only from the text in the feed, which is short for this article.", comment: "AI Summary warning: the article’s feed text is short")
+		} else if warning.isEverySource {
+			let format = NSLocalizedString("Wireloom is working only from the text in the feed, which is short for all %d sources.", comment: "AI Summary warning: the feed text of every source is short; %d is the number of sources")
+			shortText = String.localizedStringWithFormat(format, warning.totalSourceCount)
+		} else {
+			let format = NSLocalizedString("Wireloom is working only from the text in the feed, which is short for %1$d of %2$d sources.", comment: "AI Summary warning: some sources’ feed text is short; sources with short text and all sources")
+			shortText = String.localizedStringWithFormat(format, warning.shortSourceCount, warning.totalSourceCount)
+		}
+		let incompleteText = isCoverageGap
+			? NSLocalizedString("This analysis may be incomplete.", comment: "Coverage Gap panel warning: the AI comparison may be incomplete because the feed text is short")
+			: NSLocalizedString("This summary may be incomplete.", comment: "AI Summary warning: the summary may be incomplete because the feed text is short")
+		return "\(shortText) \(incompleteText)"
+	}
+
+	/// The warning's button, which opens the disclaimer.
+	static var useReaderViewTextButtonTitle: String {
+		NSLocalizedString("Use Reader View Text…", comment: "AI Summary warning: button that opens the disclaimer for Use Reader View Text")
+	}
+
+	static var readerViewTextDisclaimerTitle: String {
+		NSLocalizedString("Use Reader View Text for AI Summaries?", comment: "Title of the disclaimer shown before Use Reader View Text is turned on")
+	}
+
+	/// The disclaimer's message for the current choice, the same on every
+	/// platform: three paragraphs, with a sentence after the first that says
+	/// where the text goes when it leaves the device.
+	static var readerViewTextDisclaimerMessage: String {
+		readerViewTextDisclaimerMessage(for: StorySummarySettings.choice)
+	}
+
+	static func readerViewTextDisclaimerMessage(for choice: SummaryProviderChoice) -> String {
+		var firstParagraph = NSLocalizedString("Wireloom will load each article’s web page on this device and use its full text to write AI Summaries and Coverage Gap analysis, instead of only the text in the feed.", comment: "Use Reader View Text disclaimer: first paragraph")
+		switch choice {
+		case .claude:
+			firstParagraph += " " + NSLocalizedString("That text is sent to Anthropic with your API key.", comment: "Use Reader View Text disclaimer: added after the first paragraph when summaries are written by Claude")
+		case .privateCloudCompute:
+			firstParagraph += " " + NSLocalizedString("That text is sent to Apple’s Private Cloud Compute.", comment: "Use Reader View Text disclaimer: added after the first paragraph when summaries are written with Private Cloud Compute")
+		case .local, .disabled:
+			break
+		}
+		let termsParagraph = NSLocalizedString("Some publishers’ terms of service do not allow their pages to be read or processed by automated tools or AI. Turning this on could violate the terms of service of some of your feeds. You are responsible for checking the terms of the sources you subscribe to.", comment: "Use Reader View Text disclaimer: second paragraph")
+		let settingsParagraph = NSLocalizedString("You can turn this off at any time in Settings > Stories.", comment: "Use Reader View Text disclaimer: last paragraph")
+		return [firstParagraph, termsParagraph, settingsParagraph].joined(separator: "\n\n")
+	}
+
+	/// The disclaimer's default button, which changes nothing.
+	static var readerViewTextDisclaimerCancelTitle: String {
+		NSLocalizedString("Cancel", comment: "Use Reader View Text disclaimer: button that leaves the setting off")
+	}
+
+	/// The disclaimer's button that turns the setting on.
+	static var readerViewTextDisclaimerAcceptTitle: String {
+		NSLocalizedString("I Understand, Turn On", comment: "Use Reader View Text disclaimer: button that accepts and turns the setting on")
+	}
+
+	/// The switch (iOS) or checkbox (Mac) in Settings > Stories.
+	static var readerViewTextSettingLabel: String {
+		NSLocalizedString("Use Reader View Text", comment: "Stories settings: switch (iOS) or checkbox (Mac) that lets AI Summaries and Coverage Gap analysis load article pages")
+	}
+
+	static var readerViewTextSettingFooter: String {
+		NSLocalizedString("When off, AI Summaries and Coverage Gap analysis use only the text in each feed. When on, Wireloom loads each article’s page on this device and uses its full text.", comment: "Stories settings: explains Use Reader View Text")
 	}
 
 	// MARK: - Copy and Share (4.1)
@@ -957,6 +1037,9 @@ private extension StorySummaryStrings {
 	}
 
 	static func storyAttribution(writer: SummaryWriter, readCount: Int, excerptCount: Int) -> String {
+		if readCount == 0 && excerptCount > 0 {
+			return storyFeedTextAttribution(writer: writer, sourceCount: excerptCount)
+		}
 		let usesExcerpts = excerptCount > 0
 		switch writer {
 		case .onDevice:
@@ -980,6 +1063,21 @@ private extension StorySummaryStrings {
 			}
 			let format = NSLocalizedString("Written by %1$@ from the reader text of %2$d sources. AI summaries can contain mistakes.", comment: "AI Summary attribution: Claude, story; the model and the number of sources")
 			return String.localizedStringWithFormat(format, modelName, readCount)
+		}
+	}
+
+	/// A story summary written from feed text alone: no page was read.
+	static func storyFeedTextAttribution(writer: SummaryWriter, sourceCount: Int) -> String {
+		switch writer {
+		case .onDevice:
+			let format = NSLocalizedString("Written on this device by Apple’s on-device model from the feed text of %d sources. AI summaries can contain mistakes.", comment: "AI Summary attribution: on-device, story, from feed text only; %d is the number of sources")
+			return String.localizedStringWithFormat(format, sourceCount)
+		case .privateCloudCompute:
+			let format = NSLocalizedString("Written by Apple’s model on Private Cloud Compute from the feed text of %d sources. AI summaries can contain mistakes.", comment: "AI Summary attribution: Private Cloud Compute, story, from feed text only; %d is the number of sources")
+			return String.localizedStringWithFormat(format, sourceCount)
+		case .claude(let modelName):
+			let format = NSLocalizedString("Written by %1$@ from the feed text of %2$d sources. AI summaries can contain mistakes.", comment: "AI Summary attribution: Claude, story, from feed text only; the model and the number of sources")
+			return String.localizedStringWithFormat(format, modelName, sourceCount)
 		}
 	}
 

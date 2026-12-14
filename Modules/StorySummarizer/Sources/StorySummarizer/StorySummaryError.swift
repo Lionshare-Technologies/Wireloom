@@ -24,6 +24,10 @@ public enum StorySummaryError: Error, Sendable, Hashable {
 	/// The article's page could not be loaded: there is no connection.
 	/// Nothing was sent.
 	case pageNotLoaded
+	/// Only the text in the feed may be used (Use Reader View Text is off),
+	/// and the feed has none for the article. No page was loaded. Nothing
+	/// was sent.
+	case noFeedText
 	/// Fewer than two of a story's sources could be read, in full or from
 	/// their feed excerpt. Nothing was sent.
 	case notEnoughSourcesRead(readCount: Int, totalCount: Int)

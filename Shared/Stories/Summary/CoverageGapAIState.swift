@@ -20,6 +20,11 @@ struct CoverageGapAIIdle: Hashable, Sendable {
 	let modelName: String?
 	/// Set after Stop.
 	let stopNote: SummaryStopNote?
+	/// "Limited source text.", with the analysis wording: Use Reader View
+	/// Text is off and some source's feed text is short.
+	var incompleteDataWarning: SummaryIncompleteDataWarning?
+	/// Use Reader View Text is off, so Use Reader View Text… can be offered.
+	var canOfferReaderViewText = false
 
 	/// "Uses Claude Opus 5.5 with your API key." / "On this device." / "On Apple’s Private Cloud Compute."
 	var providerLine: String {
@@ -67,6 +72,20 @@ enum CoverageGapAIState: Hashable, Sendable {
 			true
 		case .hidden, .checking, .notStarted, .confirmation, .unavailable, .done, .writtenWithoutComparison, .noComparisonWritten, .failed:
 			false
+		}
+	}
+
+	/// "Limited source text." for the section: before anything is written,
+	/// from the feed text; once written, from what the summary was written
+	/// from. Nil when Use Reader View Text is on or no source is short.
+	var incompleteDataWarning: SummaryIncompleteDataWarning? {
+		switch self {
+		case .notStarted(let idle):
+			idle.incompleteDataWarning
+		case .done(_, let display), .writtenWithoutComparison(let display):
+			display.incompleteDataWarning
+		case .hidden, .checking, .confirmation, .unavailable, .reading, .writing, .noComparisonWritten, .failed:
+			nil
 		}
 	}
 

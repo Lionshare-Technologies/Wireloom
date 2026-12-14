@@ -58,7 +58,7 @@ private let teaser = "Subscribe to keep reading."
 		let gatherer = SummarySourceGatherer(reader: reader)
 		let request = SummarySourceRequest(id: key("1"), pageLink: "https://a.example/1", feedText: "Feed text.")
 
-		let readings = try await gatherer.gather([request], isLowDataMode: false) { _, _ in }
+		let readings = try await gatherer.gather([request], pageLoading: .allowed) { _, _ in }
 
 		#expect(readings.first?.status == .read)
 		#expect(readings.first?.text == SummaryText.normalized(fullText))
@@ -81,7 +81,7 @@ private let teaser = "Subscribe to keep reading."
 			SummarySourceRequest(id: key("nolink"), pageLink: nil, feedText: "Only the feed.")
 		]
 
-		let readings = try await gatherer.gather(requests, isLowDataMode: false) { _, _ in }
+		let readings = try await gatherer.gather(requests, pageLoading: .allowed) { _, _ in }
 
 		#expect(readings.map(\.status) == [.excerptOnly, .notRead, .notRead, .excerptOnly])
 		#expect(readings[0].text == "The feed's excerpt.")
@@ -100,10 +100,67 @@ private let teaser = "Subscribe to keep reading."
 			SummarySourceRequest(id: key("2"), pageLink: "https://a.example/2", feedText: "")
 		]
 
-		let readings = try await gatherer.gather(requests, isLowDataMode: true) { _, _ in }
+		let readings = try await gatherer.gather(requests, pageLoading: .lowDataMode) { _, _ in }
 
 		#expect(reader.requestedLinks.isEmpty)
 		#expect(readings.map(\.status) == [.excerptOnly, .notRead])
+	}
+
+	/// Use Reader View Text off (the default): no page is loaded, whatever
+	/// the links, and every source is read from its feed text.
+	@Test func feedTextOnlyLoadsNoPages() async throws {
+		let reader = FakePageReader(answers: [
+			"https://a.example/1": .text(fullText),
+			"https://a.example/2": .text(fullText)
+		])
+		let gatherer = SummarySourceGatherer(reader: reader)
+		let requests = [
+			SummarySourceRequest(id: key("1"), pageLink: "https://a.example/1", feedText: "Feed text."),
+			SummarySourceRequest(id: key("2"), pageLink: "https://a.example/2", feedText: ""),
+			SummarySourceRequest(id: key("3"), pageLink: nil, feedText: fullText)
+		]
+		var states = [SummarySourceProgressState]()
+
+		let readings = try await gatherer.gather(requests, pageLoading: .feedTextOnly) { _, state in
+			states.append(state)
+		}
+
+		#expect(reader.requestedLinks.isEmpty)
+		#expect(readings.map(\.status) == [.excerptOnly, .notRead, .excerptOnly])
+		#expect(readings[0].text == "Feed text.")
+		#expect(readings[2].text == SummaryText.normalized(fullText))
+		#expect(!states.contains(.reading))
+	}
+
+	@Test func theSettingDecidesBeforeLowDataMode() {
+		#expect(SummaryPageLoading.current(usesReaderViewText: false, isLowDataMode: false) == .feedTextOnly)
+		#expect(SummaryPageLoading.current(usesReaderViewText: false, isLowDataMode: true) == .feedTextOnly)
+		#expect(SummaryPageLoading.current(usesReaderViewText: true, isLowDataMode: true) == .lowDataMode)
+		#expect(SummaryPageLoading.current(usesReaderViewText: true, isLowDataMode: false) == .allowed)
+		#expect(SummaryPageLoading.allowed.loadsPages)
+		#expect(!SummaryPageLoading.lowDataMode.loadsPages)
+		#expect(!SummaryPageLoading.feedTextOnly.loadsPages)
+	}
+
+	@Test func shortFeedTextIsCounted() {
+		let almost = String(repeating: "a", count: SummarySourceGatherer.minimumFeedTextLength - 1)
+		let enough = String(repeating: "a", count: SummarySourceGatherer.minimumFeedTextLength)
+		// White space is collapsed before counting, so padding does not help.
+		let padded = almost + "   \n\n   "
+
+		#expect(SummarySourceGatherer.minimumFeedTextLength == 600)
+		#expect(counts([]) == [0, 0])
+		#expect(counts([enough]) == [0, 1])
+		#expect(counts([almost]) == [1, 1])
+		#expect(counts(["", enough, padded, fullText]) == [2, 4])
+		#expect(SummarySourceGatherer.isShortFeedText(length: 0))
+		#expect(!SummarySourceGatherer.isShortFeedText(length: 600))
+	}
+
+	/// Short and total counts, as an array so they compare simply.
+	private func counts(_ feedTexts: [String]) -> [Int] {
+		let result = SummarySourceGatherer.shortFeedTextCount(feedTexts: feedTexts)
+		return [result.shortCount, result.totalCount]
 	}
 
 	@Test func atMostFourPagesLoadAtOnceAndProgressIsReported() async throws {
@@ -119,7 +176,7 @@ private let teaser = "Subscribe to keep reading."
 		var finishedCount = 0
 		var readingCount = 0
 
-		let readings = try await gatherer.gather(requests, isLowDataMode: false) { _, state in
+		let readings = try await gatherer.gather(requests, pageLoading: .allowed) { _, state in
 			switch state {
 			case .reading:
 				readingCount += 1
@@ -144,7 +201,7 @@ private let teaser = "Subscribe to keep reading."
 		let request = SummarySourceRequest(id: key("1"), pageLink: "https://a.example/1", feedText: "")
 
 		let task = Task { @MainActor in
-			try await gatherer.gather([request], isLowDataMode: false) { _, _ in }
+			try await gatherer.gather([request], pageLoading: .allowed) { _, _ in }
 		}
 		task.cancel()
 		let result = await task.result
@@ -163,6 +220,11 @@ private let teaser = "Subscribe to keep reading."
 		#expect(SummarySourceGatherer.articleError(for: unreadable) == .pageUnreadable)
 		#expect(SummarySourceGatherer.articleError(for: offline) == .pageNotLoaded)
 		#expect(SummarySourceGatherer.articleError(for: excerpt) == nil)
+		// With only feed text allowed, an article without any says so rather
+		// than blaming Reader View.
+		#expect(SummarySourceGatherer.articleError(for: unreadable, pageLoading: .feedTextOnly) == .noFeedText)
+		#expect(SummarySourceGatherer.articleError(for: unreadable, pageLoading: .lowDataMode) == .pageUnreadable)
+		#expect(SummarySourceGatherer.articleError(for: excerpt, pageLoading: .feedTextOnly) == nil)
 
 		#expect(SummarySourceGatherer.storyError(for: [read, excerpt, unreadable]) == nil)
 		#expect(SummarySourceGatherer.storyError(for: [read, unreadable, offline]) == .notEnoughSourcesRead(readCount: 1, totalCount: 3))

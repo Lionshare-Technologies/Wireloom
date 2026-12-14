@@ -3,10 +3,13 @@
 //  Wireloom
 //
 //  Gathers the text an AI summary is written from (design 9.1; decisions 1
-//  and 10). Each page is read on the device with the reader view's own
+//  and 10). Unless the user has turned on Use Reader View Text, no page is
+//  loaded and only the feed's text is used (PrePublishPlan B). When it is
+//  on, each page is read on the device with the reader view's own
 //  extraction (`ReaderViewExtraction`), which contacts only the article's
 //  own site; four pages load at once. The fallback rules are in
-//  `SummarySourceGatherer` (StorySummarizer), so they can be tested.
+//  `SummarySourceGatherer` (StorySummarizer), so they can be tested. This is
+//  the only place AI features load a page.
 //
 
 import Foundation
@@ -25,9 +28,10 @@ import StorySummarizer
 
 	private let gatherer = SummarySourceGatherer(reader: ReaderViewPageReader())
 
-	/// Whether Low Data Mode is on now: then no page is loaded.
-	var isLowDataMode: Bool {
-		NetworkMonitor.shared.isConstrained
+	/// Whether pages may be loaded now: only when Use Reader View Text is on
+	/// and Low Data Mode is off.
+	var pageLoading: SummaryPageLoading {
+		SummaryPageLoading.current(usesReaderViewText: StorySummarySettings.usesReaderViewText, isLowDataMode: NetworkMonitor.shared.isConstrained)
 	}
 
 	/// What to read for each article: its page, and its feed text for the fallback.
@@ -40,11 +44,14 @@ import StorySummarizer
 	///
 	/// - Parameters:
 	///   - requests: The sources to read.
-	///   - isLowDataMode: When true, no page is loaded (decision 10).
+	///   - pageLoading: Unless `.allowed`, no page is loaded. It is checked
+	///     against the setting again here, so no caller can load a page while
+	///     Use Reader View Text is off.
 	///   - onProgress: Called on the main actor each time a source's state changes.
-	func read(_ requests: [SummarySourceRequest], isLowDataMode: Bool, onProgress: (ArticleKey, SummarySourceProgressState) -> Void) async throws -> [SummarySourceReading] {
+	func read(_ requests: [SummarySourceRequest], pageLoading: SummaryPageLoading, onProgress: (ArticleKey, SummarySourceProgressState) -> Void) async throws -> [SummarySourceReading] {
 		try Task.checkCancellation()
-		return try await gatherer.gather(requests, isLowDataMode: isLowDataMode, onProgress: onProgress)
+		let allowedPageLoading = StorySummarySettings.usesReaderViewText ? pageLoading : .feedTextOnly
+		return try await gatherer.gather(requests, pageLoading: allowedPageLoading, onProgress: onProgress)
 	}
 
 	/// The articles for story members, fetched from their accounts, keyed

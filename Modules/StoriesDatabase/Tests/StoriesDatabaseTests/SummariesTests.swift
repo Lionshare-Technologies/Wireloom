@@ -143,6 +143,31 @@ import StoriesDatabase
 		#expect(details == .empty)
 	}
 
+	/// Records from before Use Reader View Text were written with pages
+	/// read: they read as not feed-text-only, with no text lengths.
+	@Test func olderDetailsAreNotFeedTextOnly() throws {
+		let json = #"{"sources":[{"articleKey":{"accountID":"account-1","articleID":"a1"},"status":"read"}],"storySourceCount":2,"wasShortened":false,"usedLowDataMode":false}"#
+		let details = try JSONDecoder().decode(SummaryRecordDetails.self, from: Data(json.utf8))
+		#expect(details.usedFeedTextOnly == false)
+		#expect(details.sources.count == 1)
+		#expect(details.sources.first?.textLength == nil)
+		#expect(SummaryRecordDetails.empty.usedFeedTextOnly == false)
+	}
+
+	@Test func feedTextOnlyDetailsRoundTrip() async throws {
+		let story = try await saveTwoSourceStory()
+		let statuses = story.members.map { SummarySourceStatusRecord(articleKey: $0.id, status: "excerptOnly", textLength: 240) }
+		let details = SummaryRecordDetails(sources: statuses, storySourceCount: 2, usedFeedTextOnly: true)
+		let record = StorySummaryRecord(storyID: story.id, articleKeys: Set(story.members.map(\.id)), providerIdentifier: "anthropic", modelIdentifier: "claude-opus-5-5", summary: "LEAD: The bank raised rates.", dateCreated: referenceDate, formatVersion: StorySummaryRecord.currentFormatVersion, details: details)
+
+		#expect(await database.saveSummary(record))
+		let fetched = await database.fetchSummary(forStoryID: story.id)
+		#expect(fetched == record)
+		#expect(fetched?.details.usedFeedTextOnly == true)
+		#expect(fetched?.details.usedLowDataMode == false)
+		#expect(fetched?.details.sources.map(\.textLength) == [240, 240])
+	}
+
 	/// A database made before summaries stored their article keys and
 	/// their provider gains both columns when it is opened.
 	@Test func anOlderSummariesTableGainsTheArticleKeysColumn() async throws {

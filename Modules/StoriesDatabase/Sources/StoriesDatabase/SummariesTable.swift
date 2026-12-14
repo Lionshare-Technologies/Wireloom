@@ -17,11 +17,15 @@ public struct SummarySourceStatusRecord: Sendable, Hashable, Codable {
 	/// The source (a story member's `feedID`), so its name and lean label
 	/// can be shown even after its article has left the story.
 	public let sourceID: String?
+	/// How many characters of text the summary had from this source: 0
+	/// when it was not read. Nil in records from before it was stored.
+	public let textLength: Int?
 
-	public init(articleKey: ArticleKey, status: String, sourceID: String? = nil) {
+	public init(articleKey: ArticleKey, status: String, sourceID: String? = nil, textLength: Int? = nil) {
 		self.articleKey = articleKey
 		self.status = status
 		self.sourceID = sourceID
+		self.textLength = textLength
 	}
 }
 
@@ -39,12 +43,17 @@ public struct SummaryRecordDetails: Sendable, Hashable, Codable {
 	public var wasShortened: Bool
 	/// Low Data Mode was on, so no page was loaded.
 	public var usedLowDataMode: Bool
+	/// Use Reader View Text was off, so no page was loaded and the summary
+	/// was written only from the text in the feed. False in records from
+	/// before the setting existed, which were written with pages read.
+	public var usedFeedTextOnly: Bool
 
-	public init(sources: [SummarySourceStatusRecord] = [], storySourceCount: Int = 0, wasShortened: Bool = false, usedLowDataMode: Bool = false) {
+	public init(sources: [SummarySourceStatusRecord] = [], storySourceCount: Int = 0, wasShortened: Bool = false, usedLowDataMode: Bool = false, usedFeedTextOnly: Bool = false) {
 		self.sources = sources
 		self.storySourceCount = storySourceCount
 		self.wasShortened = wasShortened
 		self.usedLowDataMode = usedLowDataMode
+		self.usedFeedTextOnly = usedFeedTextOnly
 	}
 
 	public static let empty = SummaryRecordDetails()
@@ -54,6 +63,7 @@ public struct SummaryRecordDetails: Sendable, Hashable, Codable {
 		case storySourceCount
 		case wasShortened
 		case usedLowDataMode
+		case usedFeedTextOnly
 	}
 
 	/// Missing fields read as their defaults.
@@ -63,6 +73,7 @@ public struct SummaryRecordDetails: Sendable, Hashable, Codable {
 		storySourceCount = try container.decodeIfPresent(Int.self, forKey: .storySourceCount) ?? 0
 		wasShortened = try container.decodeIfPresent(Bool.self, forKey: .wasShortened) ?? false
 		usedLowDataMode = try container.decodeIfPresent(Bool.self, forKey: .usedLowDataMode) ?? false
+		usedFeedTextOnly = try container.decodeIfPresent(Bool.self, forKey: .usedFeedTextOnly) ?? false
 	}
 
 	static func encoded(_ details: SummaryRecordDetails) -> String {

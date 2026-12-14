@@ -5,9 +5,9 @@
 //  The AI summary settings (design 10): how summaries are written (Local,
 //  Private Cloud Compute, Claude or Disabled), whether a press on the
 //  toolbar's Summarize button starts at once, the two Claude models, the
-//  Reading Limits, the one-time confirmation for upgraded Claude users, and
-//  the user's Anthropic API key, which is kept in the keychain. The words
-//  the settings show are in `StorySummaryStrings`.
+//  Reading Limits, the one-time confirmation for upgraded Claude users, Use
+//  Reader View Text, and the user's Anthropic API key, which is kept in the
+//  keychain. The words the settings show are in `StorySummaryStrings`.
 //
 
 import Foundation
@@ -20,6 +20,12 @@ extension Notification.Name {
 	/// stopped), or a summary setting changes. Several changes in a row are
 	/// posted once. Read the new state from `StorySummaryController`.
 	static let StorySummaryDidChange = Notification.Name("StorySummaryDidChange")
+
+	/// Posted on the main actor when Use Reader View Text is turned on or
+	/// off, after `StorySummaryDidChange` has been scheduled, so settings
+	/// screens can update their switch. Read the new value from
+	/// `StorySummarySettings.usesReaderViewText`.
+	static let StorySummaryReaderViewTextDidChange = Notification.Name("StorySummaryReaderViewTextDidChange")
 }
 
 @MainActor enum StorySummarySettings {
@@ -39,6 +45,8 @@ extension Notification.Name {
 	private static let fullTextConfirmationKey = "storySummaryFullTextConfirmation"
 	private static let confirmationPending = "pending"
 	private static let confirmationSettled = "settled"
+	private static let usesReaderViewTextKey = "storySummaryUsesReaderViewText"
+	private static let readerViewTextConsentDateKey = "storySummaryReaderViewTextConsentDate"
 
 	// MARK: Choice
 
@@ -187,6 +195,45 @@ extension Notification.Name {
 		UserDefaults.standard.set(confirmationSettled, forKey: fullTextConfirmationKey)
 		StorySummaryController.shared.settingsDidChange()
 	}
+
+	// MARK: Use Reader View Text
+
+	/// "Use Reader View Text". Off by default: AI Summary and the Coverage
+	/// Gap AI section then load no pages and work only from the text in each
+	/// feed. It is turned on only by `acceptReaderViewTextDisclaimer()`, the
+	/// disclaimer's I Understand, Turn On button.
+	static var usesReaderViewText: Bool {
+		UserDefaults.standard.bool(forKey: usesReaderViewTextKey)
+	}
+
+	/// When the user last accepted the disclaimer, or nil if they never have.
+	/// Kept when the setting is turned off.
+	static var readerViewTextConsentDate: Date? {
+		UserDefaults.standard.object(forKey: readerViewTextConsentDateKey) as? Date
+	}
+
+	/// The disclaimer's I Understand, Turn On button: records the date of
+	/// the agreement and turns Use Reader View Text on. Nothing is rewritten:
+	/// a summary written from feed text offers Update instead.
+	static func acceptReaderViewTextDisclaimer() {
+		let defaults = UserDefaults.standard
+		defaults.set(Date(), forKey: readerViewTextConsentDateKey)
+		guard !usesReaderViewText else {
+			return
+		}
+		defaults.set(true, forKey: usesReaderViewTextKey)
+		readerViewTextDidChange()
+	}
+
+	/// Turns Use Reader View Text off. Needs no confirmation. The date of the
+	/// agreement is kept. Pages still loading for a summary are stopped.
+	static func turnOffReaderViewText() {
+		guard usesReaderViewText else {
+			return
+		}
+		UserDefaults.standard.set(false, forKey: usesReaderViewTextKey)
+		readerViewTextDidChange()
+	}
 }
 
 private extension StorySummarySettings {
@@ -212,6 +259,11 @@ private extension StorySummarySettings {
 		}
 		let wasClaudeWithKey = storedOrDefaultChoice == .claude && StorySummaryAPIKey.exists
 		defaults.set(wasClaudeWithKey ? confirmationPending : confirmationSettled, forKey: fullTextConfirmationKey)
+	}
+
+	static func readerViewTextDidChange() {
+		StorySummaryController.shared.settingsDidChange()
+		NotificationCenter.default.post(name: .StorySummaryReaderViewTextDidChange, object: nil)
 	}
 
 	static func storedModel(forKey key: String) -> SummaryModel? {

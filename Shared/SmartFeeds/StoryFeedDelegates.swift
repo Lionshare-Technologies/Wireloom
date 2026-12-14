@@ -113,6 +113,7 @@ import StoryKit
 
 	static let stories = icon(symbolName: "square.stack.3d.up.fill")
 	static let coverageGaps = icon(symbolName: "circle.lefthalf.filled")
+	static let subscriptions = icon(symbolName: "stethoscope")
 
 	private static func icon(symbolName: String) -> IconImage? {
 		guard let image = RSImage(symbol: symbolName) else {

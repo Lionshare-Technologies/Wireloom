@@ -497,17 +497,39 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	private func restoreSelectedSidebarItemAndArticle(_ stateInfo: StateRestorationInfo) {
 		guard let selectedSidebarItem = stateInfo.selectedSidebarItem else {
-			isRestoringState = false
+			// Wireloom: first launch selects Stories.
+			if AppDefaults.isFirstRun {
+				selectDefaultSmartFeedDuringRestoration()
+			} else {
+				isRestoringState = false
+			}
 			return
 		}
 
 		guard let sidebarItemNode = nodeFor(sidebarItemID: selectedSidebarItem),
 			  let indexPath = indexPathFor(sidebarItemNode) else {
-			isRestoringState = false
+			// Wireloom: a smart feed that is now hidden gives way to Stories.
+			if SmartFeedsController.shared.find(by: selectedSidebarItem) != nil {
+				selectDefaultSmartFeedDuringRestoration()
+			} else {
+				isRestoringState = false
+			}
 			return
 		}
 		selectSidebarItem(indexPath: indexPath, animations: []) {
 			self.restoreSelectedArticle(stateInfo)
+		}
+	}
+
+	/// Wireloom: selects Stories, or else the first shown smart feed that lists articles.
+	private func selectDefaultSmartFeedDuringRestoration() {
+		guard let defaultSelection = SmartFeedsController.shared.defaultSelection,
+			  let indexPath = indexPathFor(defaultSelection as AnyObject) else {
+			isRestoringState = false
+			return
+		}
+		selectSidebarItem(indexPath: indexPath, animations: []) {
+			self.isRestoringState = false
 		}
 	}
 
@@ -727,6 +749,8 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	func selectFirstUnreadInAllUnread() {
 		guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.unreadFeed) else {
+			// Wireloom: All Unread is hidden by default. Go to an unread article the way Next Unread does.
+			selectNextUnread()
 			return
 		}
 		markExpanded(SmartFeedsController.shared)

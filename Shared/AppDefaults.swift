@@ -58,8 +58,8 @@ enum AppDefaults {
 			Key.sidebarShowsIcons: true,
 			Key.grayscaleIcons: false,
 			Key.sidebarTextSize: SidebarTextSize.system.rawValue,
-			Key.showTodayFeed: true,
-			Key.showUnreadFeed: true,
+			Key.showTodayFeed: false, // Wireloom: NetNewsWire shows Today and All Unread by default
+			Key.showUnreadFeed: false,
 			Key.showStarredFeed: true,
 			Key.timelineTextSize: TimelineTextSize.medium.rawValue,
 			Key.timelineShowFullTitles: false,

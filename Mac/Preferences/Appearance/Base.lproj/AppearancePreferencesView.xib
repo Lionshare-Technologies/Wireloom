@@ -129,8 +129,18 @@
                                 <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
                             </textFieldCell>
                         </textField>
-                        <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="sbB-tD-0b1">
+                        <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="sbB-sT-0b1">
                             <rect key="frame" x="117" y="181" width="251" height="16"/>
+                            <buttonCell key="cell" type="check" title="Starred" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="sbB-sT-0c1">
+                                <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                                <font key="font" metaFont="system"/>
+                            </buttonCell>
+                            <connections>
+                                <action selector="sidebarShowStarredDidChange:" target="-2" id="sbA-sT-0a1"/>
+                            </connections>
+                        </button>
+                        <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="sbB-tD-0b1">
+                            <rect key="frame" x="117" y="159" width="251" height="16"/>
                             <buttonCell key="cell" type="check" title="Today" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="sbB-tD-0c1">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
@@ -140,23 +150,13 @@
                             </connections>
                         </button>
                         <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="sbB-aU-0b1">
-                            <rect key="frame" x="117" y="159" width="251" height="16"/>
+                            <rect key="frame" x="117" y="137" width="251" height="16"/>
                             <buttonCell key="cell" type="check" title="All Unread" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="sbB-aU-0c1">
                                 <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                 <font key="font" metaFont="system"/>
                             </buttonCell>
                             <connections>
                                 <action selector="sidebarShowAllUnreadDidChange:" target="-2" id="sbA-aU-0a1"/>
-                            </connections>
-                        </button>
-                        <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="sbB-sT-0b1">
-                            <rect key="frame" x="117" y="137" width="251" height="16"/>
-                            <buttonCell key="cell" type="check" title="Starred" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="sbB-sT-0c1">
-                                <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
-                                <font key="font" metaFont="system"/>
-                            </buttonCell>
-                            <connections>
-                                <action selector="sidebarShowStarredDidChange:" target="-2" id="sbA-sT-0a1"/>
                             </connections>
                         </button>
                         <box verticalHuggingPriority="750" boxType="separator" translatesAutoresizingMaskIntoConstraints="NO" id="sp2-Bx-0s1">
@@ -260,19 +260,19 @@
                         <constraint firstItem="sbL-tX-0l1" firstAttribute="trailing" secondItem="apL-cM-0l1" secondAttribute="trailing" id="c18-Ly-Out"/>
                         <constraint firstItem="sbP-tX-0p1" firstAttribute="leading" secondItem="apP-cM-0p1" secondAttribute="leading" id="c19-Ly-Out"/>
                         <constraint firstAttribute="trailing" secondItem="sbP-tX-0p1" secondAttribute="trailing" constant="1" id="c20-Ly-Out"/>
-                        <constraint firstItem="sbB-tD-0b1" firstAttribute="top" secondItem="sbP-tX-0p1" secondAttribute="bottom" constant="12" id="c21-Ly-Out"/>
+                        <constraint firstItem="sbB-sT-0b1" firstAttribute="top" secondItem="sbP-tX-0p1" secondAttribute="bottom" constant="12" id="c21-Ly-Out"/>
                         <constraint firstItem="sbL-sF-0l1" firstAttribute="leading" secondItem="apC-nT-0c1" secondAttribute="leading" id="c22-Ly-Out"/>
-                        <constraint firstItem="sbL-sF-0l1" firstAttribute="firstBaseline" secondItem="sbB-tD-0b1" secondAttribute="firstBaseline" id="c23-Ly-Out"/>
+                        <constraint firstItem="sbL-sF-0l1" firstAttribute="firstBaseline" secondItem="sbB-sT-0b1" secondAttribute="firstBaseline" id="c23-Ly-Out"/>
                         <constraint firstItem="sbL-sF-0l1" firstAttribute="trailing" secondItem="apL-cM-0l1" secondAttribute="trailing" id="c24-Ly-Out"/>
                         <constraint firstItem="sbB-tD-0b1" firstAttribute="leading" secondItem="apP-cM-0p1" secondAttribute="leading" id="c25-Ly-Out"/>
                         <constraint firstAttribute="trailing" secondItem="sbB-tD-0b1" secondAttribute="trailing" id="c26-Ly-Out"/>
-                        <constraint firstItem="sbB-aU-0b1" firstAttribute="top" secondItem="sbB-tD-0b1" secondAttribute="bottom" constant="6" id="c27-Ly-Out"/>
+                        <constraint firstItem="sbB-tD-0b1" firstAttribute="top" secondItem="sbB-sT-0b1" secondAttribute="bottom" constant="6" id="c27-Ly-Out"/>
                         <constraint firstItem="sbB-aU-0b1" firstAttribute="leading" secondItem="apP-cM-0p1" secondAttribute="leading" id="c28-Ly-Out"/>
                         <constraint firstAttribute="trailing" secondItem="sbB-aU-0b1" secondAttribute="trailing" id="c29-Ly-Out"/>
-                        <constraint firstItem="sbB-sT-0b1" firstAttribute="top" secondItem="sbB-aU-0b1" secondAttribute="bottom" constant="6" id="c30-Ly-Out"/>
+                        <constraint firstItem="sbB-aU-0b1" firstAttribute="top" secondItem="sbB-tD-0b1" secondAttribute="bottom" constant="6" id="c30-Ly-Out"/>
                         <constraint firstItem="sbB-sT-0b1" firstAttribute="leading" secondItem="apP-cM-0p1" secondAttribute="leading" id="c31-Ly-Out"/>
                         <constraint firstAttribute="trailing" secondItem="sbB-sT-0b1" secondAttribute="trailing" id="c32-Ly-Out"/>
-                        <constraint firstItem="sp2-Bx-0s1" firstAttribute="top" secondItem="sbB-sT-0b1" secondAttribute="bottom" constant="20" id="c33-Ly-Out"/>
+                        <constraint firstItem="sp2-Bx-0s1" firstAttribute="top" secondItem="sbB-aU-0b1" secondAttribute="bottom" constant="20" id="c33-Ly-Out"/>
                         <constraint firstItem="sp2-Bx-0s1" firstAttribute="leading" secondItem="apC-nT-0c1" secondAttribute="leading" id="c34-Ly-Out"/>
                         <constraint firstAttribute="trailing" secondItem="sp2-Bx-0s1" secondAttribute="trailing" constant="1" id="c35-Ly-Out"/>
                         <constraint firstItem="Z6O-Zt-V1g" firstAttribute="top" secondItem="sp2-Bx-0s1" secondAttribute="bottom" constant="20" id="c75-Ly-Out"/>

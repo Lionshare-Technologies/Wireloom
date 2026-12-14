@@ -77,8 +77,14 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 			timelineContainerViewController?.showTimeline(for: timelineSourceMode)
 			detailViewController?.showDetail(for: timelineSourceMode)
 			updateStatusBarLink()
+			updateSubscriptionsPane()
 		}
 	}
+	/// Wireloom: the Subscriptions view, which takes the place of the timeline and the article view
+	/// while the Subscriptions sidebar entry is selected. Made the first time it is shown.
+	private lazy var subscriptionsViewController = SubscriptionsHosting.makeViewController()
+	/// Wireloom: true while the split views hold the Subscriptions view instead of the timeline and the article view.
+	private var isShowingSubscriptions = false
 	private var searchSmartFeed: SmartFeed?
 	private var restoreArticleWindowScrollY: CGFloat?
 	// Holds the split view controller and the status bar.
@@ -219,6 +225,9 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 			Self.logger.debug("MainWindowController: restoring state from UserDefaults: \(state)")
 			window?.setFrameUsingName(windowAutosaveName, force: true)
 			restoreState(from: state)
+		} else {
+			// Wireloom: first launch selects Stories.
+			sidebarViewController?.selectDefaultSmartFeedIfNothingSelected()
 		}
 	}
 
@@ -308,6 +317,10 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	// MARK: - NSUserInterfaceValidations
 
 	public func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+
+		if isShowingSubscriptions && Self.isTimelineOrDetailAction(item.action) {
+			return false
+		}
 
 		if item.action == #selector(copyArticleURL(_:)) {
 			return canCopyArticleURL()
@@ -771,6 +784,9 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	}
 
 	@IBAction func navigateToTimeline(_ sender: Any?) {
+		guard !isShowingSubscriptions else {
+			return
+		}
 		currentTimelineViewController?.focus()
 	}
 
@@ -779,6 +795,9 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	}
 
 	@IBAction func navigateToDetail(_ sender: Any?) {
+		guard !isShowingSubscriptions else {
+			return
+		}
 		detailViewController?.focus()
 	}
 
@@ -788,6 +807,14 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 
 	@IBAction func goToNextSubscription(_ sender: Any?) {
 		sidebarViewController?.outlineView.selectNextRow(sender)
+	}
+
+	@IBAction func gotoStories(_ sender: Any?) {
+		sidebarViewController?.gotoStories(sender)
+	}
+
+	@IBAction func gotoCoverageGaps(_ sender: Any?) {
+		sidebarViewController?.gotoCoverageGaps(sender)
 	}
 
 	@IBAction func gotoToday(_ sender: Any?) {
@@ -800,6 +827,10 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 
 	@IBAction func gotoStarred(_ sender: Any?) {
 		sidebarViewController?.gotoStarred(sender)
+	}
+
+	@IBAction func gotoSubscriptions(_ sender: Any?) {
+		sidebarViewController?.gotoSubscriptions(sender)
 	}
 
 	@IBAction func toolbarShowShareMenu(_ sender: Any?) {
@@ -949,6 +980,7 @@ extension MainWindowController: SidebarDelegate {
 			timelineContainerViewController?.setRepresentedObjects(selectedObjects, mode: .regular)
 			forceSearchToEnd()
 		}
+		updateSubscriptionsPane()
 		updateWindowTitle()
 		NotificationCenter.default.post(name: .InspectableObjectsDidChange, object: nil)
 	}
@@ -1254,7 +1286,7 @@ extension MainWindowController: NSToolbarDelegate {
 			// Only the standard layout has a vertical divider between the timeline and the article view.
 			// Column layout gets a hidden placeholder so the identifier stays in the saved configuration
 			// and the separator returns when the layout does — one toolbar, one customization.
-			guard timelineLayout == .standard, let splitView = splitViewController?.splitView else {
+			guard timelineLayout == .standard, !isShowingSubscriptions, let splitView = splitViewController?.splitView else {
 				let placeholder = NSToolbarItem(itemIdentifier: .timelineTrackingSeparator)
 				placeholder.isHidden = true
 				// Hidden in the toolbar, but the customization palette still lists it, so it needs a name and an image there.
@@ -1388,6 +1420,7 @@ extension MainWindowController: NSToolbarDelegate {
 			searchItem.searchField.delegate = self
 			searchItem.searchField.target = self
 			searchItem.searchField.action = #selector(runSearch(_:))
+			searchItem.searchField.isEnabled = !isShowingSubscriptions // Wireloom: there is no timeline to show results in
 			currentSearchField = searchItem.searchField
 		}
 	}
@@ -1434,15 +1467,22 @@ private extension MainWindowController {
 
 		detachSplitViewControllers()
 
+		// Wireloom: while Subscriptions is selected, one pane beside the sidebar holds the Subscriptions view, in either layout.
+		let showsSubscriptions = shouldShowSubscriptions
 		let newSplitViewController: NSSplitViewController
-		switch layout {
-		case .standard:
-			newSplitViewController = makeStandardSplitViewController(sidebar: sidebarViewController, timeline: timelineContainerViewController, detail: detailViewController)
-		case .column:
-			let columnLayoutSplitViewControllers = makeColumnLayoutSplitViewControllers(sidebar: sidebarViewController, timeline: timelineContainerViewController, detail: detailViewController)
-			newSplitViewController = columnLayoutSplitViewControllers.split
-			contentSplitViewController = columnLayoutSplitViewControllers.content
+		if showsSubscriptions {
+			newSplitViewController = makeSubscriptionsSplitViewController(sidebar: sidebarViewController, subscriptions: subscriptionsViewController)
+		} else {
+			switch layout {
+			case .standard:
+				newSplitViewController = makeStandardSplitViewController(sidebar: sidebarViewController, timeline: timelineContainerViewController, detail: detailViewController)
+			case .column:
+				let columnLayoutSplitViewControllers = makeColumnLayoutSplitViewControllers(sidebar: sidebarViewController, timeline: timelineContainerViewController, detail: detailViewController)
+				newSplitViewController = columnLayoutSplitViewControllers.split
+				contentSplitViewController = columnLayoutSplitViewControllers.content
+			}
 		}
+		isShowingSubscriptions = showsSubscriptions
 		splitViewController = newSplitViewController
 		timelineLayout = layout
 		if window.contentViewController !== mainWindowContentViewController {
@@ -1470,6 +1510,8 @@ private extension MainWindowController {
 
 		if let firstResponderView, firstResponderView.window === window {
 			window.makeFirstResponder(firstResponderView)
+		} else if isShowingSubscriptions {
+			sidebarViewController.focus()
 		} else {
 			currentTimelineViewController?.focus()
 		}
@@ -1528,6 +1570,63 @@ private extension MainWindowController {
 		splitViewController.splitViewItems = [sidebarItem, timelineItem, detailItem]
 		sidebar.splitViewItem = sidebarItem
 		return splitViewController
+	}
+
+	/// Wireloom: the sidebar and, beside it, the Subscriptions view in place of the timeline and the article view.
+	func makeSubscriptionsSplitViewController(sidebar: SidebarViewController, subscriptions: NSViewController) -> NSSplitViewController {
+		let splitViewController = makeEmptySplitViewController(isVertical: true)
+
+		let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
+		sidebarItem.holdingPriority = NSLayoutConstraint.Priority(Self.sidebarHoldingPriority)
+
+		let subscriptionsItem = NSSplitViewItem(viewController: subscriptions)
+		subscriptionsItem.minimumThickness = CGFloat(Self.detailViewMinimumWidth)
+		if #available(macOS 26.0, *) {
+			subscriptionsItem.automaticallyAdjustsSafeAreaInsets = true
+		} else {
+			subscriptionsItem.titlebarSeparatorStyle = .line
+		}
+
+		splitViewController.splitViewItems = [sidebarItem, subscriptionsItem]
+		sidebar.splitViewItem = sidebarItem
+		return splitViewController
+	}
+
+	/// Wireloom: true when the Subscriptions entry is the sidebar’s only selection and no search is showing.
+	var shouldShowSubscriptions: Bool {
+		guard timelineSourceMode == .regular, let selectedObjects = selectedObjectsInSidebar(), selectedObjects.count == 1 else {
+			return false
+		}
+		return SmartFeedsController.shared.isSubscriptions(selectedObjects.first)
+	}
+
+	/// Wireloom: puts the Subscriptions view in place of the timeline and the article view, or puts them back.
+	/// The split views are rebuilt around the same panes, so the timeline, the article view and their split positions return as they were.
+	func updateSubscriptionsPane() {
+		guard shouldShowSubscriptions != isShowingSubscriptions else {
+			return
+		}
+		installSplitViewController(for: timelineLayout)
+		currentSearchField?.isEnabled = !isShowingSubscriptions
+		makeToolbarValidate()
+	}
+
+	/// Wireloom: commands for the timeline and the article view, which are not in the window while the Subscriptions view is.
+	static func isTimelineOrDetailAction(_ action: Selector?) -> Bool {
+		switch action {
+		case #selector(markAllAsRead(_:)),
+			 #selector(toggleReadArticlesFilter(_:)),
+			 #selector(cleanUp(_:)),
+			 #selector(sortArticlesByField(_:)),
+			 #selector(sortArticlesAscending(_:)),
+			 #selector(sortArticlesDescending(_:)),
+			 #selector(navigateToTimeline(_:)),
+			 #selector(navigateToDetail(_:)),
+			 #selector(moveFocusToSearchField(_:)):
+			true
+		default:
+			false
+		}
 	}
 
 	/// Returns the outer split (sidebar and content) and the content split (timeline above detail) it contains.
@@ -1650,6 +1749,16 @@ private extension MainWindowController {
 		let previousSidebarWidth = rememberedStandardLayoutWidths.count == 3 ? rememberedStandardLayoutWidths[0] : 0
 		let sidebarWidth = isSidebarHidden ? previousSidebarWidth : Int(floor(visibleSidebarWidth))
 
+		// Wireloom: with the Subscriptions view showing, only the sidebar width is live. The timeline and article view geometry is kept for their return.
+		if isShowingSubscriptions {
+			if rememberedStandardLayoutWidths.count == 3 {
+				rememberedStandardLayoutWidths[0] = sidebarWidth
+			} else {
+				rememberedStandardLayoutWidths = [sidebarWidth, 0, 0]
+			}
+			return
+		}
+
 		switch timelineLayout {
 		case .standard:
 			guard splitView.arrangedSubviews.count == 3 else {
@@ -1680,6 +1789,14 @@ private extension MainWindowController {
 			return
 		}
 		let widths = rememberedStandardLayoutWidths
+
+		// Wireloom: with the Subscriptions view showing, there is only the sidebar divider.
+		if isShowingSubscriptions {
+			if widths.count == 3 && widths[0] > 0 {
+				splitView.setPosition(CGFloat(widths[0]), ofDividerAt: 0)
+			}
+			return
+		}
 
 		switch timelineLayout {
 		case .standard:
@@ -2147,7 +2264,9 @@ private extension MainWindowController {
 
 		if let displayNameProvider = currentFeedOrFolder as? DisplayNameProvider {
 			window?.title = displayNameProvider.nameForDisplay
-			if let unreadCountProvider = currentFeedOrFolder as? UnreadCountProvider {
+			if SmartFeedsController.shared.isSubscriptions(currentFeedOrFolder) {
+				window?.subtitle = "" // Wireloom: Subscriptions lists no articles
+			} else if let unreadCountProvider = currentFeedOrFolder as? UnreadCountProvider {
 				setSubtitle(unreadCountProvider.unreadCount)
 			}
 		}

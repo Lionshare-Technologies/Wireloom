@@ -495,6 +495,23 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="xbe-2a-mp4"/>
+                            <menuItem title="Stories" id="wGS-tM-i01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="gotoStories:" target="-1" id="wGS-tA-c01"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Coverage Gaps" id="wGC-gM-i01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="gotoCoverageGaps:" target="-1" id="wGC-gA-c01"/>
+                                </connections>
+                            </menuItem>
+                            <menuItem title="Starred" keyEquivalent="3" id="ZRx-me-QXO">
+                                <connections>
+                                    <action selector="gotoStarred:" target="-1" id="p7p-rP-Ezb"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Today" keyEquivalent="1" id="L20-jv-7c9">
                                 <connections>
                                     <action selector="gotoToday:" target="-1" id="GyO-dW-XCy"/>
@@ -505,9 +522,10 @@
                                     <action selector="gotoAllUnread:" target="-1" id="xGb-dU-hH7"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Starred" keyEquivalent="3" id="ZRx-me-QXO">
+                            <menuItem title="Subscriptions" id="wGS-bM-i01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
-                                    <action selector="gotoStarred:" target="-1" id="p7p-rP-Ezb"/>
+                                    <action selector="gotoSubscriptions:" target="-1" id="wGS-bA-c01"/>
                                 </connections>
                             </menuItem>
                         </items>

@@ -141,7 +141,10 @@ extension Notification.Name {
 	// MARK: State Restoration
 
 	func restoreState(from state: SidebarWindowState?) {
-		guard let state else { return }
+		guard let state else {
+			selectDefaultSmartFeedIfNothingSelected()
+			return
+		}
 
 		let containerIdentifiers = state.expandedContainers.compactMap( { ContainerIdentifier(userInfo: $0) })
 		expandedTable = Set(containerIdentifiers)
@@ -171,6 +174,18 @@ extension Notification.Name {
 		focus()
 
 		isReadFiltered = state.isReadFiltered
+
+		// Wireloom: nothing restored, as when the selection was a smart feed that is now hidden.
+		selectDefaultSmartFeedIfNothingSelected()
+	}
+
+	/// Wireloom: selects Stories, or else the first shown smart feed that lists articles, when nothing is selected.
+	/// Used at first launch and when the restored selection is no longer in the sidebar.
+	func selectDefaultSmartFeedIfNothingSelected() {
+		guard selectedNodes.isEmpty, let defaultSelection = SmartFeedsController.shared.defaultSelection else {
+			return
+		}
+		selectFeed(defaultSelection)
 	}
 
 	// MARK: - Notifications
@@ -329,6 +344,16 @@ extension Notification.Name {
 		Browser.open(homePageURL, invertPreference: NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false)
 	}
 
+	@IBAction func gotoStories(_ sender: Any?) {
+		selectFeed(SmartFeedsController.shared.storiesFeed)
+		focus()
+	}
+
+	@IBAction func gotoCoverageGaps(_ sender: Any?) {
+		selectFeed(SmartFeedsController.shared.coverageGapsFeed)
+		focus()
+	}
+
 	@IBAction func gotoToday(_ sender: Any?) {
 		selectFeed(SmartFeedsController.shared.todayFeed)
 		focus()
@@ -341,6 +366,11 @@ extension Notification.Name {
 
 	@IBAction func gotoStarred(_ sender: Any?) {
 		selectFeed(SmartFeedsController.shared.starredFeed)
+		focus()
+	}
+
+	@IBAction func gotoSubscriptions(_ sender: Any?) {
+		selectFeed(SmartFeedsController.shared.subscriptionsItem)
 		focus()
 	}
 
@@ -645,12 +675,18 @@ extension SidebarViewController: NSUserInterfaceValidations {
 	/// Whether the smart feed that a Go menu action selects is shown in the sidebar. Nil for other actions.
 	static func smartFeedIsShown(forGoToAction action: Selector?) -> Bool? {
 		switch action {
+		case #selector(gotoStories(_:)):
+			StorySettings.showStoriesFeed
+		case #selector(gotoCoverageGaps(_:)):
+			StorySettings.showCoverageGapsFeed
+		case #selector(gotoStarred(_:)):
+			AppDefaults.showStarredFeed
 		case #selector(gotoToday(_:)):
 			AppDefaults.showTodayFeed
 		case #selector(gotoAllUnread(_:)):
 			AppDefaults.showUnreadFeed
-		case #selector(gotoStarred(_:)):
-			AppDefaults.showStarredFeed
+		case #selector(gotoSubscriptions(_:)):
+			true
 		default:
 			nil
 		}

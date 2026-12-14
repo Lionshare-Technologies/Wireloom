@@ -18,11 +18,12 @@ struct SidebarSettingsView: View {
 				Toggle(String(localized: "Show Feed Icons", comment: "Show Feed Icons"), isOn: Binding(get: { model.showFeedIcons }, set: { AppDefaults.sidebarShowsIcons = $0 }))
 			}
 			Section(String(localized: "Smart Feeds", comment: "Smart Feeds group title")) {
+				// Wireloom: in sidebar order.
+				Toggle(String(localized: "Show Stories", comment: "Setting that shows the Stories smart feed in the sidebar"), isOn: Binding(get: { model.showStories }, set: { StorySettings.showStoriesFeed = $0 }))
+				Toggle(String(localized: "Show Coverage Gaps", comment: "Setting that shows the Coverage Gaps smart feed in the sidebar"), isOn: Binding(get: { model.showCoverageGaps }, set: { StorySettings.showCoverageGapsFeed = $0 }))
+				Toggle(String(localized: "Show Starred", comment: "Show Starred"), isOn: Binding(get: { model.showStarred }, set: { AppDefaults.showStarredFeed = $0 }))
 				Toggle(String(localized: "Show Today", comment: "Show Today"), isOn: Binding(get: { model.showToday }, set: { AppDefaults.showTodayFeed = $0 }))
 				Toggle(String(localized: "Show All Unread", comment: "Show All Unread"), isOn: Binding(get: { model.showAllUnread }, set: { AppDefaults.showUnreadFeed = $0 }))
-				Toggle(String(localized: "Show Starred", comment: "Show Starred"), isOn: Binding(get: { model.showStarred }, set: { AppDefaults.showStarredFeed = $0 }))
-				Toggle(String(localized: "Show Stories", comment: "Setting that shows the Stories smart feed in the sidebar"), isOn: Binding(get: { model.showStories }, set: { StorySettings.showStoriesFeed = $0 })) // Wireloom
-				Toggle(String(localized: "Show Coverage Gaps", comment: "Setting that shows the Coverage Gaps smart feed in the sidebar"), isOn: Binding(get: { model.showCoverageGaps }, set: { StorySettings.showCoverageGapsFeed = $0 })) // Wireloom
 			}
 		}
 		.settingsAccentTint()

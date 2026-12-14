@@ -73,7 +73,8 @@ enum SummarySourceRowState: Hashable, Sendable {
 	case reading
 	/// Read in full. Shows a checkmark while reading; nothing in the card.
 	case read
-	/// Its feed excerpt was used: "Excerpt only".
+	/// Its feed excerpt was used: "Excerpt only", or "Feed text" when the
+	/// summary works only from feed text (`SummarySourceRow.isFromFeedTextOnly`).
 	case excerptOnly
 	/// Left out: "Not read".
 	case notRead
@@ -107,6 +108,10 @@ struct SummarySourceRow: Hashable, Sendable, Identifiable {
 	/// The article being read: its row shows "This article" instead of a chevron.
 	let isCurrentArticle: Bool
 	var state: SummarySourceRowState
+	/// The summary was, or is being, written only from feed text because Use
+	/// Reader View Text is off: its `.excerptOnly` reads "Feed text", not
+	/// "Excerpt only", since no page was meant to be read.
+	var isFromFeedTextOnly = false
 
 	/// Left, Center or Right; nil when unlabelled.
 	var side: CoverageSide? {

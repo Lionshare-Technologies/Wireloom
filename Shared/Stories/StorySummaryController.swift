@@ -326,6 +326,34 @@ import StorySummarizer
 	var canOfferReaderViewText: Bool {
 		!StorySummarySettings.usesReaderViewText
 	}
+
+	// MARK: - Hiding the limited-text warning (PrePublishDesign 5.2)
+
+	/// Just This One: hides the "Limited source text." warning for this
+	/// article or story only, and keeps it hidden. The panel refreshes at once.
+	func hideLimitedSourceTextWarning(for target: SummaryTarget) {
+		StorySummarySettings.hideLimitedSourceTextWarning(for: target)
+		postSummaryDidChange()
+	}
+
+	/// Just This One in the AI Summary panel, for the scope shown.
+	func hideLimitedSourceTextWarning(scope: SummaryScope, article: Article) {
+		guard let summaryTarget = target(for: scope, article: article) else {
+			return
+		}
+		hideLimitedSourceTextWarning(for: summaryTarget)
+	}
+
+	/// Just This One in the Coverage Gap panel's AI section: hides it for the
+	/// article's story, in this section and in the AI Summary panel's Story scope.
+	func hideCoverageGapLimitedSourceTextWarning(article: Article) {
+		hideLimitedSourceTextWarning(scope: .story, article: article)
+	}
+
+	/// For All Articles and Stories: turns Warn About Limited Source Text off.
+	func hideLimitedSourceTextWarningEverywhere() {
+		StorySummarySettings.warnsAboutLimitedSourceText = false
+	}
 }
 
 // MARK: - Coverage Gap comparison
@@ -515,8 +543,12 @@ private extension StorySummaryController {
 			}
 		}
 
-		let rows = plan.articles.map { row(for: $0, plan: plan, state: .waiting) }
 		let pageLoading = SummarySourceReader.shared.pageLoading
+		let rows = plan.articles.map { summaryArticle in
+			var sourceRow = self.row(for: summaryArticle, plan: plan, state: .waiting)
+			sourceRow.isFromFeedTextOnly = pageLoading == .feedTextOnly
+			return sourceRow
+		}
 		jobs[target] = Job(id: UUID(), provider: provider, isOnDeviceByRequest: isOnDeviceByRequest, loadsPages: pageLoading.loadsPages, rows: rows)
 		guard let jobID = jobs[target]?.id else {
 			return
@@ -891,7 +923,9 @@ private extension StorySummaryController {
 				lookUpStoredSummary(for: target)
 				return .checking
 			case .some(.record(let record)):
-				return .done(articleDisplay(for: record, article: article, isNew: newlyWritten.contains(target)))
+				var display = articleDisplay(for: record, article: article, isNew: newlyWritten.contains(target))
+				display.incompleteDataWarning = visibleWarning(display.incompleteDataWarning, for: target)
+				return .done(display)
 			case .some(.absent):
 				break
 			}
@@ -901,7 +935,9 @@ private extension StorySummaryController {
 				lookUpStoredSummary(for: target)
 				return .checking
 			case .some(.record(let record)):
-				return .done(storyDisplay(for: record, story: story, currentArticleKey: currentArticleKey, isNew: newlyWritten.contains(target)))
+				var display = storyDisplay(for: record, story: story, currentArticleKey: currentArticleKey, isNew: newlyWritten.contains(target))
+				display.incompleteDataWarning = visibleWarning(display.incompleteDataWarning, for: target)
+				return .done(display)
 			case .some(.absent):
 				break
 			}
@@ -911,8 +947,17 @@ private extension StorySummaryController {
 			return .failed(unavailable)
 		}
 		var idle = idleState(for: scope, story: story, stopNote: stopNotes[target])
-		idle.incompleteDataWarning = feedTextWarning(for: target, article: article, story: story)
+		idle.incompleteDataWarning = visibleWarning(feedTextWarning(for: target, article: article, story: story), for: target)
 		return .idle(idle)
+	}
+
+	/// The warning as shown: nil when Warn About Limited Source Text is off
+	/// or the user hid it for this target.
+	func visibleWarning(_ warning: SummaryIncompleteDataWarning?, for target: SummaryTarget) -> SummaryIncompleteDataWarning? {
+		guard warning != nil else {
+			return nil
+		}
+		return SummaryIncompleteDataWarning.visible(warning, warnsAboutLimitedSourceText: StorySummarySettings.warnsAboutLimitedSourceText, isHidden: StorySummarySettings.isLimitedSourceTextWarningHidden(for: target))
 	}
 
 	/// The error layout that replaces the idle state's button when the choice
@@ -951,11 +996,11 @@ private extension StorySummaryController {
 	}
 
 	/// "Limited source text." before anything is written: nil while Use
-	/// Reader View Text is on. Worked out once per target, from the feed
+	/// Reader View Text is on or Warn About Limited Source Text is off. Worked out once per target, from the feed
 	/// text already stored, with no network, and again when the story's
 	/// members change; until then the last answer, or nil.
 	func feedTextWarning(for target: SummaryTarget, article: Article, story: Story?) -> SummaryIncompleteDataWarning? {
-		guard !StorySummarySettings.usesReaderViewText else {
+		guard !StorySummarySettings.usesReaderViewText, StorySummarySettings.warnsAboutLimitedSourceText else {
 			return nil
 		}
 		let memberKeys: Set<ArticleKey> = story.map { Set($0.members.map(\.id)) } ?? [Self.articleKey(for: article)]
@@ -988,7 +1033,8 @@ private extension StorySummaryController {
 		let status = details.sources.first.flatMap { SummarySourceReadStatus(rawValue: $0.status) } ?? .read
 		let articleKey = record.articleKey
 		let rowSourceID: String = details.sources.first?.sourceID ?? Self.sourceID(for: article)
-		let articleRow = SummarySourceRow(id: articleKey, sourceName: article.feed?.nameForDisplay ?? "", leanPosition: Self.position(forSourceID: rowSourceID), isCurrentArticle: true, state: SummarySourceRowState(status))
+		var articleRow = SummarySourceRow(id: articleKey, sourceName: article.feed?.nameForDisplay ?? "", leanPosition: Self.position(forSourceID: rowSourceID), isCurrentArticle: true, state: SummarySourceRowState(status))
+		articleRow.isFromFeedTextOnly = details.usedFeedTextOnly
 
 		var notices = [SummaryNotice]()
 		if SummaryFreshness.articleWasUpdated(articleDateModified: article.dateModified, since: record.dateCreated) {
@@ -1030,7 +1076,7 @@ private extension StorySummaryController {
 		}
 
 		let details = record.details
-		let rows = details.sources.map { sourceRow(for: $0, currentArticleKey: currentArticleKey) }
+		let rows = details.sources.map { sourceRow(for: $0, currentArticleKey: currentArticleKey, isFromFeedTextOnly: details.usedFeedTextOnly) }
 		notices.append(contentsOf: Self.partialNotices(for: details, rows: rows))
 		let readCount = rows.count(where: { $0.state == .read })
 		let excerptCount = rows.count(where: { $0.state == .excerptOnly })
@@ -1068,12 +1114,14 @@ private extension StorySummaryController {
 		return notices
 	}
 
-	func sourceRow(for source: SummarySourceStatusRecord, currentArticleKey: ArticleKey) -> SummarySourceRow {
+	func sourceRow(for source: SummarySourceStatusRecord, currentArticleKey: ArticleKey, isFromFeedTextOnly: Bool) -> SummarySourceRow {
 		let status = SummarySourceReadStatus(rawValue: source.status) ?? .notRead
 		let articleKey = source.articleKey
 		let sourceID = source.sourceID ?? ""
 		let name = Self.sourceName(forSourceID: sourceID, accountID: articleKey.accountID) ?? URL(string: sourceID)?.host() ?? sourceID
-		return SummarySourceRow(id: articleKey, sourceName: name, leanPosition: Self.position(forSourceID: sourceID), isCurrentArticle: articleKey == currentArticleKey, state: SummarySourceRowState(status))
+		var row = SummarySourceRow(id: articleKey, sourceName: name, leanPosition: Self.position(forSourceID: sourceID), isCurrentArticle: articleKey == currentArticleKey, state: SummarySourceRowState(status))
+		row.isFromFeedTextOnly = isFromFeedTextOnly
+		return row
 	}
 }
 

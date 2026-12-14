@@ -11,6 +11,7 @@
 
 import Foundation
 import Testing
+import StoryKit
 
 @testable import NetNewsWire
 
@@ -40,6 +41,51 @@ import Testing
 		#expect(story == SummaryIncompleteDataWarning(shortSourceCount: 2, totalSourceCount: 3, isArticleScope: false))
 		#expect(SummaryIncompleteDataWarning(textLengths: [600, 2_400], isArticleScope: false) == nil)
 		#expect(SummaryIncompleteDataWarning(textLengths: [599], isArticleScope: true) != nil)
+	}
+
+	// MARK: - Hiding the warning
+
+	@Test func warningHiddenWhenTurnedOffOrHiddenForTheTarget() {
+		let warning = SummaryIncompleteDataWarning(shortSourceCount: 2, totalSourceCount: 5, isArticleScope: false)
+		#expect(SummaryIncompleteDataWarning.visible(warning, warnsAboutLimitedSourceText: true, isHidden: false) == warning)
+		#expect(SummaryIncompleteDataWarning.visible(warning, warnsAboutLimitedSourceText: false, isHidden: false) == nil)
+		#expect(SummaryIncompleteDataWarning.visible(warning, warnsAboutLimitedSourceText: true, isHidden: true) == nil)
+		#expect(SummaryIncompleteDataWarning.visible(nil, warnsAboutLimitedSourceText: true, isHidden: false) == nil)
+	}
+
+	@Test func hiddenWarningsKeepTheMostRecent() {
+		var hidden = HiddenLimitedSourceTextWarnings(capacity: 3)
+		for key in ["a", "b", "c"] {
+			hidden.insert(key)
+		}
+		#expect(hidden.keys == ["a", "b", "c"])
+
+		// Hiding again moves it to the most recent, without a duplicate.
+		hidden.insert("a")
+		#expect(hidden.keys == ["b", "c", "a"])
+
+		// Past the cap, the oldest goes.
+		hidden.insert("d")
+		#expect(hidden.keys == ["c", "a", "d"])
+		#expect(!hidden.contains("b"))
+		#expect(hidden.contains("d"))
+	}
+
+	@Test func hiddenWarningsAreCappedWhenRead() {
+		let stored = (0..<600).map { "story\t\($0)" }
+		let hidden = HiddenLimitedSourceTextWarnings(keys: stored)
+		#expect(HiddenLimitedSourceTextWarnings.defaultCapacity == 500)
+		#expect(hidden.keys.count == 500)
+		#expect(hidden.keys.first == "story\t100")
+		#expect(hidden.contains("story\t599"))
+		#expect(!hidden.contains("story\t99"))
+	}
+
+	@Test func hiddenWarningKeysDifferByTarget() {
+		let article = SummaryTarget.article(ArticleKey(accountID: "account", articleID: "story-1"))
+		let story = SummaryTarget.story("story-1")
+		#expect(article.hiddenWarningKey != story.hiddenWarningKey)
+		#expect(story.hiddenWarningKey == SummaryTarget.story("story-1").hiddenWarningKey)
 	}
 
 	// MARK: - Notices
@@ -81,6 +127,15 @@ import Testing
 		#expect(StorySummaryStrings.useReaderViewTextButtonTitle == "Use Reader View Text…")
 	}
 
+	@Test func hideWarningText() {
+		#expect(StorySummaryStrings.hideWarningAccessibilityLabel == "Hide warning")
+		#expect(StorySummaryStrings.hideWarningPopoverText == "Hide this warning?")
+		#expect(StorySummaryStrings.hideWarningJustThisOneTitle == "Just This One")
+		#expect(StorySummaryStrings.hideWarningEverywhereTitle == "For All Articles and Stories")
+		#expect(StorySummaryStrings.limitedSourceTextWarningSettingLabel == "Warn About Limited Source Text")
+		#expect(StorySummaryStrings.limitedSourceTextWarningSettingFooter == "Shows a warning in AI Summary and Coverage Gap analysis when a feed carries too little text.")
+	}
+
 	@Test func disclaimerNamesWhereTheTextGoes() {
 		let first = "Wireloom will load each article’s web page on this device and use its full text to write AI Summaries and Coverage Gap analysis, instead of only the text in the feed."
 		let rest = "\n\nSome publishers’ terms of service do not allow their pages to be read or processed by automated tools or AI. Turning this on could violate the terms of service of some of your feeds. You are responsible for checking the terms of the sources you subscribe to.\n\nYou can turn this off at any time in Settings > Stories."
@@ -91,6 +146,20 @@ import Testing
 		#expect(StorySummaryStrings.readerViewTextDisclaimerMessage(for: .privateCloudCompute) == first + " That text is sent to Apple’s Private Cloud Compute." + rest)
 		#expect(StorySummaryStrings.readerViewTextDisclaimerCancelTitle == "Cancel")
 		#expect(StorySummaryStrings.readerViewTextDisclaimerAcceptTitle == "I Understand, Turn On")
+	}
+
+	@Test func sourceRowReadsFeedTextInFeedTextOnlyMode() {
+		let key = ArticleKey(accountID: "account", articleID: "article")
+		var row = SummarySourceRow(id: key, sourceName: "Meridian Post", leanPosition: nil, isCurrentArticle: false, state: .excerptOnly)
+		#expect(StorySummaryStrings.text(for: row) == "Excerpt only")
+
+		row.isFromFeedTextOnly = true
+		#expect(StorySummaryStrings.text(for: row) == "Feed text")
+		#expect(StorySummaryStrings.readingRowAccessibilityValue(row) == "Feed text")
+		#expect(StorySummaryStrings.sourceRowAccessibilityLabel(row).contains("feed text"))
+
+		row.state = .notRead
+		#expect(StorySummaryStrings.text(for: row) == "Not read")
 	}
 
 	@Test func storyAttributionFromFeedTextOnly() {

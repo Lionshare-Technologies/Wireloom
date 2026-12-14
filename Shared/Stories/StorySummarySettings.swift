@@ -6,7 +6,8 @@
 //  Private Cloud Compute, Claude or Disabled), whether a press on the
 //  toolbar's Summarize button starts at once, the two Claude models, the
 //  Reading Limits, the one-time confirmation for upgraded Claude users, Use
-//  Reader View Text, and the user's Anthropic API key, which is kept in the
+//  Reader View Text, Warn About Limited Source Text and the warnings hidden
+//  one at a time, and the user's Anthropic API key, which is kept in the
 //  keychain. The words the settings show are in `StorySummaryStrings`.
 //
 
@@ -26,6 +27,12 @@ extension Notification.Name {
 	/// screens can update their switch. Read the new value from
 	/// `StorySummarySettings.usesReaderViewText`.
 	static let StorySummaryReaderViewTextDidChange = Notification.Name("StorySummaryReaderViewTextDidChange")
+
+	/// Posted on the main actor when Warn About Limited Source Text is turned
+	/// on or off, after `StorySummaryDidChange` has been scheduled, so
+	/// settings screens can update their switch. Read the new value from
+	/// `StorySummarySettings.warnsAboutLimitedSourceText`.
+	static let StorySummaryLimitedSourceTextWarningDidChange = Notification.Name("StorySummaryLimitedSourceTextWarningDidChange")
 }
 
 @MainActor enum StorySummarySettings {
@@ -47,6 +54,10 @@ extension Notification.Name {
 	private static let confirmationSettled = "settled"
 	private static let usesReaderViewTextKey = "storySummaryUsesReaderViewText"
 	private static let readerViewTextConsentDateKey = "storySummaryReaderViewTextConsentDate"
+	private static let warnsAboutLimitedSourceTextKey = "storySummaryWarnsAboutLimitedSourceText"
+	private static let hiddenLimitedSourceTextWarningsKey = "storySummaryHiddenLimitedSourceTextWarnings"
+	/// Read from user defaults on first use.
+	private static var cachedHiddenLimitedSourceTextWarnings: HiddenLimitedSourceTextWarnings?
 
 	// MARK: Choice
 
@@ -234,6 +245,43 @@ extension Notification.Name {
 		UserDefaults.standard.set(false, forKey: usesReaderViewTextKey)
 		readerViewTextDidChange()
 	}
+
+	// MARK: Warn About Limited Source Text
+
+	/// "Warn About Limited Source Text" (design 5.2). On by default. When
+	/// off, no "Limited source text." warning is shown anywhere: article,
+	/// story or Coverage Gap. Turned off by the warning's For All Articles and
+	/// Stories, and back on only here. It does not change whether Use Reader
+	/// View Text… can be offered.
+	static var warnsAboutLimitedSourceText: Bool {
+		get {
+			UserDefaults.standard.object(forKey: warnsAboutLimitedSourceTextKey) as? Bool ?? true
+		}
+		set {
+			guard newValue != warnsAboutLimitedSourceText else {
+				return
+			}
+			UserDefaults.standard.set(newValue, forKey: warnsAboutLimitedSourceTextKey)
+			StorySummaryController.shared.settingsDidChange()
+			NotificationCenter.default.post(name: .StorySummaryLimitedSourceTextWarningDidChange, object: nil)
+		}
+	}
+
+	/// Whether the user hid the warning for this article or story with Just This One.
+	static func isLimitedSourceTextWarningHidden(for target: SummaryTarget) -> Bool {
+		hiddenLimitedSourceTextWarnings.contains(target.hiddenWarningKey)
+	}
+
+	/// Just This One: hides the warning for this article or story, and keeps
+	/// it hidden. Only the most recent 500 are remembered. Posts nothing:
+	/// call through `StorySummaryController.hideLimitedSourceTextWarning(for:)`,
+	/// which refreshes the panel.
+	static func hideLimitedSourceTextWarning(for target: SummaryTarget) {
+		var hidden = hiddenLimitedSourceTextWarnings
+		hidden.insert(target.hiddenWarningKey)
+		cachedHiddenLimitedSourceTextWarnings = hidden
+		UserDefaults.standard.set(hidden.keys, forKey: hiddenLimitedSourceTextWarningsKey)
+	}
 }
 
 private extension StorySummarySettings {
@@ -259,6 +307,16 @@ private extension StorySummarySettings {
 		}
 		let wasClaudeWithKey = storedOrDefaultChoice == .claude && StorySummaryAPIKey.exists
 		defaults.set(wasClaudeWithKey ? confirmationPending : confirmationSettled, forKey: fullTextConfirmationKey)
+	}
+
+	static var hiddenLimitedSourceTextWarnings: HiddenLimitedSourceTextWarnings {
+		if let cachedHiddenLimitedSourceTextWarnings {
+			return cachedHiddenLimitedSourceTextWarnings
+		}
+		let keys = UserDefaults.standard.stringArray(forKey: hiddenLimitedSourceTextWarningsKey) ?? []
+		let hidden = HiddenLimitedSourceTextWarnings(keys: keys)
+		cachedHiddenLimitedSourceTextWarnings = hidden
+		return hidden
 	}
 
 	static func readerViewTextDidChange() {

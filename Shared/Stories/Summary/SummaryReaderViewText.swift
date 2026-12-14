@@ -11,6 +11,7 @@
 //
 
 import Foundation
+import StoryKit
 import StorySummarizer
 
 /// "Limited source text.": Use Reader View Text is off and the feed text of at
@@ -53,6 +54,62 @@ extension SummaryIncompleteDataWarning {
 			return nil
 		}
 		self.init(shortSourceCount: shortCount, totalSourceCount: totalCount, isArticleScope: isArticleScope)
+	}
+}
+
+extension SummaryIncompleteDataWarning {
+
+	/// The warning as shown: nil when Warn About Limited Source Text is off,
+	/// or when the user hid it for this article or story (Just This One).
+	static func visible(_ warning: SummaryIncompleteDataWarning?, warnsAboutLimitedSourceText: Bool, isHidden: Bool) -> SummaryIncompleteDataWarning? {
+		guard warnsAboutLimitedSourceText, !isHidden else {
+			return nil
+		}
+		return warning
+	}
+}
+
+/// The articles and stories whose "Limited source text." warning the user
+/// hid with Just This One (design 5.2), as keys, oldest first. Only the most
+/// recent `capacity` are kept, so the list stays small in user defaults.
+struct HiddenLimitedSourceTextWarnings: Hashable, Sendable {
+
+	static let defaultCapacity = 500
+
+	let capacity: Int
+	private(set) var keys: [String]
+
+	init(keys: [String] = [], capacity: Int = Self.defaultCapacity) {
+		self.capacity = max(capacity, 0)
+		self.keys = Array(keys.suffix(self.capacity))
+	}
+
+	func contains(_ key: String) -> Bool {
+		keys.contains(key)
+	}
+
+	/// Adds `key` as the most recent, moving it there if it is already
+	/// listed, and drops the oldest beyond `capacity`.
+	mutating func insert(_ key: String) {
+		keys.removeAll { $0 == key }
+		keys.append(key)
+		if keys.count > capacity {
+			keys.removeFirst(keys.count - capacity)
+		}
+	}
+}
+
+extension SummaryTarget {
+
+	/// The key under which this target's warning is hidden. The Coverage Gap
+	/// section of a story uses the story's key.
+	var hiddenWarningKey: String {
+		switch self {
+		case .article(let articleKey):
+			"article\t\(articleKey.accountID)\t\(articleKey.articleID)"
+		case .story(let storyID):
+			"story\t\(storyID)"
+		}
 	}
 }
 

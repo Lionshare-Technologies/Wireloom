@@ -1,0 +1,285 @@
+//
+//  SourceCatalogTests.swift
+//  NetNewsWireTests
+//
+//  The bundled source catalog (Shared/Stories/SourceCatalog.json), its
+//  lookups and URL normalising, and the source picker's model: Balanced
+//  Start, already-subscribed matching and coverage of the selection.
+//  See Technotes/SourceCatalog.md.
+//
+
+import Foundation
+import Testing
+import StoryKit
+
+@testable import NetNewsWire
+
+@MainActor struct SourceCatalogTests {
+
+	// MARK: - The bundled catalog
+
+	@Test func bundledCatalogDecodes() throws {
+		let catalog = try bundledCatalog()
+		#expect(catalog.version == 1)
+		#expect(catalog.sources.count >= 100)
+	}
+
+	@Test func everySourceHasExactlyOneDefaultFeed() throws {
+		for source in try bundledCatalog().sources {
+			#expect(source.feeds.filter(\.isDefault).count == 1, "\(source.id)")
+			#expect((1...4).contains(source.feeds.count), "\(source.id)")
+		}
+	}
+
+	@Test func noDuplicateIDsOrFeedURLs() throws {
+		let sources = try bundledCatalog().sources
+		let ids = sources.map(\.id)
+		#expect(Set(ids).count == ids.count)
+		let feedURLs = sources.flatMap { $0.feeds.map { SourceCatalog.normalizedURLString($0.url) } }
+		#expect(Set(feedURLs).count == feedURLs.count)
+	}
+
+	@Test func everyCategoryIsInTheFixedList() throws {
+		// Read the raw JSON too, so a category the enum does not know fails here
+		// rather than only emptying the catalog.
+		let data = try bundledCatalogData()
+		let json = try JSONSerialization.jsonObject(with: data)
+		let object = try #require(json as? [String: Any])
+		let sources = try #require(object["sources"] as? [[String: Any]])
+		let names = Set(SourceCatalogCategory.allCases.map(\.rawValue))
+		for source in sources {
+			let category = try #require(source["category"] as? String)
+			#expect(names.contains(category), "\(category)")
+		}
+		#expect(SourceCatalogCategory.allCases.map(\.rawValue) == ["National", "World", "Politics", "Business", "Technology", "Science & Health", "Local & Regional", "Opinion & Analysis"])
+	}
+
+	@Test func sourcesAreSortedByCategoryThenName() throws {
+		let sources = try bundledCatalog().sources
+		let order = SourceCatalogCategory.allCases
+		for (earlier, later) in zip(sources, sources.dropFirst()) {
+			let earlierIndex = try #require(order.firstIndex(of: earlier.category))
+			let laterIndex = try #require(order.firstIndex(of: later.category))
+			#expect(earlierIndex <= laterIndex, "\(earlier.id) before \(later.id)")
+			if earlierIndex == laterIndex {
+				#expect(earlier.name.localizedCaseInsensitiveCompare(later.name) != .orderedDescending, "\(earlier.id) before \(later.id)")
+			}
+		}
+	}
+
+	@Test func feedsArePublishersOwnHTTPSAddresses() throws {
+		for source in try bundledCatalog().sources {
+			for feed in source.feeds {
+				let url = try #require(URL(string: feed.url), "\(feed.url)")
+				#expect(url.scheme == "https", "\(feed.url)")
+				let host = try #require(url.host()).lowercased()
+				#expect(!host.hasSuffix("openrss.org"), "\(feed.url)")
+				#expect(!host.hasSuffix("rss.app"), "\(feed.url)")
+				#expect(!host.hasSuffix("news.google.com"), "\(feed.url)")
+			}
+		}
+	}
+
+	@Test func leanComesFromTheLeanTableByDomain() throws {
+		let catalog = try bundledCatalog()
+		let suggestions = try #require(SourceLeanSuggestions.bundled())
+		let model = SourceSelectionModel(catalog: catalog, suggestions: suggestions, existing: .none)
+		let nyt = try #require(model.items.first { $0.source.domain == "nytimes.com" })
+		#expect(nyt.suggestedLean == .leanLeft)
+		let bbc = try #require(model.items.first { $0.source.domain == "bbc.com" })
+		#expect(bbc.suggestedLean == .center)
+		// Every position has at least two National or World sources, so Balanced Start can fill it.
+		for position in LeanScalePosition.allCases {
+			let count = model.items.filter { $0.suggestedLean == position && SourceSelectionModel.balancedStartCategories.contains($0.source.category) }.count
+			#expect(count >= 2, "\(position)")
+		}
+	}
+
+	// MARK: - Lookup and URLs
+
+	@Test func lookupByDomainAndFeedURL() {
+		let catalog = fixtureCatalog()
+		#expect(catalog.source(forDomain: "www.left-one.example")?.id == "left-one")
+		#expect(catalog.source(forDomain: "feeds.left-one.example")?.id == "left-one")
+		#expect(catalog.source(forDomain: "example") == nil)
+		#expect(catalog.source(forFeedURL: "http://WWW.left-one.example/feed")?.id == "left-one")
+		#expect(catalog.source(forFeedURL: "https://left-one.example/world/feed/")?.id == "left-one")
+		#expect(catalog.source(forFeedURL: "https://left-one.example/other") == nil)
+	}
+
+	@Test func normalizedURLStrings() {
+		#expect(SourceCatalog.normalizedURLString("HTTP://www.Example.com/feed/") == "example.com/feed")
+		#expect(SourceCatalog.normalizedURLString("https://example.com/feed") == "example.com/feed")
+		#expect(SourceCatalog.normalizedURLString("https://example.com/feed#top") == "example.com/feed")
+		#expect(SourceCatalog.normalizedURLString("https://example.com/rss?id=1") == "example.com/rss?id=1")
+		#expect(SourceCatalog.normalizedURLString("https://example.com/rss?id=1") != SourceCatalog.normalizedURLString("https://example.com/rss?id=2"))
+		#expect(SourceCatalog.normalizedURLString("https://example.com/Feed") != SourceCatalog.normalizedURLString("https://example.com/feed"))
+		#expect(SourceCatalog.host("news.example.com", isWithinDomain: "example.com"))
+		#expect(SourceCatalog.host("www.example.com", isWithinDomain: "example.com"))
+		#expect(!SourceCatalog.host("notexample.com", isWithinDomain: "example.com"))
+	}
+
+	// MARK: - Already subscribed
+
+	@Test func alreadySubscribedByFeedURLAfterNormalising() {
+		let existing = SourceExistingSubscriptions(feedURLs: ["http://www.left-one.example/feed/"], homePageURLs: [], leanLabelsBySourceID: [:])
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: existing)
+		#expect(model.item(withID: "left-one")?.isAlreadySubscribed == true)
+		#expect(model.item(withID: "left-two")?.isAlreadySubscribed == false)
+	}
+
+	@Test func alreadySubscribedByHomePageDomain() {
+		let existing = SourceExistingSubscriptions(feedURLs: ["https://feeds.elsewhere.example/x"], homePageURLs: ["https://www.center-one.example/section/"], leanLabelsBySourceID: [:])
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: existing)
+		#expect(model.item(withID: "center-one")?.isAlreadySubscribed == true)
+		#expect(model.item(withID: "center-two")?.isAlreadySubscribed == false)
+	}
+
+	@Test func alreadySubscribedSourcesCannotBeSelected() throws {
+		let existing = SourceExistingSubscriptions(feedURLs: ["https://left-one.example/feed"], homePageURLs: [], leanLabelsBySourceID: [:])
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: existing)
+		let item = try #require(model.item(withID: "left-one"))
+		model.setSelected(true, for: item)
+		#expect(model.selectedCount == 0)
+		let world = try #require(item.otherFeeds.first)
+		model.setSelected(true, feed: world, of: item)
+		#expect(model.selectedCount == 0)
+	}
+
+	// MARK: - Selection
+
+	@Test func selectingASourceSelectsItsDefaultFeed() throws {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none)
+		let item = try #require(model.item(withID: "left-one"))
+		model.toggleSelection(of: item)
+		#expect(model.selectedFeedURLs == ["https://left-one.example/feed"])
+		let world = try #require(item.otherFeeds.first)
+		model.toggleSelection(of: world, of: item)
+		#expect(model.selectedCount == 2)
+		#expect(model.selectedSourceCount == 1)
+		model.toggleSelection(of: item)
+		#expect(model.selectedCount == 0)
+	}
+
+	@Test func searchMatchesNameAndDomain() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none)
+		model.searchText = "right one"
+		#expect(model.categories.flatMap(\.items).map(\.id) == ["lean-right-one", "right-one"])
+		model.searchText = "center-two.example"
+		#expect(model.categories.flatMap(\.items).map(\.id) == ["center-two"])
+		model.searchText = ""
+		model.countryFilter = "GB"
+		#expect(model.categories.flatMap(\.items).map(\.id) == ["center-two"])
+	}
+
+	// MARK: - Balanced Start
+
+	@Test func balancedStartIsDeterministicAndSpread() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none)
+		let picks = model.balancedStartItems().map(\.id)
+		// Two per position where there are two; full text first, then National
+		// before World, then by name; Business and unlabelled sources are skipped.
+		#expect(picks == ["left-one", "left-three", "lean-left-one", "center-two", "center-one", "lean-right-full", "lean-right-one", "right-one", "right-two"])
+		#expect(SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none).balancedStartItems().map(\.id) == picks)
+
+		model.selectBalancedStart()
+		#expect(model.selectedCount == picks.count)
+		#expect(model.meetsCoverageGapMinimum)
+		#expect(model.coverageCount(at: .left) == 2)
+		#expect(model.coverageCount(at: .leanLeft) == 1)
+		#expect(model.coverageCount(at: .center) == 2)
+	}
+
+	@Test func balancedStartSkipsFollowedSources() {
+		let existing = SourceExistingSubscriptions(feedURLs: ["https://right-one.example/feed"], homePageURLs: [], leanLabelsBySourceID: [:])
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: existing)
+		let picks = model.balancedStartItems().map(\.id)
+		#expect(!picks.contains("right-one"))
+		#expect(picks.contains("right-two"))
+		#expect(picks.contains("right-three"))
+	}
+
+	// MARK: - Coverage
+
+	@Test func coverageCountsExistingFeedsAndTheSelection() throws {
+		let existingLabels = [
+			"https://mine.example/a": LeanLabel(axisID: LeanAxis.political5ID, positionID: "left"),
+			"https://mine.example/b": LeanLabel(axisID: LeanAxis.political5ID, positionID: "lean-left")
+		]
+		let existing = SourceExistingSubscriptions(feedURLs: ["https://mine.example/a", "https://mine.example/b", "https://mine.example/c"], homePageURLs: [], leanLabelsBySourceID: existingLabels)
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: existing)
+		#expect(!model.meetsCoverageGapMinimum)
+		#expect(model.coverageOfSelection.count(for: .left) == 2)
+		#expect(model.coverageOfSelection.unlabelledCount == 1)
+
+		let rightOne = try #require(model.item(withID: "right-one"))
+		let rightTwo = try #require(model.item(withID: "right-two"))
+		model.setSelected(true, for: rightOne)
+		#expect(!model.meetsCoverageGapMinimum)
+		model.setSelected(true, for: rightTwo)
+		#expect(model.meetsCoverageGapMinimum)
+		#expect(model.coverageCount(at: .right) == 2)
+	}
+}
+
+// MARK: - Fixtures
+
+private extension SourceCatalogTests {
+
+	func bundledCatalogData() throws -> Data {
+		let url = try #require(Bundle.main.url(forResource: SourceCatalog.resourceName, withExtension: "json"))
+		return try Data(contentsOf: url)
+	}
+
+	func bundledCatalog() throws -> SourceCatalog {
+		try SourceCatalog(data: bundledCatalogData())
+	}
+
+	func fixtureSource(_ id: String, _ name: String, _ category: SourceCatalogCategory, level: SourceTextLevel = .excerpt, country: String = "US", extraFeed: Bool = false) -> SourceCatalogSource {
+		var feeds = [SourceCatalogFeed(title: "Top Stories", url: "https://\(id).example/feed", isDefault: true, textLevel: level)]
+		if extraFeed {
+			feeds.append(SourceCatalogFeed(title: "World", url: "https://\(id).example/world/feed", isDefault: false, textLevel: .excerpt))
+		}
+		return SourceCatalogSource(id: id, name: name, homePageURL: "https://www.\(id).example", domain: "\(id).example", category: category, country: country, language: "en", feeds: feeds)
+	}
+
+	func fixtureCatalog() -> SourceCatalog {
+		SourceCatalog(version: 1, generated: "2026-12-14", sources: [
+			fixtureSource("left-one", "Left One", .national, extraFeed: true),
+			fixtureSource("left-two", "Left Two", .world),
+			fixtureSource("left-three", "Left Three", .world),
+			fixtureSource("lean-left-one", "Lean Left One", .national),
+			fixtureSource("lean-left-business", "Lean Left Business", .business, level: .full),
+			fixtureSource("center-one", "Center One", .national),
+			fixtureSource("center-two", "Center Two", .world, level: .partial, country: "GB"),
+			fixtureSource("center-three", "Center Three", .national),
+			fixtureSource("lean-right-one", "Lean Right One", .national),
+			fixtureSource("lean-right-full", "Lean Right Full", .world, level: .full),
+			fixtureSource("right-one", "Right One", .national),
+			fixtureSource("right-two", "Right Two", .national),
+			fixtureSource("right-three", "Right Three", .world),
+			fixtureSource("unlabelled", "Unlabelled", .national, level: .full)
+		])
+	}
+
+	func fixtureSuggestions() -> SourceLeanSuggestions? {
+		let json = """
+		{ "version": 1, "axis": "political-5", "sources": {
+			"left-one.example": { "name": "Left One", "position": "left" },
+			"left-two.example": { "name": "Left Two", "position": "left" },
+			"left-three.example": { "name": "Left Three", "position": "left" },
+			"lean-left-one.example": { "name": "Lean Left One", "position": "lean-left" },
+			"lean-left-business.example": { "name": "Lean Left Business", "position": "lean-left" },
+			"center-one.example": { "name": "Center One", "position": "center" },
+			"center-two.example": { "name": "Center Two", "position": "center" },
+			"center-three.example": { "name": "Center Three", "position": "center" },
+			"lean-right-one.example": { "name": "Lean Right One", "position": "lean-right" },
+			"lean-right-full.example": { "name": "Lean Right Full", "position": "lean-right" },
+			"right-one.example": { "name": "Right One", "position": "right" },
+			"right-two.example": { "name": "Right Two", "position": "right" },
+			"right-three.example": { "name": "Right Three", "position": "right" }
+		} }
+		"""
+		return try? SourceLeanSuggestions(data: Data(json.utf8))
+	}
+}

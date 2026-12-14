@@ -2161,12 +2161,12 @@ struct SidebarItemNode: Hashable, Sendable {
 		rootSplitViewController.present(feedInspectorNavController, animated: true)
 	}
 
-	func showAddFeed(initialFeed: String? = nil, initialFeedName: String? = nil) {
+	func showAddFeed(initialFeed: String? = nil, initialFeedName: String? = nil, initialMode: AddFeedMode? = nil) {
 
 		// The sheet appears over the current screen, so the feed and article selection stay as they are.
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/4352>
 
-		let addFeedView = AddFeedView(initialFeed: initialFeed, initialFeedName: initialFeedName)
+		let addFeedView = AddFeedView(initialFeed: initialFeed, initialFeedName: initialFeedName, initialMode: initialMode)
 		let hostingController = UIHostingController(rootView: addFeedView)
 		hostingController.modalPresentationStyle = .formSheet
 		hostingController.preferredContentSize = UIViewController.formSheetSize
@@ -2184,7 +2184,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// Wireloom: Browse Sources, from the Feeds tab’s Add menu. For now the same as Add Feed by Address;
 	/// the source picker (design section 3) goes here.
 	func showBrowseSources() {
-		showAddFeed()
+		showAddFeed(initialMode: .browseSources)
 	}
 
 	func showAddFolder() {

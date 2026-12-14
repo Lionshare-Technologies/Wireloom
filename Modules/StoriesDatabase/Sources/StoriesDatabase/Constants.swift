@@ -14,6 +14,7 @@ enum DatabaseTableName {
 	static let summaries = "summaries"
 	static let articleSummaries = "articleSummaries"
 	static let metadata = "storiesMetadata"
+	static let readerViewOutcomes = "readerViewOutcomes"
 }
 
 enum DatabaseKey {
@@ -52,6 +53,10 @@ enum DatabaseKey {
 	// storiesMetadata
 	static let key = "key"
 	static let value = "value"
+
+	// readerViewOutcomes (accountID and feedID as above)
+	static let outcome = "outcome"
+	static let outcomeDate = "outcomeDate"
 }
 
 /// SQLite limits the number of `?` parameters in one statement, so long

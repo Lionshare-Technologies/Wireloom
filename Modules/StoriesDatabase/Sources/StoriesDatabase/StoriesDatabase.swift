@@ -61,6 +61,7 @@ public final class StoriesDatabase: Sendable {
 	private let metadataTable = StoriesMetadataTable()
 	private let summariesTable = SummariesTable()
 	private let articleSummariesTable = ArticleSummariesTable()
+	private let readerViewOutcomesTable = ReaderViewOutcomesTable()
 
 	private static let logger = Logger(subsystem: "com.ranchero.NetNewsWire", category: "StoriesDatabase")
 
@@ -256,6 +257,41 @@ public final class StoriesDatabase: Sendable {
 		}
 	}
 
+	// MARK: - Reader View outcomes
+
+	/// Every feed's latest Reader View outcome, by feed.
+	public func fetchReaderViewOutcomes() async -> [FeedKey: ReaderViewOutcomeRecord] {
+		await withCheckedContinuation { continuation in
+			queue.runInDatabase { database in
+				let records = self.readerViewOutcomesTable.records(in: database)
+				continuation.resume(returning: records)
+			}
+		}
+	}
+
+	/// Saves a feed's latest outcome, replacing the one before.
+	public func saveReaderViewOutcome(_ record: ReaderViewOutcomeRecord) async {
+		await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+			queue.runInDatabase { database in
+				self.readerViewOutcomesTable.save(record, in: database)
+				continuation.resume()
+			}
+		}
+	}
+
+	/// Removes the outcomes of feeds that are gone.
+	public func deleteReaderViewOutcomes(_ feedKeys: Set<FeedKey>) async {
+		guard !feedKeys.isEmpty else {
+			return
+		}
+		await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+			queue.runInTransaction { database in
+				self.readerViewOutcomesTable.deleteRecords(Array(feedKeys), in: database)
+				continuation.resume()
+			}
+		}
+	}
+
 	// MARK: - Maintenance
 
 	public func vacuum() async {
@@ -272,7 +308,9 @@ private extension StoriesDatabase {
 	// `formatVersion` and `details` were added to it later, so existing
 	// databases get them from `SummariesTable.addMissingColumns(in:)`.
 	// `articleSummaries` holds one summary per article, deleted with its
-	// article (see `ArticleSummariesTable`).
+	// article (see `ArticleSummariesTable`). `readerViewOutcomes` holds the
+	// latest Reader View outcome per feed (see `ReaderViewOutcomesTable`);
+	// it was added later, and is created on open like the others.
 	static let tableCreationStatements = """
 	CREATE TABLE if not EXISTS stories (storyID TEXT NOT NULL PRIMARY KEY, startDate REAL NOT NULL, endDate REAL NOT NULL, articleCount INTEGER NOT NULL DEFAULT 0, sourceCount INTEGER NOT NULL DEFAULT 0);
 
@@ -285,6 +323,8 @@ private extension StoriesDatabase {
 	CREATE TABLE if not EXISTS articleSummaries (accountID TEXT NOT NULL, articleID TEXT NOT NULL, providerIdentifier TEXT NOT NULL, modelIdentifier TEXT NOT NULL, summary TEXT NOT NULL, dateCreated REAL NOT NULL, formatVersion INTEGER NOT NULL, details TEXT, PRIMARY KEY (accountID, articleID));
 
 	CREATE TABLE if not EXISTS storiesMetadata (key TEXT NOT NULL PRIMARY KEY, value TEXT);
+
+	CREATE TABLE if not EXISTS readerViewOutcomes (accountID TEXT NOT NULL, feedID TEXT NOT NULL, outcome TEXT NOT NULL, outcomeDate REAL NOT NULL, PRIMARY KEY (accountID, feedID));
 
 	CREATE INDEX if not EXISTS stories_endDate_index on stories (endDate);
 

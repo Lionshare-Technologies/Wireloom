@@ -15,6 +15,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 	var window: UIWindow?
 	var coordinator: SceneCoordinator!
 
+	/// Wireloom: the tab layout. Nil in the classic layout (`WireloomClassicLayout`), which runs as before.
+	/// In the tab layout `coordinator` is the Feeds tab’s.
+	private var router: SceneRouter?
+
 	// UIWindowScene delegate
 
 	func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
@@ -29,6 +33,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 		// On first run, show all three columns so the sidebar is visible.
 		if AppDefaults.isFirstRun {
 			rootViewController.preferredDisplayMode = .twoBesideSecondary
+		}
+
+		if SceneRouter.isTabLayout {
+			connectTabLayout(feedsSplitViewController: rootViewController, connectionOptions: connectionOptions)
+			return
 		}
 
 		coordinator = SceneCoordinator(rootSplitViewController: rootViewController)
@@ -81,21 +90,36 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 	func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
 		appDelegate.resumeIfNecessary()
+		if let router {
+			router.handle(userActivity)
+			return
+		}
 		coordinator.handle(userActivity)
 	}
 
 	func sceneDidEnterBackground(_ scene: UIScene) {
-		coordinator.didEnterBackground()
+		if let router {
+			router.didEnterBackground()
+		} else {
+			coordinator.didEnterBackground()
+		}
 		appDelegate.prepareAccountsForBackground()
 	}
 
 	func sceneWillEnterForeground(_ scene: UIScene) {
 		appDelegate.resumeIfNecessary()
 		appDelegate.prepareAccountsForForeground()
-		coordinator.resetFocus()
+		if let router {
+			router.resetFocus()
+		} else {
+			coordinator.resetFocus()
+		}
 	}
 
 	func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
+		if let router {
+			return router.stateRestorationActivity
+		}
 		return coordinator.stateRestorationActivity
 	}
 
@@ -103,20 +127,36 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 	func handle(_ response: UNNotificationResponse) {
 		appDelegate.resumeIfNecessary()
+		if let router {
+			router.handle(response)
+			return
+		}
 		coordinator.handle(response)
 	}
 
 	func suspend() {
+		if let router {
+			router.suspend()
+			return
+		}
 		coordinator.suspend()
 	}
 
 	func cleanUp(conditional: Bool) {
+		if let router {
+			router.cleanUp(conditional: conditional)
+			return
+		}
 		coordinator.cleanUp(conditional: conditional)
 	}
 
 	// Handle Opening of URLs
 
 	func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
+		if let router {
+			router.open(urlContexts)
+			return
+		}
 		guard let context = urlContexts.first else { return }
 
 		DispatchQueue.main.async {
@@ -229,7 +269,51 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 private extension SceneDelegate {
 
+	/// Wireloom: the tab layout. The storyboard’s split view becomes the Feeds tab.
+	func connectTabLayout(feedsSplitViewController: RootSplitViewController, connectionOptions: UIScene.ConnectionOptions) {
+		let router = SceneRouter(feedsSplitViewController: feedsSplitViewController)
+		self.router = router
+		coordinator = router.feedsCoordinator
+
+		// As in the classic layout: an external action dictates navigation, so the selection isn’t restored as well.
+		let hasPendingExternalAction = connectionOptions.notificationResponse != nil ||
+			connectionOptions.urlContexts.first?.url != nil ||
+			connectionOptions.shortcutItem != nil ||
+			!connectionOptions.userActivities.isEmpty
+
+		if let window {
+			router.start(in: window, restoresFeedsSelection: !hasPendingExternalAction)
+		}
+
+		updateUserInterfaceStyle()
+
+		NotificationCenter.default.addObserver(self, selector: #selector(handleUserInterfaceColorPaletteDidUpdate(_:)), name: .userInterfaceColorPaletteDidUpdate, object: nil)
+
+		if connectionOptions.urlContexts.first?.url != nil {
+			router.open(connectionOptions.urlContexts)
+			return
+		}
+
+		if let shortcutItem = connectionOptions.shortcutItem {
+			router.handle(shortcutItem)
+			return
+		}
+
+		if let notificationResponse = connectionOptions.notificationResponse {
+			router.handle(notificationResponse)
+			return
+		}
+
+		if let userActivity = connectionOptions.userActivities.first {
+			router.handle(userActivity)
+		}
+	}
+
 	func handleShortcutItem(_ shortcutItem: UIApplicationShortcutItem) {
+		if let router {
+			router.handle(shortcutItem)
+			return
+		}
 		switch shortcutItem.type {
 		case "com.ranchero.NetNewsWire.FirstUnread":
 			coordinator.selectFirstUnreadInAllUnread()

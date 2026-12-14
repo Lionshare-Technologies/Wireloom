@@ -288,7 +288,8 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		Self.logger.debug("MainTimelineViewController: viewWillAppear")
 
 		super.viewWillAppear(animated)
-		self.navigationController?.isToolbarHidden = false
+		// Wireloom: in the tab layout on iPhone the toolbar’s controls are in the navigation bar.
+		self.navigationController?.isToolbarHidden = SceneRouter.hidesTimelineToolbar
 
 		// If the nav bar is hidden, fade it in to avoid it showing stuff as it is getting laid out
 		if navigationController?.navigationBar.isHidden ?? false {
@@ -1221,6 +1222,11 @@ private extension MainTimelineViewController {
 
 	func configureToolbar() {
 		markAllAsReadButton?.image = Assets.Images.markAllAsRead
+		if SceneRouter.hidesTimelineToolbar {
+			// Wireloom: Mark All as Read is in the navigation bar (see resetUI). A bar button item is in one bar only.
+			toolbarItems = nil
+			return
+		}
 		if traitCollection.userInterfaceIdiom == .phone {
 			if #available(iOS 26, *) {
 				if let markAllAsRead = toolbarItems?.first {
@@ -1244,7 +1250,13 @@ private extension MainTimelineViewController {
 
 	func resetUI(resetScroll: Bool) {
 		let shouldShowFilterButton = coordinator?.shouldShowFilterButton() ?? false
-		navigationItem.rightBarButtonItem = shouldShowFilterButton ? filterButton : nil
+		if SceneRouter.hidesTimelineToolbar {
+			// Wireloom: with the toolbar hidden, Mark All as Read sits at the trailing end, then the filter.
+			let trailingItems: [UIBarButtonItem?] = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
+			navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
+		} else {
+			navigationItem.rightBarButtonItem = shouldShowFilterButton ? filterButton : nil
+		}
 
 		if isReadArticlesFiltered {
 			filterButton.tintColor = Assets.Colors.primaryAccent
@@ -1278,7 +1290,7 @@ private extension MainTimelineViewController {
 
 	/// Rebuilds toolbar items from scratch based on current state.
 	private func rebuildToolbarItems() {
-		guard let markAllAsReadButton else {
+		guard !SceneRouter.hidesTimelineToolbar, let markAllAsReadButton else {
 			return
 		}
 

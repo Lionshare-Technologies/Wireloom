@@ -62,6 +62,12 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	private var activityManager = ActivityManager()
 
+	/// Wireloom: the tab layout’s router. Nil in the classic layout.
+	weak var router: SceneRouter?
+
+	/// Wireloom: always `.feeds` in the classic layout.
+	let role: CoordinatorRole
+
 	private var rootSplitViewController: RootSplitViewController!
 
 	private var mainFeedCollectionViewController: MainFeedCollectionViewController!
@@ -394,7 +400,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		return width
 	}
 
-	init(rootSplitViewController: RootSplitViewController) {
+	init(rootSplitViewController: RootSplitViewController, role: CoordinatorRole = .feeds) {
+		self.role = role
 		self.rootSplitViewController = rootSplitViewController
 		self.rootSplitViewController.minimumPrimaryColumnWidth = SceneCoordinator.minimumSidebarWidth
 		self.rootSplitViewController.maximumPrimaryColumnWidth = SceneCoordinator.maximumSidebarWidth
@@ -495,10 +502,17 @@ struct SidebarItemNode: Hashable, Sendable {
 		restoreSelectedSidebarItemAndArticle(stateInfo)
 	}
 
+	/// Wireloom: the tab layout restores the Feeds tab’s selection the first time the tab is on screen,
+	/// after `restoreWindowState(restoreSelection: false)` at launch.
+	func restoreSelection(_ stateInfo: StateRestorationInfo) {
+		isRestoringState = true
+		restoreSelectedSidebarItemAndArticle(stateInfo)
+	}
+
 	private func restoreSelectedSidebarItemAndArticle(_ stateInfo: StateRestorationInfo) {
 		guard let selectedSidebarItem = stateInfo.selectedSidebarItem else {
-			// Wireloom: first launch selects Stories.
-			if AppDefaults.isFirstRun {
+			// Wireloom: first launch selects Stories. In the tab layout Stories is its own tab, so the Feeds tab selects nothing.
+			if AppDefaults.isFirstRun && router == nil {
 				selectDefaultSmartFeedDuringRestoration()
 			} else {
 				isRestoringState = false
@@ -508,8 +522,8 @@ struct SidebarItemNode: Hashable, Sendable {
 
 		guard let sidebarItemNode = nodeFor(sidebarItemID: selectedSidebarItem),
 			  let indexPath = indexPathFor(sidebarItemNode) else {
-			// Wireloom: a smart feed that is now hidden gives way to Stories.
-			if SmartFeedsController.shared.find(by: selectedSidebarItem) != nil {
+			// Wireloom: a smart feed that is now hidden gives way to Stories. Not in the tab layout (see above).
+			if SmartFeedsController.shared.find(by: selectedSidebarItem) != nil && router == nil {
 				selectDefaultSmartFeedDuringRestoration()
 			} else {
 				isRestoringState = false
@@ -706,11 +720,22 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	/// The view controller to present a sheet from: whatever is on top.
 	private var topPresentingViewController: UIViewController {
-		var presenter: UIViewController = rootSplitViewController
+		var presenter: UIViewController = presentationBase
 		while let presented = presenter.presentedViewController, !presented.isBeingDismissed {
 			presenter = presented
 		}
 		return presenter
+	}
+
+	/// Wireloom: where the search for the frontmost controller starts. In the tab layout that is the
+	/// tab bar controller, so a sheet can go over any tab, even when this coordinator’s tab isn’t on screen.
+	private var presentationBase: UIViewController {
+		router?.tabBarController ?? rootSplitViewController
+	}
+
+	/// Wireloom: false while another tab is selected. A coordinator that isn’t on screen doesn’t navigate.
+	private var isOnScreen: Bool {
+		rootSplitViewController.viewIfLoaded?.window != nil
 	}
 
 	/// After Your Feeds by Side has gone.
@@ -891,6 +916,11 @@ struct SidebarItemNode: Hashable, Sendable {
 		// nothing is selected — otherwise adding a feed would cost them their place.
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/4352>
 		guard timelineFeed == nil else {
+			return
+		}
+
+		// Wireloom: in the tab layout only the Feeds tab discloses, and only while it’s on screen.
+		guard router == nil || (role.isFeeds && isOnScreen) else {
 			return
 		}
 
@@ -2201,11 +2231,13 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 	func splitViewControllerDidCollapse(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
+		updateTabBarVisibility()
 	}
 
 	func splitViewControllerDidExpand(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
+		updateTabBarVisibility()
 	}
 
 }
@@ -2214,7 +2246,25 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 
 extension SceneCoordinator: UINavigationControllerDelegate {
 
+	/// Wireloom: in the tab layout the tab bar is hidden while the article is on screen in a collapsed split view.
+	/// It changes alongside the push or pop. A cancelled back swipe leaves the article on screen, so the
+	/// tab bar is set again for what is then on top.
+	func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+		guard router != nil else {
+			return
+		}
+		setTabBarHidden(rootSplitViewController.isCollapsed && isArticleScreen(viewController), animated: animated)
+		navigationController.transitionCoordinator?.animate(alongsideTransition: nil) { [weak self, weak navigationController] context in
+			guard context.isCancelled, let self, let topViewController = navigationController?.topViewController else {
+				return
+			}
+			self.setTabBarHidden(self.rootSplitViewController.isCollapsed && self.isArticleScreen(topViewController), animated: false)
+		}
+	}
+
 	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+		updateTabBarVisibility()
+
 		guard UIApplication.shared.applicationState != .background else {
 			return
 		}
@@ -2243,11 +2293,52 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 			// Restore any bars hidden by the article controller
 			showStatusBar()
 			navigationController.setNavigationBarHidden(false, animated: true)
-			navigationController.setToolbarHidden(false, animated: true)
+			navigationController.setToolbarHidden(SceneRouter.hidesTimelineToolbar, animated: true) // Wireloom: false in the classic layout
 			return
 		}
 	}
 
+}
+
+// MARK: Tab Bar (Wireloom)
+
+extension SceneCoordinator {
+
+	/// Shows the tab bar, or hides it while the article is on screen in a collapsed split view.
+	/// For the router after it selects this coordinator’s tab, and after a push, pop, collapse or expand.
+	func updateTabBarVisibility() {
+		guard router != nil else {
+			return
+		}
+		let navigationController = role.isFeeds ? mainFeedCollectionViewController?.navigationController : mainTimelineViewController?.navigationController
+		guard let topViewController = navigationController?.topViewController else {
+			setTabBarHidden(false, animated: false)
+			return
+		}
+		setTabBarHidden(rootSplitViewController.isCollapsed && isArticleScreen(topViewController), animated: false)
+	}
+
+	/// Collapsed, the article view is pushed on its own navigation controller or inside it.
+	private func isArticleScreen(_ viewController: UIViewController) -> Bool {
+		guard let articleViewController else {
+			return false
+		}
+		if viewController === articleViewController {
+			return true
+		}
+		if let navigationController = viewController as? UINavigationController {
+			return navigationController.viewControllers.contains { $0 === articleViewController }
+		}
+		return false
+	}
+
+	/// Only the tab on screen changes the tab bar.
+	private func setTabBarHidden(_ hidden: Bool, animated: Bool) {
+		guard isOnScreen, let tabBarController = rootSplitViewController.tabBarController, tabBarController.isTabBarHidden != hidden else {
+			return
+		}
+		tabBarController.setTabBarHidden(hidden, animated: animated)
+	}
 }
 
 // MARK: Private
@@ -2309,7 +2400,7 @@ private extension SceneCoordinator {
 	/// Calls `handler` with the frontmost presented controller (such as Settings), so
 	/// alerts can be presented over it. Waits for any presentation transition to finish.
 	func withFrontmostController(_ handler: @escaping @MainActor (UIViewController) -> Void) {
-		var controller: UIViewController = rootSplitViewController
+		var controller: UIViewController = presentationBase
 		while let presentedController = controller.presentedViewController, !presentedController.isBeingDismissed {
 			controller = presentedController
 		}

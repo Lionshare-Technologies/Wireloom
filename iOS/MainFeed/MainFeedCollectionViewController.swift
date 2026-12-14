@@ -105,7 +105,11 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		configureDiffableDataSource()
 		collectionView.dragDelegate = self
 		collectionView.dropDelegate = self
-		becomeFirstResponder()
+		configureNavigationBarForTabLayout()
+		// Wireloom: a Stories, Coverage Gaps or Search tab keeps a feeds list that is never shown.
+		if coordinator?.role.isFeeds ?? true {
+			becomeFirstResponder()
+		}
     }
 
 	override func viewDidLayoutSubviews() {
@@ -115,6 +119,16 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	func configureCurrentActivityButton() {
+		if SceneRouter.isTabLayout {
+			// Wireloom: in the tab layout the button is in the navigation bar on every iOS version
+			// (see configureNavigationBarForTabLayout), so the progress view needs no tap.
+			let button = UIBarButtonItem(image: Assets.Images.currentActivity, style: .plain, target: self, action: #selector(showCurrentActivity(_:)))
+			button.accessibilityLabel = NSLocalizedString("Current Activity", comment: "Current Activity")
+			currentActivityButton = button
+			NotificationCenter.default.addObserver(self, selector: #selector(activityDidChange(_:)), name: .activityDidChange, object: nil)
+			updateCurrentActivityButtonState()
+			return
+		}
 		if #available(iOS 26, *) {
 			// Toolbar button to open Current Activity. It lights up while activity is happening.
 			let settingsButtonIndex = 0
@@ -134,6 +148,22 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		}
 	}
 
+	/// Wireloom: in the tab layout the bottom toolbar would stack above the tab bar, so its items move to the
+	/// navigation bar: Settings and Current Activity leading, Add trailing beside the filter. The refresh text
+	/// is the navigation bar’s subtitle on iOS 26 (SceneCoordinator.updateNavigationBarSubtitles); on iOS 18 it isn’t shown.
+	func configureNavigationBarForTabLayout() {
+		guard SceneRouter.isTabLayout else {
+			return
+		}
+		let settingsButton = UIBarButtonItem(image: UIImage(systemName: "gear"), style: .plain, target: self, action: #selector(settings(_:)))
+		settingsButton.accessibilityLabel = NSLocalizedString("Settings", comment: "Settings")
+		let leadingItems: [UIBarButtonItem?] = [settingsButton, currentActivityButton]
+		navigationItem.leftBarButtonItems = leadingItems.compactMap { $0 }
+		let trailingItems: [UIBarButtonItem?] = [addNewItemButton, filterButton]
+		navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
+		toolbarItems = nil
+	}
+
 	@objc func activityDidChange(_ note: Notification) {
 		updateCurrentActivityButtonState()
 	}
@@ -145,7 +175,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 
 	override func viewWillAppear(_ animated: Bool) {
 		Self.logger.debug("MainFeedCollectionViewController: viewWillAppear")
-		navigationController?.isToolbarHidden = false
+		navigationController?.isToolbarHidden = SceneRouter.isTabLayout // Wireloom: its items are in the navigation bar
 		configureToolbarWithProgressView()
 		updateUI()
 		super.viewWillAppear(animated)
@@ -801,6 +831,9 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 
 	func configureToolbarWithProgressView() {
 		if #available(iOS 26, *) {
+			return
+		}
+		if SceneRouter.isTabLayout {
 			return
 		}
 

@@ -1520,6 +1520,11 @@ struct SidebarItemNode: Hashable, Sendable {
 		mainFeedCollectionViewController.updateFeedSelection(animations: [])
 	}
 
+	/// Wireloom: the Feeds tab’s health filter rebuilds the feeds list. `rebuildBackingStores` is file-private.
+	func rebuildFeedsList(completion: (() -> Void)? = nil) {
+		rebuildBackingStores(completion: completion)
+	}
+
 	func selectFeed(_ sidebarItem: SidebarItem?, animations: Animations = [], deselectArticle: Bool = true, completion: (() -> Void)? = nil) {
 		// Wireloom: a feed the Feeds tab’s health filter leaves out is shown by removing the filter first.
 		if let sidebarItem, mainFeedCollectionViewController.isHealthFilterActive, indexPathFor(sidebarItem as AnyObject) == nil {

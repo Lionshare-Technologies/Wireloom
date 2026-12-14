@@ -35,7 +35,10 @@ import Account
 		isTabLayout && UIDevice.current.userInterfaceIdiom == .phone
 	}
 
+	/// In tab order.
 	enum Tab: String {
+		case stories
+		case coverageGaps
 		case feeds
 		case subscriptions
 	}
@@ -48,6 +51,16 @@ import Account
 
 	private let feedsSplitViewController: RootSplitViewController
 	private var tabs = [Tab: UITab]()
+
+	/// Stories, Coverage Gaps and Search: created the first time their tab is needed.
+	private struct ArticleTab {
+		let splitViewController: RootSplitViewController
+		let coordinator: SceneCoordinator
+	}
+	private var articleTabs = [Tab: ArticleTab]()
+
+	/// One for every coordinator. Only the Feeds coordinator restores and saves it.
+	private let hidingReadArticlesState: HidingReadArticlesState
 
 	/// The saved selection, restored the first time the Feeds tab is on screen (iPad only).
 	private var pendingFeedsRestorationInfo: StateRestorationInfo?
@@ -63,8 +76,10 @@ import Account
 	private static let pendingActionRetryInterval: TimeInterval = 0.1
 
 	init(feedsSplitViewController: RootSplitViewController) {
+		let sharedHidingReadArticlesState = HidingReadArticlesState()
+		self.hidingReadArticlesState = sharedHidingReadArticlesState
 		self.feedsSplitViewController = feedsSplitViewController
-		self.feedsCoordinator = SceneCoordinator(rootSplitViewController: feedsSplitViewController, role: .feeds)
+		self.feedsCoordinator = SceneCoordinator(rootSplitViewController: feedsSplitViewController, role: .feeds, hidingReadArticlesState: sharedHidingReadArticlesState)
 		super.init()
 
 		feedsSplitViewController.coordinator = feedsCoordinator
@@ -74,7 +89,11 @@ import Account
 		tabBarController.router = self
 		let allTabs = makeTabs()
 		tabBarController.tabs = allTabs
-		tabBarController.selectedTab = allTabs.first
+		tabBarController.selectedTab = tabs[.stories] // The app opens on Stories.
+
+		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
+		updateBadges()
 	}
 
 	/// Restores the Feeds tab’s window state and puts the tab bar controller in the window.
@@ -152,7 +171,15 @@ import Account
 		}
 	}
 
+	/// Handoff and Spotlight: the Stories or Coverage Gaps tab when the activity names that smart feed, else Feeds.
 	func handle(_ activity: NSUserActivity) {
+		if let tab = pinnedTab(for: activity) {
+			let articleUserInfo = activity.activityType == ActivityType.readArticle.rawValue ? activity.userInfo : nil
+			show(tab) { coordinator in
+				coordinator.showPinnedList(articleUserInfo: articleUserInfo)
+			}
+			return
+		}
 		show(.feeds) { coordinator in
 			coordinator.handle(activity)
 		}
@@ -217,6 +244,14 @@ import Account
 			return
 		}
 
+		// Wireloom: the Top Stories widget, in the Stories tab.
+		if urlString.contains(WidgetDeepLink.stories.url.absoluteString) {
+			show(.stories) { coordinator in
+				coordinator.handleTopStoriesWidgetLink(url)
+			}
+			return
+		}
+
 		if urlString.contains(WidgetDeepLink.unread.url.absoluteString) {
 			openWidgetLink(urlString, smartFeed: SmartFeedsController.shared.unreadFeed, opensHiddenFeedsArticleInItsFeed: true) { coordinator, completion in
 				coordinator.selectAllUnreadFeed(completion: completion)
@@ -245,6 +280,20 @@ import Account
 private extension SceneRouter {
 
 	func makeTabs() -> [UITab] {
+		let smartFeeds = SmartFeedsController.shared
+		// The same symbols as the smart feeds’ icons (StoryFeedIcons).
+		let storiesTab = UITab(title: smartFeeds.storiesFeed.nameForDisplay, image: UIImage(systemName: "square.stack.3d.up.fill"), identifier: Tab.stories.rawValue) { [weak self] _ in
+			guard let self else {
+				return UIViewController()
+			}
+			return self.articleTab(.stories, role: .pinned(smartFeeds.storiesFeed))
+		}
+		let coverageGapsTab = UITab(title: smartFeeds.coverageGapsFeed.nameForDisplay, image: UIImage(systemName: "circle.lefthalf.filled"), identifier: Tab.coverageGaps.rawValue) { [weak self] _ in
+			guard let self else {
+				return UIViewController()
+			}
+			return self.articleTab(.coverageGaps, role: .pinned(smartFeeds.coverageGapsFeed))
+		}
 		let feedsTab = UITab(title: NSLocalizedString("Feeds", comment: "Feeds"), image: UIImage(systemName: "list.bullet"), identifier: Tab.feeds.rawValue) { [weak self] _ in
 			guard let self else {
 				return UIViewController()
@@ -254,8 +303,61 @@ private extension SceneRouter {
 		let subscriptionsTab = UITab(title: SubscriptionsStrings.title, image: UIImage(systemName: "stethoscope"), identifier: Tab.subscriptions.rawValue) { _ in
 			Self.makeSubscriptionsViewController()
 		}
-		tabs = [.feeds: feedsTab, .subscriptions: subscriptionsTab]
-		return [feedsTab, subscriptionsTab]
+		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .subscriptions: subscriptionsTab]
+		return [storiesTab, coverageGapsTab, feedsTab, subscriptionsTab]
+	}
+
+	/// A Stories, Coverage Gaps or Search tab’s split view, made the first time it’s asked for.
+	/// Its coordinator starts once the split view is on screen (`prepareForFirstAppearance`).
+	func articleTab(_ tab: Tab, role: CoordinatorRole) -> RootSplitViewController {
+		if let existingTab = articleTabs[tab] {
+			return existingTab.splitViewController
+		}
+		let (splitViewController, hiddenFeedsList) = TimelineSplitFactory.makeSplitViewController()
+		let coordinator = SceneCoordinator(rootSplitViewController: splitViewController, role: role, hiddenFeedsList: hiddenFeedsList, hidingReadArticlesState: hidingReadArticlesState)
+		coordinator.router = self
+		splitViewController.coordinator = coordinator
+		splitViewController.delegate = coordinator
+		articleTabs[tab] = ArticleTab(splitViewController: splitViewController, coordinator: coordinator)
+		whenOnScreen(tab) { _ in }
+		return splitViewController
+	}
+
+	/// The tab for an activity that names the Stories or Coverage Gaps smart feed.
+	func pinnedTab(for activity: NSUserActivity) -> Tab? {
+		guard let sidebarItemIDUserInfo = activity.userInfo?[UserInfoKey.sidebarItemID] as? [String: String],
+			  let sidebarItemID = SidebarItemIdentifier(userInfo: sidebarItemIDUserInfo) else {
+			return nil
+		}
+		let smartFeeds = SmartFeedsController.shared
+		if sidebarItemID == smartFeeds.storiesFeed.sidebarItemID {
+			return .stories
+		}
+		if sidebarItemID == smartFeeds.coverageGapsFeed.sidebarItemID {
+			return .coverageGaps
+		}
+		return nil
+	}
+
+	// MARK: Badges
+
+	@objc func unreadCountDidChange(_ note: Notification) {
+		guard SmartFeedsController.shared.isStoryFeed(note.object) else {
+			return
+		}
+		updateBadges()
+	}
+
+	@objc func unreadCountDisplaySettingDidChange(_ note: Notification) {
+		updateBadges()
+	}
+
+	/// Stories and Coverage Gaps show their unread counts as the sidebar does: a number, a dot, or nothing.
+	func updateBadges() {
+		let unreadCountDisplay = AppDefaults.unreadCountDisplay
+		let smartFeeds = SmartFeedsController.shared
+		tabs[.stories]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.storiesFeed.unreadCount)
+		tabs[.coverageGaps]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.coverageGapsFeed.unreadCount)
 	}
 
 	static func makeSubscriptionsViewController() -> UIViewController {
@@ -289,7 +391,7 @@ private extension SceneRouter {
 	}
 
 	var allCoordinators: [SceneCoordinator] {
-		[feedsCoordinator]
+		[feedsCoordinator] + articleTabs.values.map { $0.coordinator }
 	}
 
 	func splitViewController(for tab: Tab) -> RootSplitViewController? {
@@ -298,6 +400,8 @@ private extension SceneRouter {
 			return feedsSplitViewController
 		case .subscriptions:
 			return nil
+		case .stories, .coverageGaps:
+			return articleTabs[tab]?.splitViewController
 		}
 	}
 
@@ -322,6 +426,7 @@ private extension SceneRouter {
 			pendingFeedsRestorationInfo = nil
 			coordinator.restoreSelection(stateInfo)
 		}
+		coordinator.startTabRoleIfNeeded()
 	}
 
 	// MARK: Pending Actions

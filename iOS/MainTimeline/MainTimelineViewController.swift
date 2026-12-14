@@ -255,6 +255,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		collectionView?.refreshControl?.addTarget(self, action: #selector(refreshAccounts(_:)), for: .valueChanged)
 
 		configureToolbar()
+		configureMoreMenuForPinnedList()
 		resetUI(resetScroll: true)
 
 		applyChanges(animated: false)
@@ -1218,6 +1219,26 @@ private extension MainTimelineViewController {
 	func searchArticles(_ searchString: String, _ searchScope: SearchScope) {
 		assert(coordinator != nil)
 		coordinator?.searchArticles(searchString, searchScope)
+	}
+
+	/// Wireloom: Stories and Coverage Gaps tabs have no feeds list with Settings, so a leading `…` menu has
+	/// Settings and Refresh (design section 4.1).
+	func configureMoreMenuForPinnedList() {
+		guard coordinator?.role.pinnedSmartFeed != nil else {
+			return
+		}
+		let settingsAction = UIAction(title: NSLocalizedString("Settings", comment: "Settings"), image: UIImage(systemName: "gear")) { [weak self] _ in
+			self?.coordinator?.showSettings()
+		}
+		let refreshAction = UIAction(title: NSLocalizedString("Refresh", comment: "Refresh"), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in
+			guard let self else {
+				return
+			}
+			appDelegate.manualRefresh(errorHandler: ErrorHandler.present(self))
+		}
+		let moreButton = UIBarButtonItem(title: nil, image: UIImage(systemName: "ellipsis"), primaryAction: nil, menu: UIMenu(children: [settingsAction, refreshAction]))
+		moreButton.accessibilityLabel = NSLocalizedString("More", comment: "More")
+		navigationItem.leftBarButtonItem = moreButton
 	}
 
 	func configureToolbar() {

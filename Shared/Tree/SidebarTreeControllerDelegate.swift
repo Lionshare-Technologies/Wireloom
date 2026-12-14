@@ -15,6 +15,17 @@ import Account
 	private var filterExceptions = Set<SidebarItemIdentifier>()
 	var isReadFiltered = false
 
+	/// Wireloom: smart feeds left out of the tree. The iOS tab layout’s Feeds tab leaves out Stories and
+	/// Coverage Gaps, which have their own tabs. Empty on Mac and in the iOS classic layout.
+	var excludedSmartFeedIDs = Set<SidebarItemIdentifier>()
+
+	/// Wireloom: when set, the tree is this one smart feed and no accounts: the list behind an iOS
+	/// Stories or Coverage Gaps tab. It is in the tree whether or not the sidebar shows it.
+	var onlySmartFeed: SidebarItem?
+
+	/// Wireloom: true for an empty tree: the list behind the iOS Search tab.
+	var isTreeEmpty = false
+
 	func addFilterException(_ feedID: SidebarItemIdentifier) {
 		filterExceptions.insert(feedID)
 	}
@@ -43,20 +54,43 @@ private extension SidebarTreeControllerDelegate {
 	func childNodesForRootNode(_ rootNode: Node) -> [Node]? {
 		var topLevelNodes = [Node]()
 
-		if !SmartFeedsController.shared.shownSmartFeeds.isEmpty {
+		if isTreeEmpty {
+			return topLevelNodes
+		}
+
+		if !smartFeedsInTree().isEmpty {
 			let smartFeedsNode = rootNode.existingOrNewChildNode(with: SmartFeedsController.shared)
 			smartFeedsNode.canHaveChildNodes = true
 			smartFeedsNode.isGroupItem = true
 			topLevelNodes.append(smartFeedsNode)
 		}
 
-		topLevelNodes.append(contentsOf: sortedAccountNodes(rootNode))
+		if onlySmartFeed == nil {
+			topLevelNodes.append(contentsOf: sortedAccountNodes(rootNode))
+		}
 
 		return topLevelNodes
 	}
 
+	/// Wireloom: the shown smart feeds, less the excluded ones; or only `onlySmartFeed`.
+	func smartFeedsInTree() -> [SidebarItem] {
+		if let onlySmartFeed {
+			return [onlySmartFeed]
+		}
+		let shownSmartFeeds = SmartFeedsController.shared.shownSmartFeeds
+		guard !excludedSmartFeedIDs.isEmpty else {
+			return shownSmartFeeds
+		}
+		return shownSmartFeeds.filter { smartFeed in
+			guard let sidebarItemID = smartFeed.sidebarItemID else {
+				return true
+			}
+			return !excludedSmartFeedIDs.contains(sidebarItemID)
+		}
+	}
+
 	func childNodesForSmartFeeds(_ parentNode: Node) -> [Node] {
-		return SmartFeedsController.shared.shownSmartFeeds.compactMap { (feed) -> Node? in
+		return smartFeedsInTree().compactMap { (feed) -> Node? in
 			// All Smart Feeds should remain visible despite the Hide Read Feeds setting
 			return parentNode.existingOrNewChildNode(with: feed as AnyObject)
 		}

@@ -1,0 +1,3082 @@
+{
+	"version": 1,
+	"generated": "2026-12-14",
+	"sources": [
+		{
+			"id": "abc-news",
+			"name": "ABC News",
+			"homePageURL": "https://abcnews.com",
+			"domain": "abcnews.go.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://abcnews.com/abcnews/topstories",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://abcnews.com/abcnews/internationalheadlines",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://abcnews.com/abcnews/politicsheadlines",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "U.S.",
+					"url": "https://abcnews.com/abcnews/usheadlines",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "abc-news-australia",
+			"name": "ABC News (Australia)",
+			"homePageURL": "https://www.abc.net.au/news",
+			"domain": "abc.net.au",
+			"category": "National",
+			"country": "AU",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.abc.net.au/news/feed/45910/rss.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Just In",
+					"url": "https://www.abc.net.au/news/feed/51120/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "breitbart",
+			"name": "Breitbart",
+			"homePageURL": "https://www.breitbart.com",
+			"domain": "breitbart.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://feeds.feedburner.com/breitbart",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "cbc-news",
+			"name": "CBC News",
+			"homePageURL": "https://www.cbc.ca/news",
+			"domain": "cbc.ca",
+			"category": "National",
+			"country": "CA",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.cbc.ca/webfeed/rss/rss-topstories",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Canada",
+					"url": "https://www.cbc.ca/webfeed/rss/rss-canada",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.cbc.ca/webfeed/rss/rss-world",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.cbc.ca/webfeed/rss/rss-politics",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "cbs-news",
+			"name": "CBS News",
+			"homePageURL": "https://www.cbsnews.com",
+			"domain": "cbsnews.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.cbsnews.com/latest/rss/main",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.cbsnews.com/latest/rss/world",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.cbsnews.com/latest/rss/politics",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "U.S.",
+					"url": "https://www.cbsnews.com/latest/rss/us",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "ctv-news",
+			"name": "CTV News",
+			"homePageURL": "https://www.ctvnews.ca",
+			"domain": "ctvnews.ca",
+			"category": "National",
+			"country": "CA",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.ctvnews.ca/arc/outboundfeeds/rss/?outputType=xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "daily-mail",
+			"name": "Daily Mail",
+			"homePageURL": "https://www.dailymail.com",
+			"domain": "dailymail.co.uk",
+			"category": "National",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Home",
+					"url": "https://www.dailymail.com/home/index.rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "News",
+					"url": "https://www.dailymail.com/news/index.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "U.S.",
+					"url": "https://www.dailymail.com/news/us/index.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "democracy-now",
+			"name": "Democracy Now!",
+			"homePageURL": "https://www.democracynow.org",
+			"domain": "democracynow.org",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Headlines",
+					"url": "https://www.democracynow.org/democracynow.rss",
+					"isDefault": true,
+					"textLevel": "partial"
+				}
+			]
+		},
+		{
+			"id": "fox-news",
+			"name": "Fox News",
+			"homePageURL": "https://www.foxnews.com",
+			"domain": "foxnews.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://moxie.foxnews.com/google-publisher/latest.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "U.S.",
+					"url": "https://moxie.foxnews.com/google-publisher/us.xml",
+					"isDefault": false,
+					"textLevel": "full"
+				},
+				{
+					"title": "World",
+					"url": "https://moxie.foxnews.com/google-publisher/world.xml",
+					"isDefault": false,
+					"textLevel": "full"
+				},
+				{
+					"title": "Politics",
+					"url": "https://moxie.foxnews.com/google-publisher/politics.xml",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "global-news",
+			"name": "Global News",
+			"homePageURL": "https://globalnews.ca",
+			"domain": "globalnews.ca",
+			"category": "National",
+			"country": "CA",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://globalnews.ca/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Canada",
+					"url": "https://globalnews.ca/canada/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://globalnews.ca/world/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "huffpost",
+			"name": "HuffPost",
+			"homePageURL": "https://www.huffpost.com",
+			"domain": "huffpost.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "U.S. News",
+					"url": "https://chaski.huffpost.com/us/auto/vertical/us-news",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://chaski.huffpost.com/us/auto/vertical/politics",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://chaski.huffpost.com/us/auto/vertical/world-news",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "irish-independent",
+			"name": "Irish Independent",
+			"homePageURL": "https://www.independent.ie",
+			"domain": "independent.ie",
+			"category": "National",
+			"country": "IE",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.independent.ie/irish-news/rss/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.independent.ie/world-news/rss/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "msnbc",
+			"name": "MS NOW",
+			"homePageURL": "https://www.ms.now",
+			"domain": "msnbc.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.ms.now/feed",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "nbc-news",
+			"name": "NBC News",
+			"homePageURL": "https://www.nbcnews.com",
+			"domain": "nbcnews.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://feeds.nbcnews.com/nbcnews/public/news",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://feeds.nbcnews.com/nbcnews/public/world",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://feeds.nbcnews.com/nbcnews/public/politics",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "new-york-post",
+			"name": "New York Post",
+			"homePageURL": "https://nypost.com",
+			"domain": "nypost.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://nypost.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "News",
+					"url": "https://nypost.com/us-news/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://nypost.com/politics/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "newsnation",
+			"name": "NewsNation",
+			"homePageURL": "https://www.newsnationnow.com",
+			"domain": "newsnationnow.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.newsnationnow.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.newsnationnow.com/politics/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "npr",
+			"name": "NPR",
+			"homePageURL": "https://www.npr.org",
+			"domain": "npr.org",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://feeds.npr.org/1001/rss.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://feeds.npr.org/1004/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://feeds.npr.org/1014/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Business",
+					"url": "https://feeds.npr.org/1006/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "one-america-news",
+			"name": "One America News",
+			"homePageURL": "https://www.oann.com",
+			"domain": "oann.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.oann.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "pbs-news",
+			"name": "PBS News",
+			"homePageURL": "https://www.pbs.org/newshour",
+			"domain": "pbs.org",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Headlines",
+					"url": "https://www.pbs.org/newshour/feeds/rss/headlines",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.pbs.org/newshour/feeds/rss/world",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.pbs.org/newshour/feeds/rss/politics",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "propublica",
+			"name": "ProPublica",
+			"homePageURL": "https://www.propublica.org",
+			"domain": "propublica.org",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Articles",
+					"url": "https://www.propublica.org/feeds/propublica/main",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "rnz",
+			"name": "RNZ",
+			"homePageURL": "https://www.rnz.co.nz",
+			"domain": "rnz.co.nz",
+			"category": "National",
+			"country": "NZ",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "National",
+					"url": "https://www.rnz.co.nz/rss/national.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.rnz.co.nz/rss/world.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "rte-news",
+			"name": "RTÉ News",
+			"homePageURL": "https://www.rte.ie/news/",
+			"domain": "rte.ie",
+			"category": "National",
+			"country": "IE",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.rte.ie/feeds/rss/?index=/news/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.rte.ie/feeds/rss/?index=/news/world/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "sbs-news",
+			"name": "SBS News",
+			"homePageURL": "https://www.sbs.com.au/news",
+			"domain": "sbs.com.au",
+			"category": "National",
+			"country": "AU",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.sbs.com.au/news/topic/latest/feed",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "sky-news",
+			"name": "Sky News",
+			"homePageURL": "https://news.sky.com",
+			"domain": "sky.com",
+			"category": "National",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Home",
+					"url": "https://feeds.skynews.com/feeds/rss/home.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://feeds.skynews.com/feeds/rss/world.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "UK",
+					"url": "https://feeds.skynews.com/feeds/rss/uk.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://feeds.skynews.com/feeds/rss/politics.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "christian-science-monitor",
+			"name": "The Christian Science Monitor",
+			"homePageURL": "https://www.csmonitor.com",
+			"domain": "csmonitor.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://rss.csmonitor.com/feeds/all",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "USA",
+					"url": "https://rss.csmonitor.com/feeds/usa",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://rss.csmonitor.com/feeds/world",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "daily-beast",
+			"name": "The Daily Beast",
+			"homePageURL": "https://www.thedailybeast.com",
+			"domain": "thedailybeast.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.thedailybeast.com/arc/outboundfeeds/rss/articles",
+					"isDefault": true,
+					"textLevel": "partial"
+				}
+			]
+		},
+		{
+			"id": "daily-caller",
+			"name": "The Daily Caller",
+			"homePageURL": "https://dailycaller.com",
+			"domain": "dailycaller.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://dailycaller.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "daily-wire",
+			"name": "The Daily Wire",
+			"homePageURL": "https://www.dailywire.com",
+			"domain": "dailywire.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.dailywire.com/feeds/rss.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "globe-and-mail",
+			"name": "The Globe and Mail",
+			"homePageURL": "https://www.theglobeandmail.com",
+			"domain": "theglobeandmail.com",
+			"category": "National",
+			"country": "CA",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Canada",
+					"url": "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/canada/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/world/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/politics/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-guardian",
+			"name": "The Guardian",
+			"homePageURL": "https://www.theguardian.com",
+			"domain": "theguardian.com",
+			"category": "National",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "US News",
+					"url": "https://www.theguardian.com/us-news/rss",
+					"isDefault": true,
+					"textLevel": "partial"
+				},
+				{
+					"title": "World",
+					"url": "https://www.theguardian.com/world/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "UK News",
+					"url": "https://www.theguardian.com/uk-news/rss",
+					"isDefault": false,
+					"textLevel": "partial"
+				},
+				{
+					"title": "Opinion",
+					"url": "https://www.theguardian.com/us/commentisfree/rss",
+					"isDefault": false,
+					"textLevel": "partial"
+				}
+			]
+		},
+		{
+			"id": "the-independent",
+			"name": "The Independent",
+			"homePageURL": "https://www.independent.co.uk",
+			"domain": "independent.co.uk",
+			"category": "National",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.independent.co.uk/news/rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.independent.co.uk/news/world/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "UK",
+					"url": "https://www.independent.co.uk/news/uk/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "US",
+					"url": "https://www.independent.co.uk/news/world/americas/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-intercept",
+			"name": "The Intercept",
+			"homePageURL": "https://theintercept.com",
+			"domain": "theintercept.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://theintercept.com/feed/?rss",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "irish-times",
+			"name": "The Irish Times",
+			"homePageURL": "https://www.irishtimes.com",
+			"domain": "irishtimes.com",
+			"category": "National",
+			"country": "IE",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.irishtimes.com/arc/outboundfeeds/feed-irish-news/?from=0&size=20",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "new-york-times",
+			"name": "The New York Times",
+			"homePageURL": "https://www.nytimes.com",
+			"domain": "nytimes.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Business",
+					"url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "nz-herald",
+			"name": "The New Zealand Herald",
+			"homePageURL": "https://www.nzherald.co.nz",
+			"domain": "nzherald.co.nz",
+			"category": "National",
+			"country": "NZ",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.nzherald.co.nz/arc/outboundfeeds/rss/curated/78/?outputType=xml&_website=nzh",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "washington-post",
+			"name": "The Washington Post",
+			"homePageURL": "https://www.washingtonpost.com",
+			"domain": "washingtonpost.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "National",
+					"url": "https://feeds.washingtonpost.com/rss/national",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://feeds.washingtonpost.com/rss/world",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://feeds.washingtonpost.com/rss/politics",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Business",
+					"url": "https://feeds.washingtonpost.com/rss/business",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "washington-times",
+			"name": "The Washington Times",
+			"homePageURL": "https://www.washingtontimes.com",
+			"domain": "washingtontimes.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.washingtontimes.com/rss/headlines/news/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.washingtontimes.com/rss/headlines/news/politics/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.washingtontimes.com/rss/headlines/news/world/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-blaze",
+			"name": "TheBlaze",
+			"homePageURL": "https://www.theblaze.com",
+			"domain": "theblaze.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.theblaze.com/feeds/feed.rss",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "time",
+			"name": "Time",
+			"homePageURL": "https://time.com",
+			"domain": "time.com",
+			"category": "National",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://time.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "africanews",
+			"name": "Africanews",
+			"homePageURL": "https://www.africanews.com",
+			"domain": "africanews.com",
+			"category": "World",
+			"country": "FR",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.africanews.com/feed/rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "al-jazeera",
+			"name": "Al Jazeera English",
+			"homePageURL": "https://www.aljazeera.com",
+			"domain": "aljazeera.com",
+			"category": "World",
+			"country": "QA",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "All News",
+					"url": "https://www.aljazeera.com/xml/rss/all.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "bbc-news",
+			"name": "BBC News",
+			"homePageURL": "https://www.bbc.com/news",
+			"domain": "bbc.com",
+			"category": "World",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://feeds.bbci.co.uk/news/rss.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "US & Canada",
+					"url": "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "UK",
+					"url": "https://feeds.bbci.co.uk/news/uk/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "cna",
+			"name": "CNA",
+			"homePageURL": "https://www.channelnewsasia.com",
+			"domain": "channelnewsasia.com",
+			"category": "World",
+			"country": "SG",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest News",
+					"url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Asia",
+					"url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "dw",
+			"name": "DW",
+			"homePageURL": "https://www.dw.com/en",
+			"domain": "dw.com",
+			"category": "World",
+			"country": "DE",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://rss.dw.com/rdf/rss-en-top",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://rss.dw.com/rdf/rss-en-world",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Germany",
+					"url": "https://rss.dw.com/rdf/rss-en-ger",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "euronews",
+			"name": "Euronews",
+			"homePageURL": "https://www.euronews.com",
+			"domain": "euronews.com",
+			"category": "World",
+			"country": "FR",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.euronews.com/rss?format=mrss&level=theme&name=news",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "foreign-policy",
+			"name": "Foreign Policy",
+			"homePageURL": "https://foreignpolicy.com",
+			"domain": "foreignpolicy.com",
+			"category": "World",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://foreignpolicy.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "france-24",
+			"name": "France 24",
+			"homePageURL": "https://www.france24.com/en/",
+			"domain": "france24.com",
+			"category": "World",
+			"country": "FR",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.france24.com/en/rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Europe",
+					"url": "https://www.france24.com/en/europe/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Americas",
+					"url": "https://www.france24.com/en/americas/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "haaretz",
+			"name": "Haaretz",
+			"homePageURL": "https://www.haaretz.com",
+			"domain": "haaretz.com",
+			"category": "World",
+			"country": "IL",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.haaretz.com/srv/haaretz-latest-headlines",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "rferl",
+			"name": "Radio Free Europe/Radio Liberty",
+			"homePageURL": "https://www.rferl.org",
+			"domain": "rferl.org",
+			"category": "World",
+			"country": "CZ",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.rferl.org/api/epiqq",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "semafor",
+			"name": "Semafor",
+			"homePageURL": "https://www.semafor.com",
+			"domain": "semafor.com",
+			"category": "World",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.semafor.com/rss.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "south-china-morning-post",
+			"name": "South China Morning Post",
+			"homePageURL": "https://www.scmp.com",
+			"domain": "scmp.com",
+			"category": "World",
+			"country": "HK",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "World",
+					"url": "https://www.scmp.com/rss/91/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "China",
+					"url": "https://www.scmp.com/rss/4/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Asia",
+					"url": "https://www.scmp.com/rss/3/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-hindu",
+			"name": "The Hindu",
+			"homePageURL": "https://www.thehindu.com",
+			"domain": "thehindu.com",
+			"category": "World",
+			"country": "IN",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.thehindu.com/news/feeder/default.rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "International",
+					"url": "https://www.thehindu.com/news/international/feeder/default.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "japan-times",
+			"name": "The Japan Times",
+			"homePageURL": "https://www.japantimes.co.jp",
+			"domain": "japantimes.co.jp",
+			"category": "World",
+			"country": "JP",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.japantimes.co.jp/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "kyiv-independent",
+			"name": "The Kyiv Independent",
+			"homePageURL": "https://kyivindependent.com",
+			"domain": "kyivindependent.com",
+			"category": "World",
+			"country": "UA",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://kyivindependent.com/news-archive/rss/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "straits-times",
+			"name": "The Straits Times",
+			"homePageURL": "https://www.straitstimes.com",
+			"domain": "straitstimes.com",
+			"category": "World",
+			"country": "SG",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "World",
+					"url": "https://www.straitstimes.com/news/world/rss.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Asia",
+					"url": "https://www.straitstimes.com/news/asia/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "times-of-india",
+			"name": "The Times of India",
+			"homePageURL": "https://timesofindia.indiatimes.com",
+			"domain": "indiatimes.com",
+			"category": "World",
+			"country": "IN",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "times-of-israel",
+			"name": "The Times of Israel",
+			"homePageURL": "https://www.timesofisrael.com",
+			"domain": "timesofisrael.com",
+			"category": "World",
+			"country": "IL",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.timesofisrael.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "upi",
+			"name": "UPI",
+			"homePageURL": "https://www.upi.com",
+			"domain": "upi.com",
+			"category": "World",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top News",
+					"url": "https://rss.upi.com/news/top_news.rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://rss.upi.com/news/world_news.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "U.S.",
+					"url": "https://rss.upi.com/news/us_news.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "alternet",
+			"name": "AlterNet",
+			"homePageURL": "https://www.alternet.org",
+			"domain": "alternet.org",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.alternet.org/feeds/feed.rss",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "axios",
+			"name": "Axios",
+			"homePageURL": "https://www.axios.com",
+			"domain": "axios.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://api.axios.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "common-dreams",
+			"name": "Common Dreams",
+			"homePageURL": "https://www.commondreams.org",
+			"domain": "commondreams.org",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.commondreams.org/feeds/news.rss",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "Views",
+					"url": "https://www.commondreams.org/feeds/opinion.rss",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "daily-kos",
+			"name": "Daily Kos",
+			"homePageURL": "https://www.dailykos.com",
+			"domain": "dailykos.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Front Page",
+					"url": "https://www.dailykos.com/blogs/main.rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "hot-air",
+			"name": "Hot Air",
+			"homePageURL": "https://hotair.com",
+			"domain": "hotair.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://hotair.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "mother-jones",
+			"name": "Mother Jones",
+			"homePageURL": "https://www.motherjones.com",
+			"domain": "motherjones.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.motherjones.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.motherjones.com/politics/feed/",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "pj-media",
+			"name": "PJ Media",
+			"homePageURL": "https://pjmedia.com",
+			"domain": "pjmedia.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://pjmedia.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "politico",
+			"name": "Politico",
+			"homePageURL": "https://www.politico.com",
+			"domain": "politico.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Politics",
+					"url": "https://rss.politico.com/politics-news.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "Congress",
+					"url": "https://rss.politico.com/congress.xml",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "raw-story",
+			"name": "Raw Story",
+			"homePageURL": "https://www.rawstory.com",
+			"domain": "rawstory.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.rawstory.com/feeds/feed.rss",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "realclearpolitics",
+			"name": "RealClearPolitics",
+			"homePageURL": "https://www.realclearpolitics.com",
+			"domain": "realclearpolitics.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Articles",
+					"url": "https://www.realclearpolitics.com/index.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "redstate",
+			"name": "RedState",
+			"homePageURL": "https://redstate.com",
+			"domain": "redstate.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://redstate.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "roll-call",
+			"name": "Roll Call",
+			"homePageURL": "https://rollcall.com",
+			"domain": "rollcall.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://rollcall.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-19th",
+			"name": "The 19th",
+			"homePageURL": "https://19thnews.org",
+			"domain": "19thnews.org",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://19thnews.org/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-bulwark",
+			"name": "The Bulwark",
+			"homePageURL": "https://www.thebulwark.com",
+			"domain": "thebulwark.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.thebulwark.com/feed",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "daily-signal",
+			"name": "The Daily Signal",
+			"homePageURL": "https://www.dailysignal.com",
+			"domain": "dailysignal.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.dailysignal.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-federalist",
+			"name": "The Federalist",
+			"homePageURL": "https://thefederalist.com",
+			"domain": "thefederalist.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://thefederalist.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-hill",
+			"name": "The Hill",
+			"homePageURL": "https://thehill.com",
+			"domain": "thehill.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://thehill.com/news/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Homenews",
+					"url": "https://thehill.com/homenews/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Policy",
+					"url": "https://thehill.com/policy/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "townhall",
+			"name": "Townhall",
+			"homePageURL": "https://townhall.com",
+			"domain": "townhall.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://townhall.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "truthout",
+			"name": "Truthout",
+			"homePageURL": "https://truthout.org",
+			"domain": "truthout.org",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://truthout.org/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "washington-examiner",
+			"name": "Washington Examiner",
+			"homePageURL": "https://www.washingtonexaminer.com",
+			"domain": "washingtonexaminer.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.washingtonexaminer.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.washingtonexaminer.com/section/politics/feed/",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "free-beacon",
+			"name": "Washington Free Beacon",
+			"homePageURL": "https://freebeacon.com",
+			"domain": "freebeacon.com",
+			"category": "Politics",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://freebeacon.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "bloomberg",
+			"name": "Bloomberg",
+			"homePageURL": "https://www.bloomberg.com",
+			"domain": "bloomberg.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Markets",
+					"url": "https://www.bloomberg.com/feeds/markets/news.rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.bloomberg.com/feeds/politics/news.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Technology",
+					"url": "https://www.bloomberg.com/feeds/technology/news.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "business-insider",
+			"name": "Business Insider",
+			"homePageURL": "https://www.businessinsider.com",
+			"domain": "businessinsider.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://feeds.businessinsider.com/custom/all",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "cnbc",
+			"name": "CNBC",
+			"homePageURL": "https://www.cnbc.com",
+			"domain": "cnbc.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top News",
+					"url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Economy",
+					"url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Finance",
+					"url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "fast-company",
+			"name": "Fast Company",
+			"homePageURL": "https://www.fastcompany.com",
+			"domain": "fastcompany.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.fastcompany.com/latest/rss",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "financial-times",
+			"name": "Financial Times",
+			"homePageURL": "https://www.ft.com",
+			"domain": "ft.com",
+			"category": "Business",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Home",
+					"url": "https://www.ft.com/rss/home/international",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.ft.com/world?format=rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Markets",
+					"url": "https://www.ft.com/markets?format=rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "forbes",
+			"name": "Forbes",
+			"homePageURL": "https://www.forbes.com",
+			"domain": "forbes.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Business",
+					"url": "https://www.forbes.com/business/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "fortune",
+			"name": "Fortune",
+			"homePageURL": "https://fortune.com",
+			"domain": "fortune.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://fortune.com/feed/fortune-feeds/?id=3230629",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "marketwatch",
+			"name": "MarketWatch",
+			"homePageURL": "https://www.marketwatch.com",
+			"domain": "marketwatch.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "quartz",
+			"name": "Quartz",
+			"homePageURL": "https://qz.com",
+			"domain": "qz.com",
+			"category": "Business",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://qz.com/rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-economist",
+			"name": "The Economist",
+			"homePageURL": "https://www.economist.com",
+			"domain": "economist.com",
+			"category": "Business",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.economist.com/latest/rss.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "The World This Week",
+					"url": "https://www.economist.com/the-world-this-week/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Finance & Economics",
+					"url": "https://www.economist.com/finance-and-economics/rss.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "404-media",
+			"name": "404 Media",
+			"homePageURL": "https://www.404media.co",
+			"domain": "404media.co",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.404media.co/rss/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "ars-technica",
+			"name": "Ars Technica",
+			"homePageURL": "https://arstechnica.com",
+			"domain": "arstechnica.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "All Stories",
+					"url": "https://feeds.arstechnica.com/arstechnica/index",
+					"isDefault": true,
+					"textLevel": "partial"
+				},
+				{
+					"title": "Tech Policy",
+					"url": "https://feeds.arstechnica.com/arstechnica/tech-policy",
+					"isDefault": false,
+					"textLevel": "partial"
+				},
+				{
+					"title": "Science",
+					"url": "https://feeds.arstechnica.com/arstechnica/science",
+					"isDefault": false,
+					"textLevel": "partial"
+				}
+			]
+		},
+		{
+			"id": "cnet",
+			"name": "CNET",
+			"homePageURL": "https://www.cnet.com",
+			"domain": "cnet.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.cnet.com/rss/news/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "engadget",
+			"name": "Engadget",
+			"homePageURL": "https://www.engadget.com",
+			"domain": "engadget.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.engadget.com/rss.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "macrumors",
+			"name": "MacRumors",
+			"homePageURL": "https://www.macrumors.com",
+			"domain": "macrumors.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Front Page",
+					"url": "https://feeds.macrumors.com/MacRumors-Front",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "mit-technology-review",
+			"name": "MIT Technology Review",
+			"homePageURL": "https://www.technologyreview.com",
+			"domain": "technologyreview.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.technologyreview.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "rest-of-world",
+			"name": "Rest of World",
+			"homePageURL": "https://restofworld.org",
+			"domain": "restofworld.org",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://restofworld.org/feed/latest/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "techcrunch",
+			"name": "TechCrunch",
+			"homePageURL": "https://techcrunch.com",
+			"domain": "techcrunch.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://techcrunch.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-register",
+			"name": "The Register",
+			"homePageURL": "https://www.theregister.com",
+			"domain": "theregister.com",
+			"category": "Technology",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Headlines",
+					"url": "https://api.theregister.com/api/v1/article?orderBy=published&site_id=2&remapper=rss&content=node",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-verge",
+			"name": "The Verge",
+			"homePageURL": "https://www.theverge.com",
+			"domain": "theverge.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.theverge.com/rss/index.xml",
+					"isDefault": true,
+					"textLevel": "partial"
+				}
+			]
+		},
+		{
+			"id": "wired",
+			"name": "Wired",
+			"homePageURL": "https://www.wired.com",
+			"domain": "wired.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.wired.com/feed/rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Business",
+					"url": "https://www.wired.com/feed/category/business/latest/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Science",
+					"url": "https://www.wired.com/feed/category/science/latest/rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "zdnet",
+			"name": "ZDNET",
+			"homePageURL": "https://www.zdnet.com",
+			"domain": "zdnet.com",
+			"category": "Technology",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.zdnet.com/rss/news/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "carbon-brief",
+			"name": "Carbon Brief",
+			"homePageURL": "https://www.carbonbrief.org",
+			"domain": "carbonbrief.org",
+			"category": "Science & Health",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.carbonbrief.org/feed",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "grist",
+			"name": "Grist",
+			"homePageURL": "https://grist.org",
+			"domain": "grist.org",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://grist.org/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "inside-climate-news",
+			"name": "Inside Climate News",
+			"homePageURL": "https://insideclimatenews.org",
+			"domain": "insideclimatenews.org",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://insideclimatenews.org/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "kff-health-news",
+			"name": "KFF Health News",
+			"homePageURL": "https://kffhealthnews.org",
+			"domain": "kffhealthnews.org",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://kffhealthnews.org/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "live-science",
+			"name": "Live Science",
+			"homePageURL": "https://www.livescience.com",
+			"domain": "livescience.com",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.livescience.com/feeds.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "nature",
+			"name": "Nature",
+			"homePageURL": "https://www.nature.com",
+			"domain": "nature.com",
+			"category": "Science & Health",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "News",
+					"url": "https://www.nature.com/nature.rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "new-scientist",
+			"name": "New Scientist",
+			"homePageURL": "https://www.newscientist.com",
+			"domain": "newscientist.com",
+			"category": "Science & Health",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Home",
+					"url": "https://www.newscientist.com/feed/",
+					"isDefault": true,
+					"textLevel": "partial"
+				},
+				{
+					"title": "Health",
+					"url": "https://www.newscientist.com/subject/health/feed/",
+					"isDefault": false,
+					"textLevel": "partial"
+				}
+			]
+		},
+		{
+			"id": "quanta-magazine",
+			"name": "Quanta Magazine",
+			"homePageURL": "https://www.quantamagazine.org",
+			"domain": "quantamagazine.org",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.quantamagazine.org/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "science-news",
+			"name": "Science News",
+			"homePageURL": "https://www.sciencenews.org",
+			"domain": "sciencenews.org",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.sciencenews.org/feed",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "scientific-american",
+			"name": "Scientific American",
+			"homePageURL": "https://www.scientificamerican.com",
+			"domain": "scientificamerican.com",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.scientificamerican.com/platform/syndication/rss/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "smithsonian",
+			"name": "Smithsonian Magazine",
+			"homePageURL": "https://www.smithsonianmag.com",
+			"domain": "smithsonianmag.com",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.smithsonianmag.com/rss/latest_articles/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "space-com",
+			"name": "Space.com",
+			"homePageURL": "https://www.space.com",
+			"domain": "space.com",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.space.com/feeds.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "stat",
+			"name": "STAT",
+			"homePageURL": "https://www.statnews.com",
+			"domain": "statnews.com",
+			"category": "Science & Health",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.statnews.com/feed/",
+					"isDefault": true,
+					"textLevel": "partial"
+				}
+			]
+		},
+		{
+			"id": "chicago-sun-times",
+			"name": "Chicago Sun-Times",
+			"homePageURL": "https://chicago.suntimes.com",
+			"domain": "suntimes.com",
+			"category": "Local & Regional",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://chicago.suntimes.com/rss/index.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "los-angeles-times",
+			"name": "Los Angeles Times",
+			"homePageURL": "https://www.latimes.com",
+			"domain": "latimes.com",
+			"category": "Local & Regional",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "California",
+					"url": "https://www.latimes.com/california/rss2.0.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World & Nation",
+					"url": "https://www.latimes.com/world-nation/rss2.0.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.latimes.com/politics/rss2.0.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "star-tribune",
+			"name": "Star Tribune",
+			"homePageURL": "https://www.startribune.com",
+			"domain": "startribune.com",
+			"category": "Local & Regional",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Local",
+					"url": "https://www.startribune.com/local/index.rss2",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "tampa-bay-times",
+			"name": "Tampa Bay Times",
+			"homePageURL": "https://www.tampabay.com",
+			"domain": "tampabay.com",
+			"category": "Local & Regional",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.tampabay.com/arc/outboundfeeds/rss/?outputType=xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "boston-globe",
+			"name": "The Boston Globe",
+			"homePageURL": "https://www.bostonglobe.com",
+			"domain": "bostonglobe.com",
+			"category": "Local & Regional",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.bostonglobe.com/arc/outboundfeeds/rss/?outputType=xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "philadelphia-inquirer",
+			"name": "The Philadelphia Inquirer",
+			"homePageURL": "https://www.inquirer.com",
+			"domain": "inquirer.com",
+			"category": "Local & Regional",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.inquirer.com/arc/outboundfeeds/rss/?outputType=xml",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "News",
+					"url": "https://www.inquirer.com/arc/outboundfeeds/rss/category/news/?outputType=xml",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "seattle-times",
+			"name": "The Seattle Times",
+			"homePageURL": "https://www.seattletimes.com",
+			"domain": "seattletimes.com",
+			"category": "Local & Regional",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.seattletimes.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Local",
+					"url": "https://www.seattletimes.com/seattle-news/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "sydney-morning-herald",
+			"name": "The Sydney Morning Herald",
+			"homePageURL": "https://www.smh.com.au",
+			"domain": "smh.com.au",
+			"category": "Local & Regional",
+			"country": "AU",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.smh.com.au/rss/feed.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "World",
+					"url": "https://www.smh.com.au/rss/world.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.smh.com.au/rss/politics/federal.xml",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "toronto-star",
+			"name": "Toronto Star",
+			"homePageURL": "https://www.thestar.com",
+			"domain": "thestar.com",
+			"category": "Local & Regional",
+			"country": "CA",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Top Stories",
+					"url": "https://www.thestar.com/search/?f=rss&t=article&c=news*&l=50&s=start_time&sd=desc",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "commentary",
+			"name": "Commentary",
+			"homePageURL": "https://www.commentary.org",
+			"domain": "commentary.org",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.commentary.org/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "foreign-affairs",
+			"name": "Foreign Affairs",
+			"homePageURL": "https://www.foreignaffairs.com",
+			"domain": "foreignaffairs.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.foreignaffairs.com/rss.xml",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "jacobin",
+			"name": "Jacobin",
+			"homePageURL": "https://jacobin.com",
+			"domain": "jacobin.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://jacobin.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "lawfare",
+			"name": "Lawfare",
+			"homePageURL": "https://www.lawfaremedia.org",
+			"domain": "lawfaremedia.org",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.lawfaremedia.org/feeds/articles",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "national-review",
+			"name": "National Review",
+			"homePageURL": "https://www.nationalreview.com",
+			"domain": "nationalreview.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.nationalreview.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "The Corner",
+					"url": "https://www.nationalreview.com/corner/feed/",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "new-statesman",
+			"name": "New Statesman",
+			"homePageURL": "https://www.newstatesman.com",
+			"domain": "newstatesman.com",
+			"category": "Opinion & Analysis",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.newstatesman.com/feed",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "persuasion",
+			"name": "Persuasion",
+			"homePageURL": "https://www.persuasion.community",
+			"domain": "persuasion.community",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.persuasion.community/feed",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "reason",
+			"name": "Reason",
+			"homePageURL": "https://reason.com",
+			"domain": "reason.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://reason.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "slate",
+			"name": "Slate",
+			"homePageURL": "https://slate.com",
+			"domain": "slate.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://slate.com/feeds/all.rss",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "News & Politics",
+					"url": "https://slate.com/feeds/news-and-politics.rss",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "american-conservative",
+			"name": "The American Conservative",
+			"homePageURL": "https://www.theamericanconservative.com",
+			"domain": "theamericanconservative.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.theamericanconservative.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "american-prospect",
+			"name": "The American Prospect",
+			"homePageURL": "https://prospect.org",
+			"domain": "prospect.org",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://prospect.org/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "american-spectator",
+			"name": "The American Spectator",
+			"homePageURL": "https://spectator.org",
+			"domain": "spectator.org",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://spectator.org/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-atlantic",
+			"name": "The Atlantic",
+			"homePageURL": "https://www.theatlantic.com",
+			"domain": "theatlantic.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.theatlantic.com/feed/all/",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.theatlantic.com/feed/channel/politics/",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-conversation",
+			"name": "The Conversation",
+			"homePageURL": "https://theconversation.com",
+			"domain": "theconversation.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "U.S.",
+					"url": "https://theconversation.com/us/articles.atom",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "Global",
+					"url": "https://theconversation.com/global/articles.atom",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-dispatch",
+			"name": "The Dispatch",
+			"homePageURL": "https://thedispatch.com",
+			"domain": "thedispatch.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://thedispatch.com/feed/",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-free-press",
+			"name": "The Free Press",
+			"homePageURL": "https://www.thefp.com",
+			"domain": "thefp.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.thefp.com/feed",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-nation",
+			"name": "The Nation",
+			"homePageURL": "https://www.thenation.com",
+			"domain": "thenation.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.thenation.com/feed/?post_type=article",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-new-republic",
+			"name": "The New Republic",
+			"homePageURL": "https://newrepublic.com",
+			"domain": "newrepublic.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://newrepublic.com/rss.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "the-new-yorker",
+			"name": "The New Yorker",
+			"homePageURL": "https://www.newyorker.com",
+			"domain": "newyorker.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Everything",
+					"url": "https://www.newyorker.com/feed/everything",
+					"isDefault": true,
+					"textLevel": "excerpt"
+				},
+				{
+					"title": "News",
+					"url": "https://www.newyorker.com/feed/news",
+					"isDefault": false,
+					"textLevel": "excerpt"
+				}
+			]
+		},
+		{
+			"id": "the-week",
+			"name": "The Week",
+			"homePageURL": "https://theweek.com",
+			"domain": "theweek.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://theweek.com/feeds.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "unherd",
+			"name": "UnHerd",
+			"homePageURL": "https://unherd.com",
+			"domain": "unherd.com",
+			"category": "Opinion & Analysis",
+			"country": "GB",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://unherd.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "vox",
+			"name": "Vox",
+			"homePageURL": "https://www.vox.com",
+			"domain": "vox.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://www.vox.com/rss/index.xml",
+					"isDefault": true,
+					"textLevel": "full"
+				},
+				{
+					"title": "Politics",
+					"url": "https://www.vox.com/rss/politics/index.xml",
+					"isDefault": false,
+					"textLevel": "full"
+				}
+			]
+		},
+		{
+			"id": "washington-monthly",
+			"name": "Washington Monthly",
+			"homePageURL": "https://washingtonmonthly.com",
+			"domain": "washingtonmonthly.com",
+			"category": "Opinion & Analysis",
+			"country": "US",
+			"language": "en",
+			"feeds": [
+				{
+					"title": "Latest",
+					"url": "https://washingtonmonthly.com/feed/",
+					"isDefault": true,
+					"textLevel": "full"
+				}
+			]
+		}
+	]
+}

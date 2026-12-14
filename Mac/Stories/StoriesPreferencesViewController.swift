@@ -6,9 +6,10 @@
 //  articles, how readily coverage gaps are flagged, a button that opens
 //  the list of every feed's lean label, which story lists the sidebar
 //  shows, and, under a line, the AI summary settings (design 10.5): how
-//  summaries are written, whether the Summarize button starts at once, for
-//  Claude the API key and the two models, and for the cloud providers the
-//  Reading Limits. The pane is built in code. Rows that do not apply to the
+//  summaries are written, Use Reader View Text and Warn About Limited Source
+//  Text, whether the Summarize button starts at once, for Claude the API key
+//  and the two models, and for the cloud providers the Reading Limits. The
+//  pane is built in code. Rows that do not apply to the
 //  selected choice are hidden, so the pane changes height with the choice.
 //
 
@@ -31,6 +32,8 @@ final class StoriesPreferencesViewController: NSViewController {
 	private let summaryModel = StorySummaryChoiceModel()
 	private let summariesPopUpButton = NSPopUpButton(frame: NSRect.zero, pullsDown: false)
 	private let summariesExplanationLabel = StoriesPreferencesViewController.explanationLabel("", width: StoriesPreferencesViewController.summaryExplanationWidth)
+	private let readerViewTextCheckbox = NSButton(checkboxWithTitle: StorySummaryStrings.readerViewTextSettingLabel, target: nil, action: nil)
+	private let limitedTextWarningCheckbox = NSButton(checkboxWithTitle: StorySummaryStrings.limitedSourceTextWarningSettingLabel, target: nil, action: nil)
 	private let startsImmediatelyCheckbox = NSButton(checkboxWithTitle: StorySummaryStrings.startsImmediatelyLabel, target: nil, action: nil)
 	private let apiKeyField = NSSecureTextField(frame: NSRect.zero)
 	private let storyModelPopUpButton = NSPopUpButton(frame: NSRect.zero, pullsDown: false)
@@ -41,6 +44,11 @@ final class StoriesPreferencesViewController: NSViewController {
 	private let articleLengthPopUpButton = NSPopUpButton(frame: NSRect.zero, pullsDown: false)
 	private let resetReadingLimitsButton = NSButton(title: StorySummaryStrings.resetToDefaultsTitle, target: nil, action: nil)
 	private let readingLimitsFooterLabel = StoriesPreferencesViewController.explanationLabel("", width: StoriesPreferencesViewController.summaryExplanationWidth)
+	/// Use Reader View Text and its explanation: hidden when summaries are Disabled.
+	private var readerViewTextRows = [NSGridRow]()
+	/// Warn About Limited Source Text and its explanation: hidden when
+	/// summaries are Disabled and while Use Reader View Text is on.
+	private var limitedTextWarningRows = [NSGridRow]()
 	/// The checkbox and its explanation: hidden when summaries are Disabled.
 	private var startRows = [NSGridRow]()
 	/// The API key, the two models and their explanation: shown only with Claude.
@@ -87,6 +95,9 @@ final class StoriesPreferencesViewController: NSViewController {
 		updateUI()
 		view.sizeToFittingSize()
 		NotificationCenter.default.addObserver(self, selector: #selector(storySummaryDidChange(_:)), name: .StorySummaryDidChange, object: nil)
+		// Both can change in the AI Summary and Coverage Gap panels while the pane is open.
+		NotificationCenter.default.addObserver(self, selector: #selector(storySummaryDidChange(_:)), name: .StorySummaryReaderViewTextDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(storySummaryDidChange(_:)), name: .StorySummaryLimitedSourceTextWarningDidChange, object: nil)
 	}
 
 	override func viewWillAppear() {
@@ -136,6 +147,28 @@ final class StoriesPreferencesViewController: NSViewController {
 		}
 		summaryModel.choose(choices[selectedIndex])
 		updateUI()
+	}
+
+	/// Turning it on shows the disclaimer first, and Cancel leaves it off.
+	/// Turning it off is immediate.
+	@objc func readerViewTextChanged(_ sender: Any?) {
+		guard readerViewTextCheckbox.state == .on else {
+			summaryModel.turnOffReaderViewText()
+			updateUI()
+			return
+		}
+		// It stays off until the disclaimer is accepted.
+		readerViewTextCheckbox.state = .off
+		guard let window = view.window else {
+			return
+		}
+		ReaderViewTextDisclaimerAlert.beginSheet(for: window) { [weak self] _ in
+			self?.updateUI()
+		}
+	}
+
+	@objc func limitedTextWarningChanged(_ sender: Any?) {
+		summaryModel.setWarnsAboutLimitedSourceText(limitedTextWarningCheckbox.state == .on)
 	}
 
 	@objc func startsImmediatelyChanged(_ sender: Any?) {
@@ -316,7 +349,8 @@ private extension StoriesPreferencesViewController {
 		return row
 	}
 
-	/// Summaries, the explanation of the selected choice, and the automatic-start checkbox.
+	/// Summaries, the explanation of the selected choice, Use Reader View Text with
+	/// Warn About Limited Source Text, and the automatic-start checkbox.
 	func addSummaryChoiceRows(to gridView: NSGridView) {
 		let summariesLabel = Self.rowLabel(StorySummaryStrings.macSummariesLabel)
 		summariesPopUpButton.autoenablesItems = false
@@ -327,12 +361,34 @@ private extension StoriesPreferencesViewController {
 		addRow(to: gridView, label: summariesLabel, control: summariesPopUpButton, topPadding: Self.relatedRowTopPadding)
 		addRow(to: gridView, label: nil, control: summariesExplanationLabel)
 
+		addReaderViewTextRows(to: gridView)
+
 		startsImmediatelyCheckbox.target = self
 		startsImmediatelyCheckbox.action = #selector(startsImmediatelyChanged(_:))
 		let startsImmediatelyFooterLabel = Self.explanationLabel(StorySummaryStrings.startsImmediatelyFooter, width: Self.summaryExplanationWidth)
 		let checkboxRow = addRow(to: gridView, label: nil, control: startsImmediatelyCheckbox, topPadding: Self.settingTopPadding)
 		let footerRow = addRow(to: gridView, label: nil, control: startsImmediatelyFooterLabel)
 		startRows = [checkboxRow, footerRow]
+	}
+
+	/// Use Reader View Text and, directly under it, Warn About Limited Source
+	/// Text, each with its explanation (Technotes/PrePublishDesign.md 1.3 and 5.2).
+	func addReaderViewTextRows(to gridView: NSGridView) {
+		readerViewTextCheckbox.target = self
+		readerViewTextCheckbox.action = #selector(readerViewTextChanged(_:))
+		readerViewTextCheckbox.setAccessibilityHelp(StorySummaryStrings.readerViewTextSettingFooter)
+		let readerViewTextFooterLabel = Self.explanationLabel(StorySummaryStrings.readerViewTextSettingFooter, width: Self.summaryExplanationWidth)
+		let readerViewTextRow = addRow(to: gridView, label: nil, control: readerViewTextCheckbox, topPadding: Self.settingTopPadding)
+		let readerViewTextFooterRow = addRow(to: gridView, label: nil, control: readerViewTextFooterLabel)
+		readerViewTextRows = [readerViewTextRow, readerViewTextFooterRow]
+
+		limitedTextWarningCheckbox.target = self
+		limitedTextWarningCheckbox.action = #selector(limitedTextWarningChanged(_:))
+		limitedTextWarningCheckbox.setAccessibilityHelp(StorySummaryStrings.limitedSourceTextWarningSettingFooter)
+		let limitedTextWarningFooterLabel = Self.explanationLabel(StorySummaryStrings.limitedSourceTextWarningSettingFooter, width: Self.summaryExplanationWidth)
+		let limitedTextWarningRow = addRow(to: gridView, label: nil, control: limitedTextWarningCheckbox, topPadding: Self.settingTopPadding)
+		let limitedTextWarningFooterRow = addRow(to: gridView, label: nil, control: limitedTextWarningFooterLabel)
+		limitedTextWarningRows = [limitedTextWarningRow, limitedTextWarningFooterRow]
 	}
 
 	/// The Anthropic API key, Model for stories, Model for articles and the models' explanation.
@@ -477,6 +533,15 @@ private extension StoriesPreferencesViewController {
 		let explanation = StorySummaryStrings.explanation(for: summaryModel.choice)
 		summariesExplanationLabel.stringValue = explanation
 		summariesPopUpButton.setAccessibilityHelp(explanation)
+
+		readerViewTextCheckbox.state = summaryModel.usesReaderViewText ? .on : .off
+		for row in readerViewTextRows {
+			row.isHidden = !summaryModel.showsReaderViewText
+		}
+		limitedTextWarningCheckbox.state = summaryModel.warnsAboutLimitedSourceText ? .on : .off
+		for row in limitedTextWarningRows {
+			row.isHidden = !summaryModel.showsLimitedSourceTextWarning
+		}
 
 		startsImmediatelyCheckbox.state = summaryModel.startsImmediately ? .on : .off
 		startsImmediatelyCheckbox.setAccessibilityHelp(StorySummaryStrings.startsImmediatelyFooter)

@@ -838,6 +838,37 @@ import StorySummarizer
 		NSLocalizedString("When off, AI Summaries and Coverage Gap analysis use only the text in each feed. When on, Wireloom loads each article’s page on this device and uses its full text.", comment: "Stories settings: explains Use Reader View Text")
 	}
 
+	// MARK: - Hiding the warning (PrePublishDesign 5.2)
+
+	/// The accessibility label of the warning's close button (`xmark`).
+	static var hideWarningAccessibilityLabel: String {
+		NSLocalizedString("Hide warning", comment: "AI Summary and Coverage Gap panel: accessibility label of the close button on the Limited source text warning")
+	}
+
+	/// The text of the popover the close button opens.
+	static var hideWarningPopoverText: String {
+		NSLocalizedString("Hide this warning?", comment: "AI Summary and Coverage Gap panel: question in the popover opened by the warning’s close button")
+	}
+
+	/// The popover's first button: hides the warning for this article or story.
+	static var hideWarningJustThisOneTitle: String {
+		NSLocalizedString("Just This One", comment: "AI Summary and Coverage Gap panel: popover button that hides the Limited source text warning for this article or story only")
+	}
+
+	/// The popover's second button: turns Warn About Limited Source Text off.
+	static var hideWarningEverywhereTitle: String {
+		NSLocalizedString("For All Articles and Stories", comment: "AI Summary and Coverage Gap panel: popover button that turns off the Limited source text warning everywhere")
+	}
+
+	/// The switch (iOS) or checkbox (Mac) in Settings > Stories, under Use Reader View Text.
+	static var limitedSourceTextWarningSettingLabel: String {
+		NSLocalizedString("Warn About Limited Source Text", comment: "Stories settings: switch (iOS) or checkbox (Mac) that shows the Limited source text warning")
+	}
+
+	static var limitedSourceTextWarningSettingFooter: String {
+		NSLocalizedString("Shows a warning in AI Summary and Coverage Gap analysis when a feed carries too little text.", comment: "Stories settings: explains Warn About Limited Source Text")
+	}
+
 	// MARK: - Copy and Share (4.1)
 
 	/// The summary as plain text for Copy Summary and Share Summary…, with

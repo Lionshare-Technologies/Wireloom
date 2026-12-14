@@ -326,6 +326,34 @@ import StorySummarizer
 	var canOfferReaderViewText: Bool {
 		!StorySummarySettings.usesReaderViewText
 	}
+
+	// MARK: - Hiding the limited-text warning (PrePublishDesign 5.2)
+
+	/// Just This One: hides the "Limited source text." warning for this
+	/// article or story only, and keeps it hidden. The panel refreshes at once.
+	func hideLimitedSourceTextWarning(for target: SummaryTarget) {
+		StorySummarySettings.hideLimitedSourceTextWarning(for: target)
+		postSummaryDidChange()
+	}
+
+	/// Just This One in the AI Summary panel, for the scope shown.
+	func hideLimitedSourceTextWarning(scope: SummaryScope, article: Article) {
+		guard let summaryTarget = target(for: scope, article: article) else {
+			return
+		}
+		hideLimitedSourceTextWarning(for: summaryTarget)
+	}
+
+	/// Just This One in the Coverage Gap panel's AI section: hides it for the
+	/// article's story, in this section and in the AI Summary panel's Story scope.
+	func hideCoverageGapLimitedSourceTextWarning(article: Article) {
+		hideLimitedSourceTextWarning(scope: .story, article: article)
+	}
+
+	/// For All Articles and Stories: turns Warn About Limited Source Text off.
+	func hideLimitedSourceTextWarningEverywhere() {
+		StorySummarySettings.warnsAboutLimitedSourceText = false
+	}
 }
 
 // MARK: - Coverage Gap comparison
@@ -895,7 +923,9 @@ private extension StorySummaryController {
 				lookUpStoredSummary(for: target)
 				return .checking
 			case .some(.record(let record)):
-				return .done(articleDisplay(for: record, article: article, isNew: newlyWritten.contains(target)))
+				var display = articleDisplay(for: record, article: article, isNew: newlyWritten.contains(target))
+				display.incompleteDataWarning = visibleWarning(display.incompleteDataWarning, for: target)
+				return .done(display)
 			case .some(.absent):
 				break
 			}
@@ -905,7 +935,9 @@ private extension StorySummaryController {
 				lookUpStoredSummary(for: target)
 				return .checking
 			case .some(.record(let record)):
-				return .done(storyDisplay(for: record, story: story, currentArticleKey: currentArticleKey, isNew: newlyWritten.contains(target)))
+				var display = storyDisplay(for: record, story: story, currentArticleKey: currentArticleKey, isNew: newlyWritten.contains(target))
+				display.incompleteDataWarning = visibleWarning(display.incompleteDataWarning, for: target)
+				return .done(display)
 			case .some(.absent):
 				break
 			}
@@ -915,8 +947,17 @@ private extension StorySummaryController {
 			return .failed(unavailable)
 		}
 		var idle = idleState(for: scope, story: story, stopNote: stopNotes[target])
-		idle.incompleteDataWarning = feedTextWarning(for: target, article: article, story: story)
+		idle.incompleteDataWarning = visibleWarning(feedTextWarning(for: target, article: article, story: story), for: target)
 		return .idle(idle)
+	}
+
+	/// The warning as shown: nil when Warn About Limited Source Text is off
+	/// or the user hid it for this target.
+	func visibleWarning(_ warning: SummaryIncompleteDataWarning?, for target: SummaryTarget) -> SummaryIncompleteDataWarning? {
+		guard warning != nil else {
+			return nil
+		}
+		return SummaryIncompleteDataWarning.visible(warning, warnsAboutLimitedSourceText: StorySummarySettings.warnsAboutLimitedSourceText, isHidden: StorySummarySettings.isLimitedSourceTextWarningHidden(for: target))
 	}
 
 	/// The error layout that replaces the idle state's button when the choice
@@ -955,11 +996,11 @@ private extension StorySummaryController {
 	}
 
 	/// "Limited source text." before anything is written: nil while Use
-	/// Reader View Text is on. Worked out once per target, from the feed
+	/// Reader View Text is on or Warn About Limited Source Text is off. Worked out once per target, from the feed
 	/// text already stored, with no network, and again when the story's
 	/// members change; until then the last answer, or nil.
 	func feedTextWarning(for target: SummaryTarget, article: Article, story: Story?) -> SummaryIncompleteDataWarning? {
-		guard !StorySummarySettings.usesReaderViewText else {
+		guard !StorySummarySettings.usesReaderViewText, StorySummarySettings.warnsAboutLimitedSourceText else {
 			return nil
 		}
 		let memberKeys: Set<ArticleKey> = story.map { Set($0.members.map(\.id)) } ?? [Self.articleKey(for: article)]

@@ -321,7 +321,8 @@ private struct SummaryNoticeList: View {
 	}
 }
 
-private struct SummaryNoticeRow: View {
+/// One notice. The Coverage Gap panel's AI section shows the written-from-feed-text one too.
+struct SummaryNoticeRow: View {
 
 	let notice: SummaryNotice
 	let update: () -> Void

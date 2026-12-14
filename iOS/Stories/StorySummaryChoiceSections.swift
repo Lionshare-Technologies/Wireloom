@@ -3,9 +3,11 @@
 //  Wireloom
 //
 //  The list sections for AI summaries (design 10.4): how summaries are
-//  written, with what the choice means under it; the switch that makes the
-//  Summarize button start at once; for Claude the API key and the two
-//  models; and for the cloud providers the Reading Limits. Used by the
+//  written, with what the choice means under it; Use Reader View Text and
+//  Warn About Limited Source Text (Technotes/PrePublishDesign.md 1.3 and
+//  5.2); the switch that makes the Summarize button start at once; for
+//  Claude the API key and the two models; and for the cloud providers the
+//  Reading Limits. Used by the
 //  Stories settings and, with the choices and the API key only, by the
 //  summary screen of the introduction (design 10.6).
 //
@@ -25,6 +27,12 @@ struct StorySummaryChoiceSections: View {
 
 	var body: some View {
 		StorySummaryChoiceSection(model: model)
+		if !isIntroduction && model.showsReaderViewText {
+			StorySummaryReaderViewTextSection(model: model)
+		}
+		if !isIntroduction && model.showsLimitedSourceTextWarning {
+			StorySummaryLimitedTextWarningSection(model: model)
+		}
 		if !isIntroduction && model.showsStartsImmediately {
 			StorySummaryStartSection(model: model)
 		}
@@ -106,6 +114,87 @@ private struct StorySummaryChoiceRow: View {
 			}
 		}
 		.contentShape(Rectangle())
+	}
+}
+
+// MARK: - Use Reader View Text
+
+/// "Use Reader View Text" (Technotes/PrePublishDesign.md 1.3). Turning it on
+/// shows the disclaimer first, and Cancel leaves it off; turning it off is immediate.
+private struct StorySummaryReaderViewTextSection: View {
+
+	let model: StorySummaryChoiceModel
+	@State private var isShowingDisclaimer = false
+
+	var body: some View {
+		Section {
+			Toggle(isOn: usesReaderViewText) {
+				Text(verbatim: StorySummaryStrings.readerViewTextSettingLabel)
+			}
+			.alert(Text(verbatim: StorySummaryStrings.readerViewTextDisclaimerTitle), isPresented: $isShowingDisclaimer) {
+				disclaimerButtons
+			} message: {
+				Text(verbatim: StorySummaryStrings.readerViewTextDisclaimerMessage)
+			}
+		} footer: {
+			Text(verbatim: StorySummaryStrings.readerViewTextSettingFooter)
+		}
+	}
+
+	/// Cancel is the default action; it changes nothing.
+	@ViewBuilder private var disclaimerButtons: some View {
+		Button {
+			withAnimation {
+				model.acceptReaderViewTextDisclaimer()
+			}
+		} label: {
+			Text(verbatim: StorySummaryStrings.readerViewTextDisclaimerAcceptTitle)
+		}
+		Button(role: .cancel) {
+		} label: {
+			Text(verbatim: StorySummaryStrings.readerViewTextDisclaimerCancelTitle)
+		}
+		.keyboardShortcut(.defaultAction)
+	}
+
+	/// The switch shows the setting itself, so it stays off until the disclaimer is accepted.
+	private var usesReaderViewText: Binding<Bool> {
+		Binding {
+			model.usesReaderViewText
+		} set: { isOn in
+			if isOn {
+				isShowingDisclaimer = true
+			} else {
+				withAnimation {
+					model.turnOffReaderViewText()
+				}
+			}
+		}
+	}
+}
+
+/// "Warn About Limited Source Text", directly under Use Reader View Text
+/// (Technotes/PrePublishDesign.md 5.2). This is how the warning is brought back.
+private struct StorySummaryLimitedTextWarningSection: View {
+
+	let model: StorySummaryChoiceModel
+
+	var body: some View {
+		Section {
+			Toggle(isOn: warnsAboutLimitedSourceText) {
+				Text(verbatim: StorySummaryStrings.limitedSourceTextWarningSettingLabel)
+			}
+		} footer: {
+			Text(verbatim: StorySummaryStrings.limitedSourceTextWarningSettingFooter)
+		}
+	}
+
+	private var warnsAboutLimitedSourceText: Binding<Bool> {
+		Binding {
+			model.warnsAboutLimitedSourceText
+		} set: { isOn in
+			model.setWarnsAboutLimitedSourceText(isOn)
+		}
 	}
 }
 

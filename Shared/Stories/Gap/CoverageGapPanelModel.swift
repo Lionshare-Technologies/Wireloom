@@ -52,6 +52,8 @@ import UIKit
 	@ObservationIgnored var addFeedHandler: (() -> Void)?
 	@ObservationIgnored var showFeedsBySideHandler: (() -> Void)?
 	@ObservationIgnored var openAISummaryHandler: ((Article) -> Void)?
+	/// Shows the Use Reader View Text disclaimer over the panel.
+	@ObservationIgnored var useReaderViewTextHandler: (() -> Void)?
 	/// Mac: told the popover's height whenever its content's height changes.
 	@ObservationIgnored var popoverHeightHandler: ((CGFloat) -> Void)?
 
@@ -149,6 +151,28 @@ import UIKit
 
 	func stopComparison() {
 		CoverageGapModel.shared.stopComparison(article: article)
+	}
+
+	/// Update on a comparison written only from feed text, once Use Reader
+	/// View Text is on: writes the story's summary again, as Summarize Again does.
+	func rewriteComparison() {
+		StorySummaryController.shared.press(.summarizeAgain, scope: .story, article: article)
+	}
+
+	/// What the "Limited source text." callout's buttons do in the AI section.
+	var limitedTextActions: SummaryLimitedTextActions {
+		SummaryLimitedTextActions(useReaderViewText: { [weak self] in
+			self?.useReaderViewTextHandler?()
+		}, hideJustThisOne: { [weak self] in
+			self?.hideLimitedTextWarning()
+		}, hideEverywhere: {
+			StorySummaryController.shared.hideLimitedSourceTextWarningEverywhere()
+		})
+	}
+
+	/// Just This One: hides the warning for the article's story.
+	func hideLimitedTextWarning() {
+		StorySummaryController.shared.hideCoverageGapLimitedSourceTextWarning(article: article)
 	}
 
 	/// A row of Sources That Covered It: opens that source's article and closes the panel.
@@ -279,9 +303,14 @@ private extension CoverageGapPanelModel {
 				self.feedMix = newFeedMix
 			}
 		}
-		if announces && Self.kind(of: previousAIState) != Self.kind(of: newAIState) {
+		let isLayoutChange = Self.kind(of: previousAIState) != Self.kind(of: newAIState)
+		// The "Limited source text." callout comes and goes as the section's content does.
+		let isWarningChange = (previousAIState.incompleteDataWarning == nil) != (newAIState.incompleteDataWarning == nil)
+		if announces && (isLayoutChange || isWarningChange) {
 			withAnimation(SummaryMotion.stateChange, changes)
-			noteChange(from: previousAIState, to: newAIState)
+			if isLayoutChange {
+				noteChange(from: previousAIState, to: newAIState)
+			}
 		} else {
 			changes()
 		}

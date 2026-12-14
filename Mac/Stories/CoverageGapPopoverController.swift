@@ -21,6 +21,10 @@ import StoryKit
 
 	private var popover: NSPopover?
 	private var model: CoverageGapPanelModel?
+	/// Where the popover was last shown from, so it can be shown again
+	/// after the Use Reader View Text disclaimer.
+	private weak var anchorView: NSView?
+	private var anchorRect = NSRect.zero
 
 	/// True while the popover is on screen.
 	var isShowing: Bool {
@@ -52,6 +56,8 @@ import StoryKit
 
 		model = panelModel
 		popover = newPopover
+		self.anchorView = anchorView
+		anchorRect = positioningRect
 		// Below the anchor: its bottom edge, whichever way its coordinates run.
 		let edge: NSRectEdge = anchorView.isFlipped ? .maxY : .minY
 		newPopover.show(relativeTo: positioningRect, of: anchorView, preferredEdge: edge)
@@ -77,6 +83,10 @@ import StoryKit
 	// MARK: - NSPopoverDelegate
 
 	func popoverDidClose(_ notification: Notification) {
+		// A popover closed for the disclaimer may report after its successor is showing.
+		guard let closedPopover = notification.object as? NSPopover, closedPopover === popover else {
+			return
+		}
 		popover = nil
 		model = nil
 	}
@@ -95,6 +105,9 @@ private extension CoverageGapPopoverController {
 		panelModel.openSettingsHandler = { [weak self] in
 			self?.close()
 			appDelegate.showStoriesPreferences()
+		}
+		panelModel.useReaderViewTextHandler = { [weak self] in
+			self?.showReaderViewTextDisclaimer()
 		}
 		panelModel.openSourceHandler = { [weak self] articleKey in
 			guard let sourceArticle = ArticleCoverageSection.article(for: articleKey) else {
@@ -127,6 +140,33 @@ private extension CoverageGapPopoverController {
 			self?.mainWindowController?.summarize(.story)
 		}
 		return panelModel
+	}
+
+	/// Use Reader View Text…: the disclaimer, as a sheet on the window that
+	/// owns the panel. A sheet takes the window, and a popover over it would
+	/// close or be left floating above it, so the popover closes first and
+	/// opens again when the sheet has ended: after I Understand, Turn On it
+	/// shows the panel without the warning, and with Update on a summary
+	/// written from feed text; after Cancel, as it was.
+	func showReaderViewTextDisclaimer() {
+		guard let model, let window = mainWindowController?.window else {
+			return
+		}
+		let article = model.article
+		close()
+		ReaderViewTextDisclaimerAlert.beginSheet(for: window) { [weak self] _ in
+			// Once the sheet has gone.
+			Task { @MainActor in
+				self?.showAgain(article: article)
+			}
+		}
+	}
+
+	func showAgain(article: Article) {
+		guard !isShowing, let anchorView, anchorView.window != nil else {
+			return
+		}
+		show(article: article, relativeTo: anchorRect, of: anchorView)
 	}
 
 	/// The popover grows and shrinks with its content.

@@ -18,6 +18,10 @@ import StorySummarizer
 @MainActor @Observable final class StorySummaryChoiceModel {
 
 	private(set) var choice = StorySummarySettings.choice
+	/// Use Reader View Text. Turned on only by `acceptReaderViewTextDisclaimer()`.
+	private(set) var usesReaderViewText = StorySummarySettings.usesReaderViewText
+	/// Warn About Limited Source Text.
+	private(set) var warnsAboutLimitedSourceText = StorySummarySettings.warnsAboutLimitedSourceText
 	private(set) var startsImmediately = StorySummarySettings.startsImmediately
 	private(set) var storyModel = StorySummarySettings.storyModel
 	private(set) var articleModel = StorySummarySettings.articleModel
@@ -37,6 +41,9 @@ import StorySummarizer
 		self.storedAPIKey = storedAPIKey
 		self.apiKey = storedAPIKey
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStorySummaryDidChange(_:)), name: .StorySummaryDidChange, object: nil)
+		// Both can change in the AI Summary and Coverage Gap panels while Settings is open.
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStorySummaryDidChange(_:)), name: .StorySummaryReaderViewTextDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStorySummaryDidChange(_:)), name: .StorySummaryLimitedSourceTextWarningDidChange, object: nil)
 	}
 
 	// MARK: Choices
@@ -83,6 +90,17 @@ import StorySummarizer
 
 	// MARK: What shows
 
+	/// Use Reader View Text is hidden when summaries are Disabled.
+	var showsReaderViewText: Bool {
+		choice != .disabled
+	}
+
+	/// Warn About Limited Source Text is hidden when summaries are Disabled
+	/// and while Use Reader View Text is on, when there is nothing to warn about.
+	var showsLimitedSourceTextWarning: Bool {
+		choice != .disabled && !usesReaderViewText
+	}
+
 	/// The automatic-start setting is hidden when summaries are Disabled.
 	var showsStartsImmediately: Bool {
 		choice != .disabled
@@ -123,6 +141,23 @@ import StorySummarizer
 	func setStartsImmediately(_ isOn: Bool) {
 		startsImmediately = isOn
 		StorySummarySettings.startsImmediately = isOn
+	}
+
+	/// The disclaimer's I Understand, Turn On: the only way Use Reader View Text is turned on.
+	func acceptReaderViewTextDisclaimer() {
+		StorySummarySettings.acceptReaderViewTextDisclaimer()
+		usesReaderViewText = StorySummarySettings.usesReaderViewText
+	}
+
+	/// Turns Use Reader View Text off, at once and with no confirmation.
+	func turnOffReaderViewText() {
+		StorySummarySettings.turnOffReaderViewText()
+		usesReaderViewText = StorySummarySettings.usesReaderViewText
+	}
+
+	func setWarnsAboutLimitedSourceText(_ isOn: Bool) {
+		warnsAboutLimitedSourceText = isOn
+		StorySummarySettings.warnsAboutLimitedSourceText = isOn
 	}
 
 	func chooseStoryModel(_ model: SummaryModel) {
@@ -186,6 +221,14 @@ import StorySummarizer
 		let currentStartsImmediately = StorySummarySettings.startsImmediately
 		if startsImmediately != currentStartsImmediately {
 			startsImmediately = currentStartsImmediately
+		}
+		let currentUsesReaderViewText = StorySummarySettings.usesReaderViewText
+		if usesReaderViewText != currentUsesReaderViewText {
+			usesReaderViewText = currentUsesReaderViewText
+		}
+		let currentWarnsAboutLimitedSourceText = StorySummarySettings.warnsAboutLimitedSourceText
+		if warnsAboutLimitedSourceText != currentWarnsAboutLimitedSourceText {
+			warnsAboutLimitedSourceText = currentWarnsAboutLimitedSourceText
 		}
 		let currentStoryModel = StorySummarySettings.storyModel
 		if storyModel != currentStoryModel {

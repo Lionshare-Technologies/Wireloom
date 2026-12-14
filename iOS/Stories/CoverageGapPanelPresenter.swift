@@ -141,6 +141,9 @@ private extension CoverageGapPanelPresenter {
 				coordinator.showStoriesSettings()
 			}
 		}
+		panelModel.useReaderViewTextHandler = { [weak self] in
+			self?.showReaderViewTextDisclaimer()
+		}
 		panelModel.openSourceHandler = { [weak self] articleKey in
 			guard let sourceArticle = ArticleCoverageSection.article(for: articleKey) else {
 				return
@@ -178,6 +181,15 @@ private extension CoverageGapPanelPresenter {
 			}
 		}
 		return panelModel
+	}
+
+	/// Use Reader View Text…: the disclaimer, over the panel. The panel stays
+	/// open; when the setting is turned on its content changes in place.
+	func showReaderViewTextDisclaimer() {
+		guard let panelViewController, panelViewController.presentedViewController == nil else {
+			return
+		}
+		ReaderViewTextDisclaimerAlert.present(from: panelViewController)
 	}
 
 	/// The panel's own close has begun; `action` runs once it is gone, so

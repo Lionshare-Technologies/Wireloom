@@ -4,10 +4,12 @@
 //
 //  The introduction on iOS: a form sheet with the three topics and a link
 //  to the Feed Lean Labels screen, then, after Continue, the screen where
-//  the user chooses how AI summaries are written, with Done. It is shown
-//  once, the first time a scene becomes active, and can be opened again
-//  from Settings > Stories. People who saw the introduction before it had
-//  the summary screen are shown that screen once, by itself.
+//  the user chooses how AI summaries are written, then Choose Your Sources
+//  (the source picker). It is shown once, the first time a scene becomes
+//  active, and can be opened again from Settings > Stories. People who saw
+//  the introduction before it had the summary screen are shown that screen
+//  once, by itself; people who saw it before it had the source picker are
+//  shown the picker once, by itself, and only if they follow no feeds.
 //
 
 import UIKit
@@ -18,17 +20,22 @@ struct StoryIntroductionScreen: View {
 
 	/// Where the introduction starts.
 	enum FirstPage {
-		/// The three topics, then the summary screen.
+		/// The three topics, then the summary screen, then the source picker.
 		case topics
-		/// The summary screen only.
+		/// The summary screen, then the source picker if `showsSources` is true.
 		case summaries
+		/// The source picker only.
+		case sources
 	}
 
 	var firstPage = FirstPage.topics
+	/// Whether Choose Your Sources follows the summary screen.
+	var showsSources = true
 
 	@Environment(\.dismiss) private var dismiss
 	@State private var summaryChoiceModel = StorySummaryChoiceModel()
 	@State private var isShowingSummaries = false
+	@State private var isShowingSources = false
 
 	var body: some View {
 		NavigationStack {
@@ -37,6 +44,8 @@ struct StoryIntroductionScreen: View {
 				topicsPage
 			case .summaries:
 				summariesPage
+			case .sources:
+				sourcesPage
 			}
 		}
 		.settingsAccentTint()
@@ -80,9 +89,28 @@ private extension StoryIntroductionScreen {
 	}
 
 	var summariesPage: some View {
-		StorySummaryIntroductionPage(model: summaryChoiceModel, done: {
+		StorySummaryIntroductionPage(model: summaryChoiceModel, continues: showsSources, done: {
+			if showsSources {
+				isShowingSources = true
+			} else {
+				dismiss()
+			}
+		})
+		.navigationDestination(isPresented: $isShowingSources) {
+			sourcesPage
+		}
+	}
+
+	/// Choose Your Sources: its own header is the title, so the bar has none.
+	var sourcesPage: some View {
+		SourcePickerView(mode: .onboarding, close: {
 			dismiss()
 		})
+		.navigationBarTitleDisplayMode(.inline)
+		.toolbar(firstPage == .sources ? .hidden : .visible, for: .navigationBar)
+		.onAppear {
+			SourcePickerIntroduction.wasShown = true
+		}
 	}
 }
 
@@ -95,6 +123,8 @@ private extension StoryIntroductionScreen {
 struct StorySummaryIntroductionPage: View {
 
 	@Bindable var model: StorySummaryChoiceModel
+	/// True when another screen follows: the button reads Continue, not Done.
+	var continues = false
 	let done: () -> Void
 
 	var body: some View {
@@ -113,7 +143,11 @@ struct StorySummaryIntroductionPage: View {
 				Button {
 					finish()
 				} label: {
-					Text("Done", comment: "Done")
+					if continues {
+						Text("Continue", comment: "Introduction: button that goes on to the next screen")
+					} else {
+						Text("Done", comment: "Done")
+					}
 				}
 			}
 		}
@@ -144,7 +178,8 @@ private extension StorySummaryIntroductionPage {
 	}
 }
 
-/// Shows the introduction once, and the summary screen once.
+/// Shows the introduction once, the summary screen once, and the source
+/// picker once to people who follow no feeds.
 @MainActor final class StoryIntroductionPresenter {
 
 	static let shared = StoryIntroductionPresenter()
@@ -153,7 +188,7 @@ private extension StorySummaryIntroductionPage {
 
 	/// True when there is still something to show.
 	private static var needsPresenting: Bool {
-		!StoryIntroduction.wasShown || !StorySummaryIntroduction.wasShown
+		!StoryIntroduction.wasShown || !StorySummaryIntroduction.wasShown || SourcePickerIntroduction.needsShowingByItself()
 	}
 
 	/// Call at launch. Does nothing once everything has been shown.
@@ -166,10 +201,13 @@ private extension StorySummaryIntroductionPage {
 	}
 
 	/// Shows the introduction over `viewController`.
-	static func present(from viewController: UIViewController, firstPage: StoryIntroductionScreen.FirstPage = .topics) {
-		let hostingController = UIHostingController(rootView: StoryIntroductionScreen(firstPage: firstPage))
+	static func present(from viewController: UIViewController, firstPage: StoryIntroductionScreen.FirstPage = .topics, showsSources: Bool = true) {
+		let hostingController = UIHostingController(rootView: StoryIntroductionScreen(firstPage: firstPage, showsSources: showsSources))
 		hostingController.modalPresentationStyle = .formSheet
-		hostingController.preferredContentSize = UIViewController.formSheetSize
+		if firstPage != .sources {
+			// The picker by itself gets the system's form sheet size, which is taller.
+			hostingController.preferredContentSize = UIViewController.formSheetSize
+		}
 		viewController.present(hostingController, animated: true)
 	}
 
@@ -188,12 +226,24 @@ private extension StorySummaryIntroductionPage {
 			  rootViewController.presentedViewController == nil else {
 			return
 		}
-		// Whoever has seen the topics already gets the summary screen only.
-		// That screen marks itself as shown when it appears.
-		let firstPage: StoryIntroductionScreen.FirstPage = StoryIntroduction.wasShown ? .summaries : .topics
+		// Whoever has seen the topics already gets the summary screen only,
+		// and whoever has seen both gets the source picker only. After the
+		// summary screen by itself, the picker follows only for someone who
+		// follows no feeds. Those two screens mark themselves as shown when
+		// they appear.
+		let firstPage: StoryIntroductionScreen.FirstPage
+		var showsSources = true
+		if !StoryIntroduction.wasShown {
+			firstPage = .topics
+		} else if !StorySummaryIntroduction.wasShown {
+			firstPage = .summaries
+			showsSources = SourcePickerIntroduction.needsShowingByItself()
+		} else {
+			firstPage = .sources
+		}
 		StoryIntroduction.wasShown = true
 		stopObservingScenes()
-		Self.present(from: rootViewController, firstPage: firstPage)
+		Self.present(from: rootViewController, firstPage: firstPage, showsSources: showsSources)
 	}
 }
 

@@ -5,10 +5,12 @@
 //  The introduction on Mac: a sheet on the main window with the three
 //  topics, a button that opens the Feed Lean Labels list, and Continue,
 //  followed by a second sheet where the user chooses how AI summaries are
-//  written (StorySummaryIntroductionSheet.swift). It is shown once, at the
-//  first launch with stories, and can be opened again from the Debug menu.
-//  People who saw the introduction before it had the summary sheet are
-//  shown that sheet once, by itself.
+//  written (StorySummaryIntroductionSheet.swift), and a third, Choose Your
+//  Sources (SourcePickerSheet.swift). It is shown once, at the first launch
+//  with stories, and can be opened again from the Debug menu. People who
+//  saw the introduction before it had the summary sheet are shown that
+//  sheet once, by itself; people who saw it before it had Choose Your
+//  Sources are shown that once, by itself, and only if they follow no feeds.
 //
 
 import AppKit
@@ -17,9 +19,9 @@ import RSCore
 
 @MainActor enum StoryIntroductionSheet {
 
-	/// Shows the introduction as a sheet on `window`, and the summary sheet
-	/// after it. Returns false, and shows nothing, when the window already
-	/// has a sheet.
+	/// Shows the introduction as a sheet on `window`, then the summary sheet,
+	/// then Choose Your Sources. Returns false, and shows nothing, when the
+	/// window already has a sheet.
 	@discardableResult static func present(on window: NSWindow) -> Bool {
 		guard window.attachedSheet == nil else {
 			return false
@@ -41,16 +43,17 @@ import RSCore
 				})
 				_ = await window.beginSheet(makeSheetWindow(rootView: labelsView))
 			}
-			// Last, how summaries are written.
-			presentSummaryChoice(on: window)
+			// Then how summaries are written, and last the sources.
+			presentSummaryChoice(on: window, followedBySources: true)
 		}
 		return true
 	}
 
 	/// Shows the sheet where the user chooses how AI summaries are written,
-	/// and records that it was shown. Returns false, and shows nothing,
-	/// when the window already has a sheet.
-	@discardableResult static func presentSummaryChoice(on window: NSWindow) -> Bool {
+	/// and records that it was shown. With `followedBySources`, Choose Your
+	/// Sources is shown when that sheet closes. Returns false, and shows
+	/// nothing, when the window already has a sheet.
+	@discardableResult static func presentSummaryChoice(on window: NSWindow, followedBySources: Bool = false) -> Bool {
 		guard window.attachedSheet == nil else {
 			return false
 		}
@@ -58,8 +61,14 @@ import RSCore
 		let sheetView = StorySummaryIntroductionSheetView(model: model, done: { [weak window] in
 			endSheet(of: window, returnCode: .OK)
 		})
-		window.beginSheet(makeSheetWindow(rootView: sheetView))
+		let sheetWindow = makeSheetWindow(rootView: sheetView)
 		StorySummaryIntroduction.wasShown = true
+		Task { @MainActor in
+			_ = await window.beginSheet(sheetWindow)
+			if followedBySources {
+				SourcePickerSheet.present(on: window)
+			}
+		}
 		return true
 	}
 }
@@ -132,7 +141,9 @@ extension AppDelegate {
 
 	/// Adds Show Introduction to the end of the Debug menu, and shows the
 	/// introduction on `window` if it has never been shown. If it has, but
-	/// from before it had the summary sheet, shows that sheet by itself.
+	/// from before it had the summary sheet, shows that sheet by itself. If
+	/// both have, but from before there was Choose Your Sources, shows that
+	/// by itself, and only to someone who follows no feeds.
 	func prepareStoryIntroduction(window: NSWindow?) {
 		if let debugMenu = debugMenuItem?.submenu {
 			let item = NSMenuItem(title: "Show Introduction", action: #selector(showStoryIntroduction(_:)), keyEquivalent: "")
@@ -144,7 +155,10 @@ extension AppDelegate {
 			return
 		}
 		let needsIntroduction = !StoryIntroduction.wasShown
-		guard needsIntroduction || !StorySummaryIntroduction.wasShown else {
+		let needsSummaryChoice = !StorySummaryIntroduction.wasShown
+		// Not asked while the whole introduction is still to come: it ends with the sources.
+		let needsSources = !needsIntroduction && SourcePickerIntroduction.needsShowingByItself()
+		guard needsIntroduction || needsSummaryChoice || needsSources else {
 			return
 		}
 		// After launch has finished, when the main window is on screen.
@@ -153,8 +167,10 @@ extension AppDelegate {
 				if StoryIntroductionSheet.present(on: window) {
 					StoryIntroduction.wasShown = true
 				}
+			} else if needsSummaryChoice {
+				StoryIntroductionSheet.presentSummaryChoice(on: window, followedBySources: needsSources)
 			} else {
-				StoryIntroductionSheet.presentSummaryChoice(on: window)
+				SourcePickerSheet.present(on: window)
 			}
 		}
 	}

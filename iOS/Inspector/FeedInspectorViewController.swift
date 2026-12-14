@@ -26,6 +26,9 @@ final class FeedInspectorViewController: UITableViewController {
 	@IBOutlet var feedURLLabel: UILabel!
 
 	private var headerView: InspectorIconHeaderView?
+	// Wireloom: the Health section (FeedInspectorViewController+Health.swift).
+	var healthHeaderView: UITableViewHeaderFooterView?
+	var isFeedHealthClient = false
 	private var iconImage: IconImage? {
 		return IconImageCache.shared.imageForFeed(feed)
 	}
@@ -56,13 +59,24 @@ final class FeedInspectorViewController: UITableViewController {
 
 		NotificationCenter.default.addObserver(self, selector: #selector(updateNotificationSettings), name: UIApplication.willEnterForegroundNotification, object: nil)
 
+		configureHealthSection()
 	}
 
 	override func viewDidAppear(_ animated: Bool) {
 		updateNotificationSettings()
+		startShowingHealth()
+	}
+
+	override func viewLayoutMarginsDidChange() {
+		super.viewLayoutMarginsDidChange()
+		// Wireloom: the Health section lines up with the table’s sections. Not during this layout pass.
+		DispatchQueue.main.async { [weak self] in
+			self?.updateHealthHeader()
+		}
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {
+		stopShowingHealth()
 		if nameTextField.text != feed.nameForDisplay {
 			let nameText = nameTextField.text ?? ""
 			let newName = nameText.isEmpty ? (feed.name ?? NSLocalizedString("Untitled", comment: "Feed name")) : nameText
@@ -73,6 +87,7 @@ final class FeedInspectorViewController: UITableViewController {
 	// MARK: Notifications
 	@objc func handleFeedIconImageDidChange(_ notification: Notification) {
 		headerView?.iconView.iconImage = iconImage
+		updateHealthHeader()
 	}
 
 	@IBAction func newArticleNotificationsEnabledChanged(_ sender: Any) {
@@ -142,6 +157,9 @@ extension FeedInspectorViewController {
 	}
 
 	override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+		if section == 0 && showsHealthSection {
+			return UITableView.automaticDimension // Wireloom: the icon and the Health section
+		}
 		return section == 0 ? ImageHeaderView.rowHeight : super.tableView(tableView, heightForHeaderInSection: shift(section))
 	}
 
@@ -158,6 +176,9 @@ extension FeedInspectorViewController {
 
 	override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
 		if shift(section) == 0 {
+			if showsHealthSection, let healthHeader = dequeueHealthHeader() {
+				return healthHeader
+			}
 			headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: "SectionHeader") as? InspectorIconHeaderView
 			headerView?.iconView.iconImage = iconImage
 			return headerView

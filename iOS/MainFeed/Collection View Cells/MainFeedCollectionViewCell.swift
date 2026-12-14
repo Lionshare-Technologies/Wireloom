@@ -11,6 +11,7 @@ import RSCore
 import Account
 import RSTree
 import Images
+import StoryKit
 
 final class MainFeedCollectionViewCell: UICollectionViewCell {
 	@IBOutlet var feedTitle: UILabel!
@@ -41,6 +42,18 @@ final class MainFeedCollectionViewCell: UICollectionViewCell {
 			faviconView.tintColor = iconImage?.preferredColor ?? Assets.Colors.secondaryAccent
 		}
 	}
+
+	/// Wireloom: the feed’s health, shown before the unread count when it isn’t Healthy (Feeds tab only).
+	var healthLevel: FeedHealthLevel? {
+		get {
+			healthSymbolView.level
+		}
+		set {
+			healthSymbolView.updateSymbolSize()
+			healthSymbolView.level = newValue
+		}
+	}
+	private let healthSymbolView = FeedHealthSymbolView(frame: .zero)
 
 	private var _unreadCount: Int = 0
 
@@ -73,7 +86,10 @@ final class MainFeedCollectionViewCell: UICollectionViewCell {
 
 	override var accessibilityLabel: String? {
 		get {
-			let name = feedTitle.text ?? ""
+			var name = feedTitle.text ?? ""
+			if let healthLevel, healthLevel != .healthy {
+				name += ", \(SubscriptionsStrings.healthName(healthLevel))" // Wireloom
+			}
 			guard let unreadText = AppDefaults.unreadCountDisplay.accessibilityText(for: unreadCount) else {
 				return name
 			}
@@ -91,6 +107,9 @@ final class MainFeedCollectionViewCell: UICollectionViewCell {
 			faviconView.isAccessibilityElement = false
 			faviconLeadingConstraint = faviconView.leadingAnchor.constraint(equalTo: contentView.safeAreaLayoutGuide.leadingAnchor)
 			faviconLeadingConstraint?.isActive = true
+			if SceneRouter.isTabLayout {
+				healthSymbolView.install(in: contentView, after: feedTitle, before: unreadCountLabel)
+			}
 		}
     }
 
@@ -129,6 +148,7 @@ final class MainFeedCollectionViewCell: UICollectionViewCell {
 			unreadCountLabel.textColor = .secondaryLabel
 			faviconView.tintColor = iconImage?.preferredColor ?? Assets.Colors.secondaryAccent
 		}
+		healthSymbolView.isOnAccentBackground = isActiveSelection
 		self.backgroundConfiguration = backgroundConfig
 	}
 }

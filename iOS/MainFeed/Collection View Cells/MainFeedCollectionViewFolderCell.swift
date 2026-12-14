@@ -9,6 +9,7 @@
 import UIKit
 import RSCore
 import Images
+import StoryKit
 
 @MainActor protocol MainFeedCollectionViewFolderCellDelegate: AnyObject {
 	func mainFeedCollectionFolderViewCellDisclosureDidToggle(_ sender: MainFeedCollectionViewFolderCell, expanding: Bool)
@@ -38,6 +39,20 @@ class MainFeedCollectionViewFolderCell: UICollectionViewCell {
 	}
 
 	var delegate: MainFeedCollectionViewFolderCellDelegate?
+
+	/// Wireloom: the worst health among the folder’s feeds, shown before the unread count
+	/// while the folder is collapsed (Feeds tab only).
+	var healthLevel: FeedHealthLevel? {
+		didSet {
+			updateHealthSymbol()
+		}
+	}
+	private let healthSymbolView = FeedHealthSymbolView(frame: .zero)
+
+	private func updateHealthSymbol() {
+		healthSymbolView.updateSymbolSize()
+		healthSymbolView.level = disclosureExpanded ? nil : healthLevel
+	}
 
 	private var _unreadCount: Int = 0
 	var unreadCount: Int {
@@ -85,6 +100,9 @@ class MainFeedCollectionViewFolderCell: UICollectionViewCell {
 			faviconView.isAccessibilityElement = false
 			disclosureButton.isAccessibilityElement = false
 			disclosureButton.addInteraction(UIPointerInteraction())
+			if SceneRouter.isTabLayout {
+				healthSymbolView.install(in: contentView, after: folderTitle, before: unreadCountLabel)
+			}
 		}
 	}
 
@@ -122,11 +140,15 @@ class MainFeedCollectionViewFolderCell: UICollectionViewCell {
 		disclosureExpanded = isExpanded
 		updateExpandedState(animate: animated)
 		updateUnreadCountVisibility(animated: animated)
+		updateHealthSymbol()
 	}
 
 	override var accessibilityLabel: String? {
 		get {
-			let name = folderTitle.text ?? ""
+			var name = folderTitle.text ?? ""
+			if !disclosureExpanded, let healthLevel, healthLevel != .healthy {
+				name += ", \(SubscriptionsStrings.healthName(healthLevel))" // Wireloom
+			}
 			guard let unreadText = AppDefaults.unreadCountDisplay.accessibilityText(for: unreadCount) else {
 				return "\(name) \(expandedStateMessage)"
 			}
@@ -196,6 +218,8 @@ class MainFeedCollectionViewFolderCell: UICollectionViewCell {
 			unreadCountLabel.font = UIFont.preferredFont(forTextStyle: .body)
 			disclosureButton.configuration?.baseForegroundColor = .label
 		}
+
+		healthSymbolView.isOnAccentBackground = isActiveSelection
 
 		if state.cellDropState == .targeted {
 			backgroundConfig.backgroundColor = .tertiarySystemFill

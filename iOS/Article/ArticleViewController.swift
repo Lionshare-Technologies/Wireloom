@@ -164,6 +164,8 @@ final class ArticleViewController: UIViewController {
 
 	override func viewDidLoad() {
 		super.viewDidLoad()
+		// Wireloom: pushed over a list with a large title (the Stories, Coverage Gaps and Search tabs), the article keeps a small bar.
+		navigationItem.largeTitleDisplayMode = .never
 
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(statusesDidChange(_:)), name: .StatusesDidChange, object: nil)

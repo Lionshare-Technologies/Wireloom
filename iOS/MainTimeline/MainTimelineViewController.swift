@@ -272,9 +272,15 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		gesture.allowedScrollTypesMask = []
 
 		navigationItem.title = nil // Don’t let "Timeline" accidentally show
-		navigationItem.largeTitleDisplayMode = .never
-		navigationItem.titleView = navigationBarTitleLabel
-		if #available(iOS 26, *) {
+		if usesLargeTitle {
+			// Wireloom: the system’s large title, drawn from navigationItem.title, in place of the title label.
+			configureLargeTitle()
+		} else {
+			navigationItem.largeTitleDisplayMode = .never
+			navigationItem.titleView = navigationBarTitleLabel
+		}
+		if #available(iOS 26, *), !usesLargeTitle {
+			// Wireloom: under a large title there is no subtitle (design frames 4a to 4e); the tab’s badge has the unread count.
 			navigationItem.subtitleView = navigationBarSubtitleTitleLabel
 		}
         // Do any additional setup after loading the view.
@@ -308,7 +314,11 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 		// Re-assert small title in case the shared iPhone nav bar was left in large mode.
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5141>
-		navigationItem.largeTitleDisplayMode = .never
+		if usesLargeTitle {
+			configureLargeTitle()
+		} else {
+			navigationItem.largeTitleDisplayMode = .never
+		}
 
 		updateNavigationBarTitle(coordinator?.timelineFeed?.nameForDisplay ?? "")
 		coordinator?.updateNavigationBarSubtitles(nil)
@@ -378,7 +388,25 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		}
 	}
 
+	/// Wireloom: the Stories, Coverage Gaps and Search lists are their tab’s root, and have a large title
+	/// that collapses into the bar on scrolling (design 4.1). The Feeds tab’s timeline is pushed, and keeps its small title.
+	private var usesLargeTitle: Bool {
+		guard SceneRouter.isTabLayout, let coordinator else {
+			return false
+		}
+		return !coordinator.role.isFeeds
+	}
+
+	private func configureLargeTitle() {
+		navigationItem.largeTitleDisplayMode = .always
+		navigationController?.navigationBar.prefersLargeTitles = true
+	}
+
 	func updateNavigationBarTitle(_ text: String) {
+		if usesLargeTitle && isSearchTab && text.isEmpty {
+			navigationItem.title = NSLocalizedString("Search", comment: "Search")
+			return
+		}
 		navigationItem.title = text
 		if let label = navigationItem.titleView as? UILabel {
 			label.isUserInteractionEnabled = ((coordinator?.timelineFeed as? PseudoFeed) == nil)
@@ -1323,6 +1351,12 @@ private extension MainTimelineViewController {
 		} else {
 			filterButton.tintColor = .label
 			filterButton.accLabelText = NSLocalizedString("Filter Read Articles", comment: "Filter Read Articles")
+		}
+		if SceneRouter.isTabLayout {
+			// Wireloom: a standard bar button item, as Mark All as Read beside it is. On is the filled symbol
+			// in the accent colour, as the Feeds tab’s filter is, so the colour is not the only sign.
+			filterButton.image = isReadArticlesFiltered ? Assets.Images.filterActive : Assets.Images.filter
+			filterButton.tintColor = isReadArticlesFiltered ? Assets.Colors.primaryAccent : nil
 		}
 
 		collectionView?.selectItem(at: nil, animated: false, scrollPosition: .top)

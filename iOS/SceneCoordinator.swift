@@ -689,6 +689,11 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	/// Opens Settings on the Stories screen.
 	func showStoriesSettings() {
+		// Wireloom: in the tab layout Settings is a tab.
+		if let router {
+			router.showSettings(opensStories: true)
+			return
+		}
 		let settingsView = SettingsView(presentingParentController: rootSplitViewController, opensStories: true)
 		let hostingController = UIHostingController(rootView: settingsView)
 		hostingController.modalPresentationStyle = .formSheet
@@ -2092,6 +2097,11 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func showSettings() {
+		// Wireloom: in the tab layout Settings is a tab.
+		if let router {
+			router.showSettings(opensStories: false)
+			return
+		}
 		let settingsView = SettingsView(presentingParentController: rootSplitViewController)
 		let hostingController = UIHostingController(rootView: settingsView)
 		hostingController.modalPresentationStyle = .formSheet

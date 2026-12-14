@@ -16,6 +16,7 @@
 //
 
 import UIKit
+import SwiftUI
 import UserNotifications
 import Account
 
@@ -41,6 +42,7 @@ import Account
 		case stories
 		case coverageGaps
 		case feeds
+		case settings
 		case search
 	}
 
@@ -59,6 +61,11 @@ import Account
 		let coordinator: SceneCoordinator
 	}
 	private var articleTabs = [Tab: ArticleTab]()
+
+	/// The Settings tab: the Settings screens as its root, not presented.
+	private let settingsTabHost = SettingsTabHost()
+	private var settingsHostingController: UIHostingController<SettingsView>?
+	private var settingsStoriesRequestCount = 0
 
 	/// One for every coordinator. Only the Feeds coordinator restores and saves it.
 	private let hidingReadArticlesState: HidingReadArticlesState
@@ -151,6 +158,8 @@ import Account
 		}
 		tabBarController.setTabBarHidden(false, animated: false)
 		switch tab {
+		case .settings:
+			break
 		case .search:
 			// The search field is ready to type in, unless the tab still shows the last search.
 			whenOnScreen(tab) { coordinator in
@@ -166,6 +175,17 @@ import Account
 	func splitViewControllerDidAppear(_ coordinator: SceneCoordinator) {
 		prepareForFirstAppearance(coordinator)
 		coordinator.updateTabBarVisibility()
+	}
+
+	/// The Settings tab, on the Stories screen when `opensStories` is true (the AI Summary and
+	/// Coverage Gap panels’ settings action). Replaces presenting Settings in the tab layout.
+	func showSettings(opensStories: Bool) {
+		select(.settings)
+		guard opensStories, let settingsHostingController else {
+			return
+		}
+		settingsStoriesRequestCount += 1
+		settingsHostingController.rootView = makeSettingsView(opensStories: true)
 	}
 
 	/// The Search tab, searching every article for `searchText` when given.
@@ -324,13 +344,20 @@ private extension SceneRouter {
 			}
 			return self.feedsSplitViewController
 		}
+		settingsTabHost.router = self
+		let settingsHostingController = UIHostingController(rootView: makeSettingsView(opensStories: false))
+		settingsTabHost.hostingController = settingsHostingController
+		self.settingsHostingController = settingsHostingController
+		let settingsTab = UITab(title: NSLocalizedString("Settings", comment: "Settings"), image: UIImage(systemName: "gearshape"), identifier: Tab.settings.rawValue) { _ in
+			settingsHostingController
+		}
 		let searchTab = UISearchTab(viewControllerProvider: { [weak self] _ in
 			guard let self else {
 				return UIViewController()
 			}
 			return self.articleTab(.search, role: .search)
 		})
-		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .search: searchTab]
+		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .settings: settingsTab, .search: searchTab]
 	}
 
 	/// The Show Stories and Show Coverage Gaps settings hide those tabs.
@@ -340,14 +367,14 @@ private extension SceneRouter {
 			return StorySettings.showStoriesFeed
 		case .coverageGaps:
 			return StorySettings.showCoverageGapsFeed
-		case .feeds, .search:
+		case .feeds, .settings, .search:
 			return true
 		}
 	}
 
 	/// The shown tabs, in tab order.
 	func visibleTabs() -> [UITab] {
-		let order: [Tab] = [.stories, .coverageGaps, .feeds, .search]
+		let order: [Tab] = [.stories, .coverageGaps, .feeds, .settings, .search]
 		return order.filter { isVisible($0) }.compactMap { tabs[$0] }
 	}
 
@@ -429,6 +456,11 @@ private extension SceneRouter {
 		tabs[.coverageGaps]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.coverageGapsFeed.unreadCount)
 	}
 
+	/// Settings as the tab’s root. Settings has its own navigation stack and large title.
+	func makeSettingsView(opensStories: Bool) -> SettingsView {
+		SettingsView(presentingParentController: nil, opensStories: opensStories, tabHost: settingsTabHost, storiesRequestCount: settingsStoriesRequestCount)
+	}
+
 	func tab(for uiTab: UITab) -> Tab? {
 		if uiTab === tabs[.search] {
 			return .search // The system names the search tab.
@@ -461,6 +493,8 @@ private extension SceneRouter {
 		switch tab {
 		case .feeds:
 			return feedsSplitViewController
+		case .settings:
+			return nil
 		case .stories, .coverageGaps, .search:
 			return articleTabs[tab]?.splitViewController
 		}

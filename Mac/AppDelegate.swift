@@ -718,6 +718,23 @@ let appName = "Wireloom"
 		}
 	}
 
+	/// Wireloom: Get Info in the Subscriptions view. Opens the inspector on `objects`;
+	/// it goes back to the sidebar’s selection when that changes.
+	func showInspector(for objects: [Any]) {
+		let windowController = inspectorWindowController ?? InspectorWindowController()
+		inspectorWindowController = windowController
+		windowController.objects = objects
+		windowController.showWindow(self)
+	}
+
+	/// Wireloom: the open inspector follows the selection in the Subscriptions view. Does nothing when it is closed.
+	func updateInspectorIfOpen(for objects: [Any]) {
+		guard let inspectorWindowController, inspectorWindowController.isOpen else {
+			return
+		}
+		inspectorWindowController.objects = objects
+	}
+
 	@IBAction func importOPMLFromFile(_ sender: Any?) {
 		let windowController = createAndShowMainWindowIfNecessary()
 		if windowController.isDisplayingSheet {

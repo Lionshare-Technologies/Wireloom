@@ -20,6 +20,87 @@ enum SubscriptionsStrings {
 		NSLocalizedString("Subscriptions", comment: "Subscriptions: the title of the screen that lists every subscribed feed with its health")
 	}
 
+	/// "86 feeds", beside the title.
+	static func feedCount(_ count: Int) -> String {
+		if count == 1 {
+			return NSLocalizedString("1 feed", comment: "Subscriptions: the number of feeds, beside the title, when there is one")
+		}
+		let format = NSLocalizedString("%lld feeds", comment: "Subscriptions: the number of feeds, beside the title, such as “86 feeds”")
+		return String.localizedStringWithFormat(format, count)
+	}
+
+	// MARK: - Empty
+
+	static var noFeedsTitle: String {
+		NSLocalizedString("No Feeds Yet", comment: "Subscriptions: title shown when there are no feeds")
+	}
+
+	static var noFeedsMessage: String {
+		NSLocalizedString("Add sources to see how each one is doing.", comment: "Subscriptions: message shown when there are no feeds")
+	}
+
+	/// Shown in place of the rows when a filter matches no feed. Nil for All.
+	static func noMatchesMessage(_ filter: SubscriptionFilter) -> String? {
+		switch filter {
+		case .all:
+			nil
+		case .needsAttention:
+			NSLocalizedString("No feeds need attention.", comment: "Subscriptions: shown when the Needs Attention filter matches no feed")
+		case .limited:
+			NSLocalizedString("No feeds are limited.", comment: "Subscriptions: shown when the Limited filter matches no feed")
+		case .healthy:
+			NSLocalizedString("No feeds are healthy.", comment: "Subscriptions: shown when the Healthy filter matches no feed")
+		}
+	}
+
+	// MARK: - Columns
+
+	static var feedColumnTitle: String {
+		NSLocalizedString("Feed", comment: "Subscriptions: title of the column with the feed’s name")
+	}
+
+	static var healthColumnTitle: String {
+		NSLocalizedString("Health", comment: "Subscriptions: title of the column with the feed’s health, and the name of the health filter")
+	}
+
+	static var lastArticleColumnTitle: String {
+		NSLocalizedString("Last Article", comment: "Subscriptions: title of the column that says when the feed last published")
+	}
+
+	static var feedTextColumnTitle: String {
+		NSLocalizedString("Feed Text", comment: "Subscriptions: title of the column that says how much text the feed carries")
+	}
+
+	static var leanColumnTitle: String {
+		NSLocalizedString("Lean", comment: "Subscriptions: title of the column with the feed’s lean label")
+	}
+
+	static var accountColumnTitle: String {
+		NSLocalizedString("Account", comment: "Subscriptions: title of the column with the feed’s account")
+	}
+
+	// MARK: - Commands
+
+	static var getInfo: String {
+		NSLocalizedString("Get Info", comment: "Subscriptions: command that opens the feed inspector")
+	}
+
+	static var openHomePage: String {
+		NSLocalizedString("Open Home Page", comment: "Command")
+	}
+
+	static var copyFeedURL: String {
+		NSLocalizedString("Copy Feed URL", comment: "Command")
+	}
+
+	static var showInSidebar: String {
+		NSLocalizedString("Show in Sidebar", comment: "Subscriptions: command that selects the feed in the sidebar")
+	}
+
+	static var unsubscribe: String {
+		NSLocalizedString("Unsubscribe…", comment: "Subscriptions: command that removes the selected feeds, after a confirmation")
+	}
+
 	// MARK: - Health
 
 	/// "Needs Attention", "Limited" or "Healthy".
@@ -62,6 +143,12 @@ enum SubscriptionsStrings {
 		}
 	}
 
+	/// A segment's title with the number of feeds it shows, such as "Limited 3".
+	static func filterName(_ filter: SubscriptionFilter, count: Int) -> String {
+		let format = NSLocalizedString("%1$@ %2$lld", comment: "Subscriptions: a filter’s name and the number of feeds it shows, such as “Limited 3”")
+		return String.localizedStringWithFormat(format, filterName(filter), count)
+	}
+
 	// MARK: - Activity
 
 	static var stale: String {
@@ -81,6 +168,12 @@ enum SubscriptionsStrings {
 	/// "Stale, last article 40 days ago".
 	static func staleLastArticle(_ date: Date, now: Date = Date()) -> String {
 		let format = NSLocalizedString("Stale, last article %@", comment: "Subscriptions: a feed that has stopped publishing, and when it last did, such as “Stale, last article 40 days ago”")
+		return String.localizedStringWithFormat(format, relativeDate(date, now: now))
+	}
+
+	/// "Stale: 4 months ago", for a column whose title already says Last Article.
+	static func staleSince(_ date: Date, now: Date = Date()) -> String {
+		let format = NSLocalizedString("Stale: %@", comment: "Subscriptions, Last Article column: a feed that has stopped publishing, and when it last did, such as “Stale: 4 months ago”")
 		return String.localizedStringWithFormat(format, relativeDate(date, now: now))
 	}
 
@@ -150,6 +243,16 @@ enum SubscriptionsStrings {
 		}
 	}
 
+	/// "Reader View Blocked", where the status stands without its column title.
+	static func readerViewWithStatus(_ status: ReaderViewStatus) -> String {
+		"\(readerView) \(readerViewName(status))"
+	}
+
+	/// What "Not tried yet" means, for the help popover.
+	static var readerViewNotTriedExplanation: String {
+		NSLocalizedString("Reader View “Not tried yet” means Reader View has not run on an article from this feed. Wireloom never loads pages just to test a feed.", comment: "Subscriptions help: what Reader View “Not tried yet” means")
+	}
+
 	// MARK: - VoiceOver
 
 	/// The whole row as one sentence, such as "The Daily Example, Needs Attention: Stale, last article 40 days ago,
@@ -168,7 +271,7 @@ enum SubscriptionsStrings {
 		if let averageWordCount = row.averageWordCount {
 			details.append(averageWords(averageWordCount))
 		}
-		details.append("\(readerView) \(readerViewName(row.readerViewStatus))")
+		details.append(readerViewWithStatus(row.readerViewStatus))
 		details.append(row.leanState.summaryText)
 
 		let format = NSLocalizedString("%1$@, %2$@: %3$@.", comment: "Subscriptions, VoiceOver: a feed’s row as one sentence: the feed’s name, its health, then the details separated by commas")

@@ -159,6 +159,9 @@ enum SummaryNotice: Hashable, Sendable {
 	case articleUpdated
 	/// A summary stored by an earlier version, from headlines and excerpts. Has Update.
 	case earlierVersion
+	/// Written only from feed text, and Use Reader View Text has been turned
+	/// on since. Has Update, which writes it again with Reader View text.
+	case writtenFromFeedTextOnly
 	/// Story: some sources were not read in full.
 	case sourcesNotFullyRead(count: Int, total: Int)
 	/// Article: the page could not be read, so the feed's text was used.
@@ -173,7 +176,7 @@ enum SummaryNotice: Hashable, Sendable {
 	/// Out-of-date notices are tinted orange and have an Update button.
 	var isOutOfDate: Bool {
 		switch self {
-		case .sourcesJoined, .storyChanged, .articleUpdated, .earlierVersion:
+		case .sourcesJoined, .storyChanged, .articleUpdated, .earlierVersion, .writtenFromFeedTextOnly:
 			true
 		case .sourcesNotFullyRead, .articleFromFeedText, .coversFirstPart, .lowDataMode, .coversSomeSources:
 			false
@@ -188,7 +191,7 @@ enum SummaryNotice: Hashable, Sendable {
 	/// The SF Symbol at its leading edge.
 	var symbolName: String {
 		switch self {
-		case .sourcesJoined, .storyChanged, .articleUpdated, .earlierVersion:
+		case .sourcesJoined, .storyChanged, .articleUpdated, .earlierVersion, .writtenFromFeedTextOnly:
 			"arrow.triangle.2.circlepath"
 		case .coversFirstPart:
 			"scissors"
@@ -218,6 +221,17 @@ struct SummaryDisplay: Hashable, Sendable {
 	/// True for a summary just written (it may animate in); false for a
 	/// stored one, which appears at once.
 	let isNew: Bool
+	/// "Limited source text.": written only from feed text, some of it short,
+	/// and Use Reader View Text is still off. Replaces the notices that say
+	/// the same thing. Nil otherwise.
+	var incompleteDataWarning: SummaryIncompleteDataWarning?
+	/// Use Reader View Text is off, so the warning's Use Reader View Text…
+	/// button can be offered.
+	var canOfferReaderViewText = false
+	/// Written only from feed text, and Use Reader View Text is on now: the
+	/// `.writtenFromFeedTextOnly` notice's Update (Summarize Again) writes it
+	/// again with Reader View text. Never rewritten by itself.
+	var canRewriteWithReaderViewText = false
 
 	/// Story: whether How Coverage Differs shows side rows, rather than
 	/// "The coverage does not differ in a meaningful way."
@@ -257,6 +271,13 @@ struct SummaryIdleState: Hashable, Sendable {
 	let isConfirmation: Bool
 	/// Private Cloud Compute: today's limit is close (design 9b.3).
 	let isCloseToDailyLimit: Bool
+	/// "Limited source text.": Use Reader View Text is off and the feed text
+	/// of at least one source this summary would read is short. Worked out
+	/// from the feed text already stored, with no network; nil until then.
+	var incompleteDataWarning: SummaryIncompleteDataWarning?
+	/// Use Reader View Text is off, so the warning's Use Reader View Text…
+	/// button can be offered.
+	var canOfferReaderViewText = false
 }
 
 /// The extra line after Stop (design 5.1).

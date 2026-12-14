@@ -13,11 +13,19 @@ enum SourceCatalogStrings {
 	// MARK: - Titles and buttons
 
 	static let chooseYourSourcesTitle = NSLocalizedString("Choose Your Sources", comment: "Source picker: title of the onboarding step that lists well-known news sources")
-	static let browseSourcesTitle = NSLocalizedString("Browse Sources", comment: "Source picker: button beside the address field in Add Feed, and the title of the picker it opens")
+	static let browseSourcesTitle = NSLocalizedString("Browse Sources", comment: "Source picker: the segment of Add Feed’s switch that shows the list of well-known news sources, and the title of that list")
+	static let enterAddressTitle = NSLocalizedString("Enter Address", comment: "Add Feed: the segment of the switch that shows the fields for a feed’s address")
 	static let balancedStartTitle = NSLocalizedString("Balanced Start", comment: "Source picker: button that selects about ten general news sources from across the lean scale")
 	static let searchPrompt = NSLocalizedString("Search sources", comment: "Source picker: placeholder in the search field")
 	static let skipForNowTitle = NSLocalizedString("Skip for Now", comment: "Source picker: button that leaves the onboarding step without subscribing")
 	static let subscribedBadge = NSLocalizedString("Subscribed", comment: "Source picker: shown on a source the user already follows")
+
+	static let allCategoriesTitle = NSLocalizedString("All", comment: "Source picker: the category chip that shows every category")
+	static let subscribeTitle = NSLocalizedString("Subscribe", comment: "Source picker: subscribe button when nothing is selected")
+	static let cancelTitle = NSLocalizedString("Cancel", comment: "Cancel button")
+	static let doneTitle = NSLocalizedString("Done", comment: "Done")
+	static let unlabelledTitle = NSLocalizedString("Unlabelled", comment: "Source picker: shown in place of a lean label on a source that has none")
+	static let enoughForCoverageGaps = NSLocalizedString("Enough for Coverage Gaps.", comment: "Source picker: shown under the balance strip once the selection would unlock Coverage Gaps")
 
 	/// The onboarding step's introduction.
 	static let introduction = NSLocalizedString("Pick a few sources to start. Choosing sources from across the scale lets Wireloom show you how the same story is covered differently.", comment: "Source picker: introduction sentence on the onboarding step")
@@ -46,6 +54,68 @@ enum SourceCatalogStrings {
 		return String.localizedStringWithFormat(format, count)
 	}
 
+	// MARK: - Balance strip
+
+	/// "3 Left · 1 Center · 0 Right".
+	static func sideCountsLine(left: Int, center: Int, right: Int) -> String {
+		let format = NSLocalizedString("%1$d Left · %2$d Center · %3$d Right", comment: "Source picker: under the balance strip, the number of selected and followed sources on each side")
+		return String.localizedStringWithFormat(format, left, center, right)
+	}
+
+	/// What is still missing before Coverage Gaps unlocks (2 of the 3 sides
+	/// with 2 labelled sources each). Each parameter is how many more sources
+	/// that side needs. Left and Right are named before Center, because a
+	/// coverage gap is most often between those two.
+	static func coverageGapsHint(leftNeeded: Int, centerNeeded: Int, rightNeeded: Int) -> String {
+		if leftNeeded == 0 && rightNeeded > 0 {
+			return addMoreOnTheRight(rightNeeded)
+		}
+		if rightNeeded == 0 && leftNeeded > 0 {
+			return addMoreOnTheLeft(leftNeeded)
+		}
+		if centerNeeded == 0 && leftNeeded > 0 && rightNeeded > 0 {
+			return rightNeeded < leftNeeded ? addMoreOnTheRight(rightNeeded) : addMoreOnTheLeft(leftNeeded)
+		}
+		return NSLocalizedString("Add 2 sources on each of two sides to unlock Coverage Gaps.", comment: "Source picker: under the balance strip while no side has enough sources")
+	}
+
+	private static func addMoreOnTheLeft(_ count: Int) -> String {
+		let format = NSLocalizedString("Add %d more on the left to unlock Coverage Gaps.", comment: "Source picker: under the balance strip; %d is how many more sources the left side needs")
+		return String.localizedStringWithFormat(format, count)
+	}
+
+	private static func addMoreOnTheRight(_ count: Int) -> String {
+		let format = NSLocalizedString("Add %d more on the right to unlock Coverage Gaps.", comment: "Source picker: under the balance strip; %d is how many more sources the right side needs")
+		return String.localizedStringWithFormat(format, count)
+	}
+
+	// MARK: - Rows
+
+	/// "Lean Left · Full text".
+	static func rowDetail(lean: String, textLevel: String) -> String {
+		let format = NSLocalizedString("%1$@ · %2$@", comment: "Source picker: under a source’s name, its lean label and how much text its feed carries, such as “Lean Left · Full text”")
+		return String.localizedStringWithFormat(format, lean, textLevel)
+	}
+
+	/// "The Example Times. Lean Left. Full text."
+	static func rowAccessibilityLabel(name: String, lean: String, textLevel: String) -> String {
+		let format = NSLocalizedString("%1$@. %2$@. %3$@.", comment: "Source picker, accessibility: a source’s name, lean label and text level, such as “The Example Times. Lean Left. Full text.”")
+		return String.localizedStringWithFormat(format, name, lean, textLevel)
+	}
+
+	static func showMoreFeedsAccessibilityLabel(sourceName: String) -> String {
+		let format = NSLocalizedString("Show more feeds from %@", comment: "Source picker, accessibility: the button that shows a source’s other feeds; %@ is the source’s name")
+		return String.localizedStringWithFormat(format, sourceName)
+	}
+
+	static func hideMoreFeedsAccessibilityLabel(sourceName: String) -> String {
+		let format = NSLocalizedString("Hide more feeds from %@", comment: "Source picker, accessibility: the button that hides a source’s other feeds; %@ is the source’s name")
+		return String.localizedStringWithFormat(format, sourceName)
+	}
+
+	static let aboutLeanLabelsAccessibilityLabel = NSLocalizedString("About Lean Labels", comment: "Source picker, accessibility: the question mark button that explains lean labels")
+	static let clearSearchAccessibilityLabel = NSLocalizedString("Clear Search", comment: "Source picker, accessibility: the button that empties the search field")
+
 	// MARK: - Categories and text levels
 
 	static func categoryName(_ category: SourceCatalogCategory) -> String {
@@ -72,7 +142,7 @@ enum SourceCatalogStrings {
 	static func textLevelName(_ level: SourceTextLevel) -> String {
 		switch level {
 		case .full:
-			NSLocalizedString("Full articles", comment: "Source picker: the feed carries whole articles")
+			NSLocalizedString("Full text", comment: "Source picker: the feed carries whole articles")
 		case .partial:
 			NSLocalizedString("Partial text", comment: "Source picker: the feed carries part of each article")
 		case .excerpt:

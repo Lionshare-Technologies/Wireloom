@@ -30,6 +30,10 @@ final class AddFeedWindowController: NSWindowController {
 	private var initialFolder: Folder?
 	private weak var delegate: AddFeedWindowControllerDelegate?
 	private var folderTreeController: TreeController!
+	// Wireloom: the Browse Sources · Enter Address switch. Nil opens on Enter
+	// Address when there is a URL, and on Browse Sources when there is none.
+	private var initialMode: AddFeedMode?
+	private var modeSwitcher: AddFeedModeSwitcher?
 
 	private var userEnteredTitle: String? {
 		var s = nameTextField.stringValue
@@ -42,8 +46,9 @@ final class AddFeedWindowController: NSWindowController {
 
     var hostWindow: NSWindow!
 
-	convenience init(urlString: String?, name: String?, account: Account?, folder: Folder?, folderTreeController: TreeController, delegate: AddFeedWindowControllerDelegate?) {
+	convenience init(urlString: String?, name: String?, account: Account?, folder: Folder?, folderTreeController: TreeController, delegate: AddFeedWindowControllerDelegate?, initialMode: AddFeedMode? = nil) {
 		self.init(windowNibName: NSNib.Name("AddFeedSheet"))
+		self.initialMode = initialMode
 		self.urlString = urlString
 		self.initialName = name
 		self.initialAccount = account
@@ -82,6 +87,7 @@ final class AddFeedWindowController: NSWindowController {
 		}
 
 		updateUI()
+		installModeSwitch() // Wireloom: Browse Sources · Enter Address
 	}
 
     // MARK: Actions
@@ -134,6 +140,20 @@ private extension AddFeedWindowController {
 
 	func cancelSheet() {
 		delegate?.addFeedWindowControllerUserDidCancel(self)
+	}
+
+	/// Puts the Browse Sources · Enter Address switch above the sheet's content.
+	/// The source picker closes the sheet the way Cancel does.
+	func installModeSwitch() {
+		guard let window else {
+			return
+		}
+		let switcher = AddFeedModeSwitcher(window: window, addressFirstResponder: urlTextField, close: { [weak self] in
+			self?.cancelSheet()
+		})
+		let hasURL = !(urlString ?? "").isEmpty
+		switcher?.install(mode: initialMode ?? (hasURL ? .enterAddress : .browseSources))
+		modeSwitcher = switcher
 	}
 
 	func selectedContainer() -> Container? {

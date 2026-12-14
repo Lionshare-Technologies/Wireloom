@@ -43,7 +43,7 @@ enum SourceTextLevel: String, CaseIterable, Codable, Sendable, Hashable {
 	case partial
 	case excerpt
 
-	/// "Full articles", "Partial text" or "Short excerpts".
+	/// "Full text", "Partial text" or "Short excerpts".
 	var name: String {
 		SourceCatalogStrings.textLevelName(self)
 	}

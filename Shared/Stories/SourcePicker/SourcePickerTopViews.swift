@@ -1,0 +1,417 @@
+//
+//  SourcePickerTopViews.swift
+//  Wireloom
+//
+//  What sits above the source picker's list (Technotes/PrePublishDesign.md
+//  3.1, items 1 to 4): the onboarding header with its question mark, the
+//  search field, the balance strip with Balanced Start, and the category chips.
+//
+
+import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
+import StoryKit
+
+/// The header (onboarding only), search, the balance strip and the chips.
+struct SourcePickerTopContent: View {
+
+	let mode: SourcePickerMode
+	@Bindable var model: SourceSelectionModel
+	let state: SourcePickerState
+
+	var body: some View {
+		VStack(spacing: 0.0) {
+			if showsHeader {
+				SourcePickerHeader(state: state)
+			}
+			searchField
+			SourcePickerBalanceStrip(model: model)
+				.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
+				.padding(.bottom, SourcePickerMetrics.blockSpacing)
+			if !isSearching {
+				SourcePickerCategoryChips(state: state)
+					.padding(.bottom, SourcePickerMetrics.chipsBottomPadding)
+			}
+		}
+	}
+
+	private var isSearching: Bool {
+		!model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+	}
+
+	/// On iPhone and iPad the header makes room for results while there is search text.
+	private var showsHeader: Bool {
+		#if os(macOS)
+		return mode == .onboarding
+		#else
+		return mode == .onboarding && !isSearching
+		#endif
+	}
+
+	private var searchField: some View {
+		SourcePickerSearchField(text: $model.searchText)
+			.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
+			.padding(.top, showsHeader ? 0.0 : searchTopPadding)
+			.padding(.bottom, SourcePickerMetrics.blockSpacing)
+	}
+
+	/// With no header above it, the field needs its own room at the top in onboarding.
+	private var searchTopPadding: CGFloat {
+		mode == .onboarding ? SourcePickerMetrics.blockSpacing : 0.0
+	}
+}
+
+// MARK: - Header
+
+/// "Choose Your Sources", the question mark that explains lean labels, and the introduction.
+private struct SourcePickerHeader: View {
+
+	@Bindable var state: SourcePickerState
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 6.0) {
+			HStack(alignment: .center, spacing: 8.0) {
+				Text(verbatim: SourceCatalogStrings.chooseYourSourcesTitle)
+					.font(SourcePickerMetrics.titleFont)
+					.fixedSize(horizontal: false, vertical: true)
+					.accessibilityAddTraits(.isHeader)
+				Spacer(minLength: 0.0)
+				helpButton
+					.popover(isPresented: $state.isShowingLeanExplanation) {
+						SourcePickerLeanExplanation()
+					}
+			}
+			Text(verbatim: SourceCatalogStrings.introduction)
+				.font(SourcePickerMetrics.introductionFont)
+				.foregroundStyle(.secondary)
+				.fixedSize(horizontal: false, vertical: true)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.padding(.horizontal, SourcePickerMetrics.headerHorizontalPadding)
+		.padding(.top, SourcePickerMetrics.headerTopPadding)
+		.padding(.bottom, SourcePickerMetrics.blockSpacing)
+	}
+
+	#if os(macOS)
+	private var helpButton: some View {
+		HelpLink {
+			state.isShowingLeanExplanation = true
+		}
+		.accessibilityLabel(Text(verbatim: SourceCatalogStrings.aboutLeanLabelsAccessibilityLabel))
+	}
+	#else
+	private var helpButton: some View {
+		Button {
+			state.isShowingLeanExplanation = true
+		} label: {
+			Image(systemName: "questionmark")
+				.font(Font.system(size: 15.0, weight: .semibold))
+				.frame(width: SourcePickerMetrics.helpButtonSize, height: SourcePickerMetrics.helpButtonSize)
+				.background(Circle().fill(SourcePickerColors.fill))
+				.frame(minWidth: 44.0, minHeight: 44.0)
+				.contentShape(Rectangle())
+		}
+		.buttonStyle(.plain)
+		.foregroundStyle(.tint)
+		.accessibilityLabel(Text(verbatim: SourceCatalogStrings.aboutLeanLabelsAccessibilityLabel))
+	}
+	#endif
+}
+
+/// The introduction's own explanation of lean labels, in a popover.
+private struct SourcePickerLeanExplanation: View {
+
+	var body: some View {
+		StoryIntroductionTopicView(topic: StoryIntroduction.leanLabelsTopic)
+			.padding(16.0)
+			.frame(idealWidth: 320.0, maxWidth: 360.0)
+			.presentationCompactAdaptation(.popover)
+	}
+}
+
+// MARK: - Search
+
+#if os(macOS)
+/// The system search field.
+private struct SourcePickerSearchField: NSViewRepresentable {
+
+	@Binding var text: String
+
+	func makeCoordinator() -> Coordinator {
+		Coordinator(text: $text)
+	}
+
+	func makeNSView(context: Context) -> NSSearchField {
+		let searchField = NSSearchField(frame: NSRect.zero)
+		searchField.placeholderString = SourceCatalogStrings.searchPrompt
+		searchField.controlSize = .large
+		searchField.sendsSearchStringImmediately = true
+		searchField.delegate = context.coordinator
+		searchField.stringValue = text
+		return searchField
+	}
+
+	func updateNSView(_ nsView: NSSearchField, context: Context) {
+		context.coordinator.text = $text
+		if nsView.stringValue != text {
+			nsView.stringValue = text
+		}
+	}
+
+	@MainActor final class Coordinator: NSObject, NSSearchFieldDelegate {
+
+		var text: Binding<String>
+
+		init(text: Binding<String>) {
+			self.text = text
+		}
+
+		func controlTextDidChange(_ obj: Notification) {
+			guard let searchField = obj.object as? NSSearchField else {
+				return
+			}
+			text.wrappedValue = searchField.stringValue
+		}
+	}
+}
+#else
+/// A search field in the system's shape and fill, in the content as drawn in frames 3a and 3g.
+private struct SourcePickerSearchField: View {
+
+	@Binding var text: String
+
+	var body: some View {
+		HStack(spacing: 6.0) {
+			Image(systemName: "magnifyingglass")
+				.foregroundStyle(.secondary)
+				.accessibilityHidden(true)
+			TextField(text: $text, prompt: Text(verbatim: SourceCatalogStrings.searchPrompt)) {
+				Text(verbatim: SourceCatalogStrings.searchPrompt)
+			}
+			.textInputAutocapitalization(.never)
+			.autocorrectionDisabled()
+			.submitLabel(.search)
+			if !text.isEmpty {
+				clearButton
+			}
+		}
+		.padding(.horizontal, 12.0)
+		.padding(.vertical, 6.0)
+		.frame(minHeight: SourcePickerMetrics.searchFieldHeight)
+		.background(Capsule(style: .continuous).fill(SourcePickerColors.fill))
+	}
+
+	private var clearButton: some View {
+		Button {
+			text = ""
+		} label: {
+			Image(systemName: "xmark.circle.fill")
+				.foregroundStyle(.secondary)
+		}
+		.buttonStyle(.plain)
+		.accessibilityLabel(Text(verbatim: SourceCatalogStrings.clearSearchAccessibilityLabel))
+	}
+}
+#endif
+
+// MARK: - Balance strip
+
+/// The coverage bar of the selection plus the feeds already followed, the
+/// counts by side, what Coverage Gaps still needs, and Balanced Start.
+private struct SourcePickerBalanceStrip: View {
+
+	let model: SourceSelectionModel
+
+	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+	var body: some View {
+		if dynamicTypeSize.isAccessibilitySize {
+			VStack(alignment: .leading, spacing: 10.0) {
+				summary
+				balancedStartButton
+			}
+		} else {
+			HStack(alignment: .center, spacing: 12.0) {
+				summary
+				balancedStartButton
+			}
+		}
+	}
+
+	private var summary: some View {
+		SourcePickerBalanceSummary(mix: model.coverageOfSelection)
+			.frame(maxWidth: .infinity, alignment: .leading)
+	}
+
+	private var balancedStartButton: some View {
+		Button {
+			model.selectBalancedStart()
+		} label: {
+			Text(verbatim: SourceCatalogStrings.balancedStartTitle)
+		}
+		.buttonStyle(.bordered)
+		.controlSize(.small)
+		#if os(iOS)
+		.buttonBorderShape(.capsule)
+		#endif
+		.disabled(model.isSubscribing)
+	}
+}
+
+/// The bar, "3 Left · 1 Center · 0 Right", and the Coverage Gaps line.
+private struct SourcePickerBalanceSummary: View {
+
+	let mix: CoverageGapFeedMix
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 6.0) {
+			bar
+			VStack(alignment: .leading, spacing: 1.0) {
+				Text(verbatim: countsLine)
+				statusLine
+			}
+			.font(SourcePickerMetrics.balanceFont)
+			.foregroundStyle(.secondary)
+		}
+		.accessibilityElement(children: .combine)
+	}
+
+	@ViewBuilder private var bar: some View {
+		let segments = Self.segments(for: mix)
+		if segments.isEmpty {
+			Capsule(style: .continuous)
+				.fill(SourcePickerColors.fill)
+				.frame(maxWidth: .infinity)
+				.frame(height: SourcePickerMetrics.balanceBarHeight)
+				.accessibilityHidden(true)
+		} else {
+			SourcePickerCoverageBar(segments: segments)
+				.frame(maxWidth: .infinity)
+				.frame(height: SourcePickerMetrics.balanceBarHeight)
+				.accessibilityHidden(true)
+		}
+	}
+
+	@ViewBuilder private var statusLine: some View {
+		if mix.isUnlocked {
+			HStack(alignment: .firstTextBaseline, spacing: 3.0) {
+				Image(systemName: "checkmark.circle.fill")
+					.foregroundStyle(Color.green)
+					.accessibilityHidden(true)
+				Text(verbatim: SourceCatalogStrings.enoughForCoverageGaps)
+			}
+		} else {
+			Text(verbatim: hint)
+				.fixedSize(horizontal: false, vertical: true)
+		}
+	}
+
+	private var countsLine: String {
+		SourceCatalogStrings.sideCountsLine(left: mix.count(for: .left), center: mix.count(for: .center), right: mix.count(for: .right))
+	}
+
+	private var hint: String {
+		SourceCatalogStrings.coverageGapsHint(leftNeeded: mix.feedsNeeded(on: .left), centerNeeded: mix.feedsNeeded(on: .center), rightNeeded: mix.feedsNeeded(on: .right))
+	}
+
+	/// One segment per position that has feeds, Left to Right, then the feeds with no label.
+	private static func segments(for mix: CoverageGapFeedMix) -> [CoverageBarSegment] {
+		var segments = [CoverageBarSegment]()
+		for position in LeanScalePosition.allCases {
+			let count = mix.count(forPositionID: position.positionID)
+			if count > 0 {
+				segments.append(CoverageBarSegment(kind: .position(position), count: count))
+			}
+		}
+		if mix.unlabelledCount > 0 {
+			segments.append(CoverageBarSegment(kind: .unlabelled, count: mix.unlabelledCount))
+		}
+		return segments
+	}
+}
+
+// The app's coverage bar, at whatever size it is given.
+#if os(macOS)
+private struct SourcePickerCoverageBar: NSViewRepresentable {
+
+	let segments: [CoverageBarSegment]
+
+	func makeNSView(context: Context) -> CoverageBarView {
+		let barView = CoverageBarView(frame: NSRect.zero)
+		barView.segments = segments
+		return barView
+	}
+
+	func updateNSView(_ nsView: CoverageBarView, context: Context) {
+		nsView.segments = segments
+	}
+}
+#else
+private struct SourcePickerCoverageBar: UIViewRepresentable {
+
+	let segments: [CoverageBarSegment]
+
+	func makeUIView(context: Context) -> CoverageBarView {
+		let barView = CoverageBarView(frame: CGRect.zero)
+		barView.segments = segments
+		return barView
+	}
+
+	func updateUIView(_ uiView: CoverageBarView, context: Context) {
+		uiView.segments = segments
+	}
+}
+#endif
+
+// MARK: - Category chips
+
+/// All, then each category: one row that scrolls sideways. One is chosen at a time.
+private struct SourcePickerCategoryChips: View {
+
+	let state: SourcePickerState
+
+	var body: some View {
+		ScrollView(.horizontal, showsIndicators: false) {
+			HStack(spacing: SourcePickerMetrics.chipSpacing) {
+				SourcePickerChip(title: SourceCatalogStrings.allCategoriesTitle, isSelected: state.selectedCategory == nil) {
+					state.selectedCategory = nil
+				}
+				ForEach(SourceCatalogCategory.allCases) { category in
+					SourcePickerChip(title: category.name, isSelected: state.selectedCategory == category) {
+						state.selectedCategory = category
+					}
+				}
+			}
+			.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
+		}
+	}
+}
+
+/// A capsule button, filled with the accent colour when chosen.
+private struct SourcePickerChip: View {
+
+	let title: String
+	let isSelected: Bool
+	let action: () -> Void
+
+	var body: some View {
+		Button(action: action) {
+			Text(verbatim: title)
+				.font(SourcePickerMetrics.chipFont)
+				.foregroundStyle(isSelected ? Color.white : Color.primary)
+				.padding(.horizontal, SourcePickerMetrics.chipHorizontalPadding)
+				.frame(minHeight: SourcePickerMetrics.chipHeight)
+				.background(Capsule(style: .continuous).fill(fillStyle))
+				.contentShape(Capsule(style: .continuous))
+		}
+		.buttonStyle(.plain)
+		.accessibilityAddTraits(isSelected ? .isSelected : [])
+	}
+
+	private var fillStyle: AnyShapeStyle {
+		isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(SourcePickerColors.fill)
+	}
+}

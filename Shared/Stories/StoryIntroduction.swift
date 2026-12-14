@@ -42,16 +42,22 @@ import SwiftUI
 		NSLocalizedString("Welcome to Wireloom", comment: "Title of the introduction shown the first time the app runs")
 	}
 
+	/// What lean labels are, and that they are suggestions the user controls.
+	/// Also shown by the question mark in the source picker.
+	static var leanLabelsTopic: Topic {
+		Topic(id: 1,
+			  symbolName: "tag.fill",
+			  title: NSLocalizedString("Lean Labels", comment: "Introduction: title of the part that explains lean labels"),
+			  text: NSLocalizedString("A feed can carry a label from Left to Right. Wireloom suggests labels for some well-known outlets, but they are only suggestions. You decide: confirm, change or clear any label.", comment: "Introduction: explains lean labels"))
+	}
+
 	static var topics: [Topic] {
 		[
 			Topic(id: 0,
 				  symbolName: "square.stack.3d.up.fill",
 				  title: NSLocalizedString("Stories", comment: "Stories smart feed title"),
 				  text: NSLocalizedString("When several of your feeds report the same event, Wireloom groups their articles into one story. The article list shows how many sources cover it, and each article has a Coverage section that lists the others.", comment: "Introduction: explains stories")),
-			Topic(id: 1,
-				  symbolName: "tag.fill",
-				  title: NSLocalizedString("Lean Labels", comment: "Introduction: title of the part that explains lean labels"),
-				  text: NSLocalizedString("A feed can carry a label from Left to Right. Wireloom suggests labels for some well-known outlets, but they are only suggestions. You decide: confirm, change or clear any label.", comment: "Introduction: explains lean labels")),
+			leanLabelsTopic,
 			Topic(id: 2,
 				  symbolName: "circle.lefthalf.filled",
 				  title: NSLocalizedString("Coverage Gaps", comment: "Coverage Gaps smart feed title"),

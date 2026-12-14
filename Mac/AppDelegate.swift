@@ -147,9 +147,9 @@ let appName = "Wireloom"
 		addFolderWindowController!.runSheetOnWindow(window)
 	}
 
-	func showAddFeedSheetOnWindow(_ window: NSWindow, urlString: String?, name: String?, account: Account?, folder: Folder?) {
+	func showAddFeedSheetOnWindow(_ window: NSWindow, urlString: String?, name: String?, account: Account?, folder: Folder?, initialMode: AddFeedMode? = nil) {
 		addFeedController = AddFeedController(hostWindow: window)
-		addFeedController?.showAddFeedSheet(urlString, name, account, folder)
+		addFeedController?.showAddFeedSheet(urlString, name, account, folder, initialMode: initialMode)
 	}
 
 	// MARK: - NSApplicationDelegate
@@ -513,7 +513,7 @@ let appName = "Wireloom"
 			return !isDisplayingSheet && !AccountManager.shared.anyAccountHasNetNewsWireNewsSubscription() && !AccountManager.shared.activeAccounts.isEmpty
 		}
 
-		if item.action == #selector(showAddFeedWindow(_:)) || item.action == #selector(showAddFolderWindow(_:)) {
+		if item.action == #selector(showAddFeedWindow(_:)) || item.action == #selector(showBrowseSources(_:)) || item.action == #selector(showAddFolderWindow(_:)) {
 			return !isDisplayingSheet && !AccountManager.shared.activeAccounts.isEmpty
 		}
 
@@ -679,6 +679,15 @@ let appName = "Wireloom"
 	@IBAction func showAddFeedWindow(_ sender: Any?) {
 		let container = addFeedContainerFromSidebarSelection()
 		addFeed(nil, account: container?.account, folder: container as? Folder)
+	}
+
+	/// Wireloom: opens Add Feed on Browse Sources, whatever is on the pasteboard.
+	@IBAction func showBrowseSources(_ sender: Any?) {
+		let windowController = createAndShowMainWindowIfNecessary()
+		guard !windowController.isDisplayingSheet, let window = windowController.window else {
+			return
+		}
+		showAddFeedSheetOnWindow(window, urlString: nil, name: nil, account: nil, folder: nil, initialMode: .browseSources)
 	}
 
 	@IBAction func showAddFolderWindow(_ sender: Any?) {

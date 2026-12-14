@@ -32,7 +32,7 @@ import RSParser
 		self.hostWindow = hostWindow
 	}
 
-	func showAddFeedSheet(_ urlString: String? = nil, _ name: String? = nil, _ account: Account? = nil, _ folder: Folder? = nil) {
+	func showAddFeedSheet(_ urlString: String? = nil, _ name: String? = nil, _ account: Account? = nil, _ folder: Folder? = nil, initialMode: AddFeedMode? = nil) {
 		let folderTreeControllerDelegate = FolderTreeControllerDelegate()
 		let folderTreeController = TreeController(delegate: folderTreeControllerDelegate)
 
@@ -41,7 +41,8 @@ import RSParser
 													   account: account,
 													   folder: folder,
 													   folderTreeController: folderTreeController,
-													   delegate: self)
+													   delegate: self,
+													   initialMode: initialMode)
 		addFeedWindowController = windowController
 		windowController.runSheetOnWindow(hostWindow)
 	}

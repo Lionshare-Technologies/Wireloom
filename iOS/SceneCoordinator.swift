@@ -1513,7 +1513,21 @@ struct SidebarItemNode: Hashable, Sendable {
 		return indexPathFor(node)
 	}
 
+	/// Wireloom: the feeds list changed between its full and filtered forms (design 5.3), so the
+	/// current feed’s row moved, or is no longer in the list.
+	func feedsListLayoutDidChange() {
+		currentFeedIndexPath = mainFeedIndexPathForCurrentTimeline()
+		mainFeedCollectionViewController.updateFeedSelection(animations: [])
+	}
+
 	func selectFeed(_ sidebarItem: SidebarItem?, animations: Animations = [], deselectArticle: Bool = true, completion: (() -> Void)? = nil) {
+		// Wireloom: a feed the Feeds tab’s health filter leaves out is shown by removing the filter first.
+		if let sidebarItem, mainFeedCollectionViewController.isHealthFilterActive, indexPathFor(sidebarItem as AnyObject) == nil {
+			mainFeedCollectionViewController.setHealthFilter(nil) { [weak self] in
+				self?.selectFeed(sidebarItem, animations: animations, deselectArticle: deselectArticle, completion: completion)
+			}
+			return
+		}
 		let indexPath: IndexPath? = {
 			if let sidebarItem, let indexPath = indexPathFor(sidebarItem as AnyObject) {
 				return indexPath

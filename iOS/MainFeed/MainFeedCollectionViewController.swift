@@ -19,6 +19,7 @@ import Account
 import ActivityLog
 import Articles
 import Images
+import StoryKit
 
 private let reuseIdentifier = "FeedCell"
 private let folderIdentifier = "Folder"
@@ -97,6 +98,15 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	// and the lookup methods — in an apply completion if you need post-update state.
 	private var dataSource: UICollectionViewDiffableDataSource<String, SidebarItemNode>!
 
+	// Wireloom: feed health in the Feeds tab (MainFeedCollectionViewController+Health.swift).
+	/// The health level the list is filtered to. Nil shows every feed. Set with setHealthFilter(_:).
+	var healthFilter: FeedHealthLevel?
+	var healthFilterButton: UIBarButtonItem?
+	var isFeedHealthClient = false
+	var isShowingNoFeedsMessage = false
+	private var healthRowRegistration: UICollectionView.CellRegistration<UICollectionViewListCell, SidebarItemNode>?
+	private var addedSectionHeaderRegistration: UICollectionView.SupplementaryRegistration<UICollectionViewListCell>?
+
 	override func viewDidLoad() {
 		super.viewDidLoad()
 		registerForNotifications()
@@ -106,6 +116,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		collectionView.dragDelegate = self
 		collectionView.dropDelegate = self
 		configureNavigationBarForTabLayout()
+		configureFeedHealth()
 		// Wireloom: a Stories, Coverage Gaps or Search tab keeps a feeds list that is never shown.
 		if coordinator?.role.isFeeds ?? true {
 			becomeFirstResponder()
@@ -149,8 +160,9 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	/// Wireloom: in the tab layout the bottom toolbar would stack above the tab bar, so its items move to the
-	/// navigation bar: Current Activity leading, Add trailing (a menu, see configureContextMenu). Settings is a tab.
-	/// The read-feeds filter isn’t in the bar: the Feeds filter of design 5.3 takes its place. The refresh text
+	/// navigation bar: Current Activity leading (the only way to see what a refresh is doing, and its errors),
+	/// Add trailing (a menu, see configureContextMenu) with the health filter to its left. Settings is a tab.
+	/// The read-feeds filter isn’t in the bar: the health filter of design 5.3 takes its place. The refresh text
 	/// is the navigation bar’s subtitle on iOS 26 (SceneCoordinator.updateNavigationBarSubtitles); on iOS 18 it isn’t shown.
 	func configureNavigationBarForTabLayout() {
 		guard SceneRouter.isTabLayout else {
@@ -161,7 +173,14 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		addNewItemButton?.target = nil
 		addNewItemButton?.action = nil
 		if let addNewItemButton {
-			navigationItem.rightBarButtonItem = addNewItemButton
+			if usesFeedsTabDesign {
+				let filterButton = makeHealthFilterButton()
+				healthFilterButton = filterButton
+				// The first item is at the trailing edge.
+				navigationItem.rightBarButtonItems = [addNewItemButton, filterButton]
+			} else {
+				navigationItem.rightBarButtonItem = addNewItemButton
+			}
 		}
 		toolbarItems = nil
 	}
@@ -204,12 +223,22 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			if collectionView.indexPathsForSelectedItems != nil {
 				isAnimating = true
 			}
+		} else if usesFeedsTabDesign {
+			// Wireloom: the Feeds tab has its large title on iPad too (design 5.3).
+			navigationController?.navigationBar.prefersLargeTitles = true
+			navigationItem.largeTitleDisplayMode = .always
 		}
 	}
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
 		self.deselectIfNeccessary()
+		startShowingFeedHealth()
+	}
+
+	override func viewDidDisappear(_ animated: Bool) {
+		super.viewDidDisappear(animated)
+		stopShowingFeedHealth()
 	}
 
 	func deselectIfNeccessary() {
@@ -379,11 +408,29 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	func configureDiffableDataSource() {
+		// Wireloom: the filtered list’s rows and header. Registrations are made once, outside the providers.
+		healthRowRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, SidebarItemNode> { [weak self] cell, _, sidebarItemNode in
+			self?.configureHealthRow(cell, sidebarItemNode: sidebarItemNode)
+		}
+		addedSectionHeaderRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] header, _, indexPath in
+			guard let self, let sectionID = self.dataSource.sectionIdentifier(for: indexPath.section) else {
+				return
+			}
+			self.configureAddedSectionHeader(header, sectionID: sectionID)
+		}
+
 		dataSource = UICollectionViewDiffableDataSource<String, SidebarItemNode>(
 			collectionView: collectionView
 		) { [weak self] collectionView, indexPath, sidebarItemNode -> UICollectionViewCell? in
 			guard let self else {
 				return nil
+			}
+
+			// Wireloom: a row of the filtered list (design 5.3).
+			if let healthRowRegistration = self.healthRowRegistration,
+			   let sectionID = self.dataSource.sectionIdentifier(for: indexPath.section),
+			   FeedsListSection.filterLevel(for: sectionID) != nil {
+				return collectionView.dequeueConfiguredReusableCell(using: healthRowRegistration, for: indexPath, item: sidebarItemNode)
 			}
 
 			if sidebarItemNode.node.representedObject is Folder {
@@ -410,6 +457,12 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			}
 			guard kind == UICollectionView.elementKindSectionHeader else {
 				return UICollectionReusableView()
+			}
+
+			// Wireloom: the line above a filtered list.
+			if let addedSectionHeaderRegistration = self.addedSectionHeaderRegistration,
+			   FeedsListSection.addedSectionID(in: self.dataSource.snapshot()) != nil {
+				return collectionView.dequeueConfiguredReusableSupplementary(using: addedSectionHeaderRegistration, for: indexPath)
 			}
 
 			let headerView = collectionView.dequeueReusableSupplementaryView(
@@ -447,6 +500,8 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	func applySnapshot(_ snapshot: NSDiffableDataSourceSnapshot<String, SidebarItemNode>, animatingDifferences: Bool, completion: (() -> Void)? = nil) {
+		// Wireloom: in the Feeds tab a health filter, or having no feeds, changes what the list shows.
+		let snapshot = feedsTabSnapshot(replacing: snapshot)
 		let feeds = snapshot.itemIdentifiers.compactMap { $0.node.representedObject as? Feed }
 		IconImageCache.shared.prefetchImagesForFeeds(feeds)
 
@@ -504,11 +559,15 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 
 		var snapshot: NSDiffableDataSourceSnapshot<String, SidebarItemNode>
 		var animated = false
+		var reloadsData = false
 
 		switch queuedUpdate.update {
 		case .full(let fullSnapshot, let fullAnimated):
 			snapshot = fullSnapshot
 			animated = fullAnimated
+			// Wireloom: between the full list and a filtered one a feed keeps its identity but changes
+			// its kind of row, which a diff would leave as it is. So that change reloads the list.
+			reloadsData = FeedsListSection.addedSectionID(in: fullSnapshot) != FeedsListSection.addedSectionID(in: dataSource.snapshot())
 		case .reconfigure(let items):
 			snapshot = dataSource.snapshot()
 			let survivingItems = survivingItems(items, in: snapshot)
@@ -531,18 +590,25 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		let animatingDifferences = animated && viewIfLoaded?.window != nil && !isSidebarWidthChanging
 
 		isApplyingSnapshot = true
-		dataSource.apply(snapshot, animatingDifferences: animatingDifferences) { [weak self] in
-			guard let self else {
-				return
+		if reloadsData {
+			dataSource.applySnapshotUsingReloadData(snapshot) { [weak self] in
+				self?.sidebarUpdateDidApply(queuedUpdate)
 			}
-			// Completions run before the queue pumps again, so an update enqueued
-			// synchronously by a completion applies after this one — in order.
-			for completion in queuedUpdate.completions {
-				completion()
-			}
-			self.isApplyingSnapshot = false
-			self.applyNextSidebarUpdateIfPossible()
+			return
 		}
+		dataSource.apply(snapshot, animatingDifferences: animatingDifferences) { [weak self] in
+			self?.sidebarUpdateDidApply(queuedUpdate)
+		}
+	}
+
+	private func sidebarUpdateDidApply(_ queuedUpdate: QueuedSidebarUpdate) {
+		// Completions run before the queue pumps again, so an update enqueued
+		// synchronously by a completion applies after this one — in order.
+		for completion in queuedUpdate.completions {
+			completion()
+		}
+		isApplyingSnapshot = false
+		applyNextSidebarUpdateIfPossible()
 	}
 
 	// Reconfigures and reloads resolve their items at execution time, against the
@@ -874,6 +940,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			cell.indentationLevel = indentationLevel
 			cell.showsIcon = AppDefaults.sidebarShowsIcons
 			configureIcon(cell, sidebarItem: sidebarItem)
+			cell.healthLevel = (sidebarItem as? Feed).flatMap { healthLevelToShow(for: $0) } // Wireloom
 		}
 	}
 
@@ -886,6 +953,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			cell.unreadCount = folder.unreadCount
 			cell.showsIcon = AppDefaults.sidebarShowsIcons
 			configureIcon(cell, sidebarItem: folder)
+			cell.healthLevel = healthLevelToShow(for: folder) // Wireloom
 		}
 
 		if let containerID = (node.representedObject as? Container)?.containerID {
@@ -997,6 +1065,10 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			return
 		}
 		applyToCellsForRepresentedObject(feed, configureIcon(_:_:))
+		// Wireloom: a filtered list’s rows aren’t feed cells, so they are reconfigured instead.
+		if isHealthFilterActive {
+			reconfigureItems(currentSidebarSnapshot.itemIdentifiers.filter { $0.node.representedObject === feed })
+		}
 	}
 
 	// MARK: - Actions

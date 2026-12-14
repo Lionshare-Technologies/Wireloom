@@ -18,6 +18,10 @@ import UniformTypeIdentifiers
 
 extension MainFeedCollectionViewController: UICollectionViewDragDelegate {
 	func collectionView(_ collectionView: UICollectionView, itemsForBeginning session: any UIDragSession, at indexPath: IndexPath) -> [UIDragItem] {
+		// Wireloom: a filtered list is flat, so there is nowhere to drag a feed to.
+		guard !isHealthFilterActive else {
+			return [UIDragItem]()
+		}
 		guard let node = sidebarItemNode(for: indexPath)?.node,
 			  let feed = node.representedObject as? Feed else {
 			return [UIDragItem]()

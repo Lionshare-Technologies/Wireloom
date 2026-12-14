@@ -2,7 +2,7 @@
 
 One short list. Each item is a feature to try, not a procedure: use it the way you would, and report anything that looks or behaves wrong. The earlier step-by-step version is in `FinalChecklist-Detailed.md`, for when an item needs exact steps or wording.
 
-Before each round: `git pull`, check `git log -1 --oneline`, run `buildscripts/wireloom-verify.sh`, then build and run from Xcode.
+Before each round: `buildscripts/wireloom-pull.sh`, check `git log -1 --oneline`, run `buildscripts/wireloom-verify.sh`, then build and run from Xcode.
 
 ## Mac: done
 
@@ -48,6 +48,29 @@ The iOS app has never been launched. Run the `NetNewsWire-iOS` scheme on the iPh
 9. **Install on the iPhone 17** from Xcode with the personal team.
 10. **Local summaries.** Local should be preselected with no key field. Summarize a story, then again in Airplane Mode: the pages cannot load, so it should say so or use feed text, and nothing should be sent to an AI service.
 11. **Top Stories widget.** Add it to the Home Screen. In a Debug build on a personal team it may show only its empty state.
+
+## Pre-publish round, build 4: not started
+
+Everything here was written on 14 December 2026 and has never been compiled. Update with `buildscripts/wireloom-pull.sh`, run `buildscripts/wireloom-verify.sh`, paste `verify-report.txt` if it fails. Then try each item the way you would use it and report anything that looks or behaves wrong. Designs: `PrePublishDesign.md`; mock-ups: https://claude.ai/artifact/9bvsgiCSEgmFTii5ABEUQj.
+
+Mac:
+
+1. **Sidebar.** Stories, Coverage Gaps, Starred, then Subscriptions; Today and All Unread are hidden until switched on in Settings > Appearance. A new install opens on Stories. Go menu: ⌘1 to ⌘5.
+2. **Subscriptions.** Select it in the sidebar: the health table, filters, sorting, the context menu, Delete then Undo, and going back to a feed (the split positions should return).
+3. **Choosing sources.** Debug > Show Introduction ends with Choose Your Sources; Add Feed opens on Browse Sources. Try Balanced Start and subscribe to a few.
+4. **AI Summary on feed text.** Summarize a story: the Limited source text warning, its X (both choices), Use Reader View Text… and the disclaimer, then Update. Settings > Stories has the two new switches.
+
+iPhone and iPad:
+
+5. **Tabs.** Stories, Coverage Gaps, Feeds, Settings, Search. Open an article (the tab bar should hide and come back), switch tabs and return, use Search, open the app from a widget and from a notification.
+6. **Feeds tab.** Feeds that are not healthy show a symbol by their count; the filter button; Get Info has a Health section; the + menu.
+7. **Choosing sources and the warning.** As items 3 and 4.
+8. **iPad.** Turn the tab bar into a sidebar; a narrow Slide Over window; ⌘1 to ⌘5.
+
+Worth exact steps, because ordinary use will not find them:
+
+- **If the tab layout is unusable**, add the launch argument `-WireloomClassicLayout YES` to the scheme: the app should be exactly as it was in build 3.
+- **Launch the iPhone app cold three or four times.** Watch for an empty Stories list, or a bottom toolbar above the tab bar. These are the two failures judged most likely.
 
 ## Decisions still open
 

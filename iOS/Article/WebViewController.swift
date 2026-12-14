@@ -61,7 +61,8 @@ final class WebViewController: UIViewController {
 	}
 	var isShowingExtractedArticle = false {
 		didSet {
-			if AppDefaults.isShowingExtractedArticle != isShowingExtractedArticle {
+			// Wireloom: only the Feeds role saves what launch restores.
+			if writesSavedState && AppDefaults.isShowingExtractedArticle != isShowingExtractedArticle {
 				AppDefaults.isShowingExtractedArticle = isShowingExtractedArticle
 			}
 		}
@@ -81,12 +82,17 @@ final class WebViewController: UIViewController {
 	let scrollPositionQueue = CoalescingQueue(name: "Article Scroll Position", interval: 0.3, maxInterval: 0.3)
 	var windowScrollY = 0 {
 		didSet {
-			if windowScrollY != AppDefaults.articleWindowScrollY {
+			if writesSavedState && windowScrollY != AppDefaults.articleWindowScrollY {
 				AppDefaults.articleWindowScrollY = windowScrollY
 			}
 		}
 	}
 	private var restoreWindowScrollY: Int?
+
+	/// Wireloom: false in the tab layout’s Stories, Coverage Gaps and Search tabs.
+	private var writesSavedState: Bool {
+		coordinator?.role.writesSavedState ?? true
+	}
 	private var isChangingSize = false
 	private var lastLayoutWidth: CGFloat = 0
 	private var isArticleContentJavascriptEnabled = AppDefaults.isArticleContentJavascriptEnabled

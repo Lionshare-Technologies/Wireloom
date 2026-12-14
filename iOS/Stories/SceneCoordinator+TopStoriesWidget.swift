@@ -33,7 +33,9 @@ extension SceneCoordinator {
 			AccountManager.shared.resumeAll()
 		}
 
-		guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.storiesFeed) else {
+		// In the tab layout the Stories tab always has its list.
+		let storiesFeed = SmartFeedsController.shared.storiesFeed
+		guard role.pinnedSmartFeed === storiesFeed || SmartFeedsController.shared.isShown(storiesFeed) else {
 			showWidgetArticleInItsFeed(articleID: articleID, accountID: accountID)
 			return
 		}

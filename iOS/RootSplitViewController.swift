@@ -20,6 +20,11 @@ final class RootSplitViewController: UISplitViewController {
 		isTransitioningSize || view.bounds.size != lastLayoutSize
 	}
 
+	/// Wireloom: supplementary in the storyboard’s three columns, primary in the tab layout’s two.
+	var timelineColumn: UISplitViewController.Column {
+		style == .doubleColumn ? .primary : .supplementary
+	}
+
 	private var isTransitioningSize = false
 	private var lastLayoutSize = CGSize.zero
 
@@ -33,6 +38,7 @@ final class RootSplitViewController: UISplitViewController {
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
+		coordinator.router?.splitViewControllerDidAppear(coordinator) // Wireloom: the tab layout
 		coordinator.resetFocus()
 	}
 
@@ -53,8 +59,11 @@ final class RootSplitViewController: UISplitViewController {
 	/// Pass `bypassDisplayModeRestriction: true` for user-initiated navigation, so it can
 	/// reveal a column the display-mode suppression below would otherwise keep hidden.
 	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/3138>
-	func showColumn(_ column: UISplitViewController.Column, bypassDisplayModeRestriction: Bool = false) {
+	func showColumn(_ requestedColumn: UISplitViewController.Column, bypassDisplayModeRestriction: Bool = false) {
 		guard !coordinator.isNavigationDisabled else { return }
+
+		// Wireloom: in the two-column split view of the tab layout the timeline is the primary column.
+		let column: UISplitViewController.Column = timelineColumn == .primary && requestedColumn == .supplementary ? .primary : requestedColumn
 
 		/// Always show the column on iPhone
 		if UIDevice.current.userInterfaceIdiom == .phone {
@@ -127,7 +136,7 @@ final class RootSplitViewController: UISplitViewController {
 
 		// Anchor to the Mark All as Read button (keyboard shortcut has no source view).
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5370>
-		if let markAllAsReadButton = (viewController(for: .supplementary) as? MainTimelineViewController)?.markAllAsReadButton {
+		if let markAllAsReadButton = (viewController(for: timelineColumn) as? MainTimelineViewController)?.markAllAsReadButton {
 			MarkAsReadAlertController.confirm(self, confirmTitle: title, sourceType: markAllAsReadButton, completion: completion)
 		} else {
 			MarkAsReadAlertController.confirm(self, confirmTitle: title, sourceType: view as UIView, completion: completion)

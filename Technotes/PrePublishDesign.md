@@ -1,0 +1,152 @@
+# Wireloom: screen designs for the pre-publish work
+
+Status: proposal, 14 December 2026. Nothing here is built until the owner approves the mock-ups. Companion to `PrePublishPlan.md`.
+
+Rules that apply to every screen:
+
+- System components and system materials only. No custom glass, no new colours. The only colours beyond system ones are the approved lean colours (`WireloomPlan.md`) and the app accent.
+- Every state is specified: empty, loading, error, narrow, dark mode, large text.
+- Colour never carries meaning alone: every status has a symbol and a word.
+- Built for iOS 26 / macOS 15 and later with Xcode 26. Nothing depends on iOS 27.
+
+---
+
+## 1. The limited-text warning and the disclaimer (goals 4 and 5)
+
+### 1.1 Warning, in the AI Summary panel
+
+A single callout, placed directly under the Article | Story switch (or under the header when there is no switch) and above everything else in the panel, in both the idle state and with a summary showing.
+
+- Container: full content width, 12 pt continuous corner radius, system secondary fill (`.quaternary` on Mac), 12 pt padding. No border, no glass.
+- Leading: `exclamationmark.triangle.fill`, system orange, `.body` size, top-aligned with the first line.
+- Text, to the right of the symbol, leading-aligned:
+  - Line 1, `.subheadline` semibold, primary colour: **Limited source text**
+  - Line 2, `.subheadline`, secondary colour, wraps freely: "Wireloom is working only from the text in the feed, which is short for 3 of 5 sources. This summary may be incomplete." (article: "…which is short for this article."; all sources: "…short for all 5 sources.")
+- Under the text, leading-aligned with it, 8 pt gap: one bordered button, small control size, **Use Reader View Text…**
+- It does not dismiss. It is not shown when the feed text is long enough, when Reader View text is on, or while a summary is being written (the progress row has the space then; it returns with the result).
+- VoiceOver: one element, "Warning. Limited source text. …", with the button as a separate element after it.
+- Large text: the symbol stays at the top; the button moves under the text at full width.
+
+The Coverage Gap panel's AI section shows the same callout at the top of that section, ending "This analysis may be incomplete."
+
+### 1.2 Disclaimer
+
+A system alert, on every platform (`UIAlertController` alert style; `NSAlert` as a sheet on the Mac window that owns the panel, warning style with the app icon).
+
+- Title: **Use Reader View Text for AI Summaries?**
+- Message: the three paragraphs in `PrePublishPlan.md`, with the provider sentence when the provider is Claude or Private Cloud Compute.
+- Buttons: **Cancel** (the default and the Escape/Return action) and **I Understand, Turn On** (not destructive-styled, not default).
+- After accepting: the alert closes, the callout disappears. If a summary written from feed text is on screen, the panel's existing "can be rewritten" notice appears with its **Summarize Again** button; nothing is rewritten by itself.
+
+### 1.3 Settings > Stories
+
+In the existing AI Summaries group, after the provider choice and before "Start Summarizing Immediately": a switch, **Use Reader View Text**, off by default, with the footer "When off, AI Summaries and Coverage Gap analysis use only the text in each feed. When on, Wireloom loads each article's page on this device and uses its full text." Turning it on shows the disclaimer first; Cancel leaves the switch off. Turning it off is immediate. Hidden when summaries are Disabled.
+
+---
+
+## 2. Subscriptions (goal 6)
+
+A list of every subscribed feed with its health. Mac: in place of the article list and article, when Subscriptions is selected in the sidebar. iPhone and iPad: its own tab.
+
+### 2.1 What a row says
+
+| Part | Values |
+|---|---|
+| Health | **Needs Attention** `exclamationmark.triangle.fill` orange · **Limited** `minus.circle.fill` system yellow · **Healthy** `checkmark.circle.fill` green |
+| Activity | "Last article 2 hours ago" · "Stale: last article 4 months ago" · "No articles yet" · "Feed error (404)" |
+| Feed text | "Full text" · "Partial text" · "Short excerpts", each followed by "about 42 words per article" · "No recent articles" |
+| Reader View | "Works" · "Blocked" · "Not tried yet" |
+| Lean | the existing lean dot and label, when the feed has one |
+
+### 2.2 Mac
+
+- Top strip, 52 pt, inside the pane (not the window toolbar): at the leading edge the title **Subscriptions** in `.title2` semibold with a count beside it in secondary colour ("86 feeds"); centred, a segmented control **All · Needs Attention · Limited · Healthy**, each segment with its count; at the trailing edge a `?` help button that opens a popover explaining the three health levels in one sentence each, and what Reader View "Not tried yet" means.
+- Below it a native table (SwiftUI `Table`), full width, alternating row backgrounds, sortable by every column, default order worst health first then name. Columns, left to right:
+  1. **Feed** (flexible, minimum 220 pt): 20 pt feed icon, name in primary colour, site domain under it in secondary `.caption`.
+  2. **Health** (130 pt): symbol and word.
+  3. **Last Article** (150 pt): relative date; "Stale" in orange with the date; a feed error in orange.
+  4. **Feed Text** (190 pt): the level, then the words-per-article figure in secondary colour.
+  5. **Reader View** (120 pt): the word; "Blocked" in orange with `lock.fill`.
+  6. **Lean** (110 pt): lean dot and label; empty when unlabelled.
+  7. **Account** (120 pt): only with more than one account.
+- Selecting rows and pressing Delete, or the context menu, offers: **Get Info** (the existing feed inspector), **Open Home Page**, **Copy Feed URL**, **Show in Sidebar**, **Unsubscribe…** (the existing confirmation). Double-click: Show in Sidebar.
+- Narrow window (pane under 760 pt): Lean hides first, then Account, then Reader View merges into Feed Text as a second line.
+- Empty: `ContentUnavailableView`, the Subscriptions symbol, "No Feeds Yet", "Add sources to see how each one is doing.", button **Browse Sources**. Filter with no matches: "No feeds need attention." in secondary text, centred. Loading: the table with a small spinner beside the title; rows appear when ready (no skeletons).
+
+### 2.3 iPhone and iPad
+
+- Large title **Subscriptions**. Under the title, a segmented control with the same four filters (counts in the segment labels only when they fit; otherwise words only). Top bar trailing: **+** (Browse Sources) and a sort menu (`arrow.up.arrow.down`: Health, Name, Last Article, Feed Text).
+- An inset-grouped list, one row per feed, about 76 pt at default text size:
+  - Leading: 32 pt feed icon, vertically centred.
+  - Line 1: feed name, `.body`, one line; trailing on the same line the health symbol in its colour (no word; the word is in the VoiceOver label and in the detail).
+  - Line 2: activity in `.subheadline` secondary ("Last article 2 hours ago"; "Stale: …" in orange).
+  - Line 3: two small capsule labels in `.caption`, secondary fill: the feed text level (`text.alignleft` + "Short excerpts") and Reader View (`doc.plaintext` + "Blocked"), then the lean dot when there is one.
+  - Disclosure chevron. Tapping opens a detail screen (pushed): the feed's icon and name at the top; a **Health** section that spells out the three measures with one line of explanation each, and for Limited or Needs Attention a plain sentence saying why; a **Feed** section with Get Info, Open Home Page, Copy Feed URL; and a red **Unsubscribe** row with the existing confirmation.
+  - Swipe leading-to-trailing: nothing. Trailing swipe: **Unsubscribe** (confirmation).
+- iPad regular width: list on the left (at most 420 pt), the detail on the right; with nothing selected the right side shows the three health levels explained.
+- Empty, filter-empty and loading: as on Mac.
+
+---
+
+## 3. Choosing sources (goal 3)
+
+One picker, used in onboarding (after the introduction's AI Summaries screen) and from Add Feed.
+
+### 3.1 The picker
+
+Top to bottom:
+
+1. **Header** (onboarding only): title **Choose Your Sources**, and under it in secondary colour: "Pick a few sources to start. Choosing sources from across the scale lets Wireloom show you how the same story is covered differently."
+2. **Search field**, system style, placeholder "Search sources".
+3. **Balance strip**: the approved coverage bar (five proportional segments in the lean colours, unlabelled hollow) at 8 pt height, full width, drawn from the current selection plus feeds already subscribed; under it one line in `.footnote` secondary: "3 left · 1 center · 0 right" and, until the Coverage Gaps minimum is met, "Add 2 more on the right to unlock Coverage Gaps." When met: `checkmark.circle.fill` green and "Enough for Coverage Gaps." At the trailing edge of the strip's row, a bordered small button **Balanced Start**, which selects about ten sources across the scale (pressing it again does nothing new; it never deselects).
+4. **Category chips**: one horizontally scrolling row of capsule buttons: All, National, World, Politics, Business, Technology, Science & Health, Local & Regional, Opinion & Analysis. One is selected at a time (filled with the accent colour); All is the default. With search text, the chips are hidden and results come from every category.
+5. **Sources**: a list grouped under category headers (one group when a category is chosen). Each row, 60 pt:
+   - Leading: a 28 pt selection circle (`circle` / `checkmark.circle.fill` in the accent colour). Already subscribed: `checkmark.circle.fill` in secondary colour and the word "Subscribed" at the trailing edge; the row is dimmed and cannot be toggled.
+   - Then a 32 pt site icon (the existing favicon/feed icon mechanism; a letter tile in the secondary fill while it loads or when there is none).
+   - Name in `.body`; under it in `.caption` secondary: the lean dot and label ("● Lean Left", or "Unlabelled"), a middle dot, the text level ("Full articles", "Partial text", "Short excerpts").
+   - Trailing, only when the source offers more than its main feed: a small `chevron.down` button that expands indented sub-rows, one per additional feed ("World", "Politics"), each with its own selection circle.
+   - The whole row toggles selection. VoiceOver: "The Example Times. Lean Left. Full articles. Selected."
+6. **Bottom bar**, pinned, system bar material: leading, **Skip for Now** (onboarding) or **Cancel** (Add Feed) as a plain button; trailing, a prominent button **Subscribe to 8 Sources** (disabled at zero, reading "Subscribe"). While subscribing: the button becomes a determinate progress bar with "Subscribing… 3 of 8" and the list is disabled. Failures: when finished, a short sheet listing the sources that could not be added, each with its reason, and **Done**; the ones that worked are kept.
+
+Lean labels in this picker are marked as suggestions the same way they are elsewhere (no new styling), and the header carries a `?` that opens the existing explanation of lean labels.
+
+### 3.2 Where it appears
+
+- **Mac onboarding**: a sheet on the main window, 640 × 620 pt, resizable taller. The picker fills it.
+- **iPhone onboarding**: a full-height form sheet page after the AI Summaries screen, same navigation style as the existing introduction screens. iPad: form sheet.
+- **Add Feed, Mac**: the existing Add Feed sheet gains a two-segment switch at the top, **Browse Sources · Enter Address**. Browse Sources (the default when the pasteboard holds no URL) shows the picker without its header; Enter Address is today's sheet unchanged. The sheet is 560 pt wide in Browse.
+- **Add Feed, iOS**: the same two-segment switch at the top of the existing Add Feed screen.
+- **Empty states** that today say to add a feed gain a **Browse Sources** button (the feeds list with no feeds, Stories with no feeds, Subscriptions with none).
+
+---
+
+## 4. iOS navigation (goal 7)
+
+A tab bar app, built with what iOS 26 offers (owner's decision: tab bar; Xcode 26 only).
+
+### 4.1 iPhone
+
+- System tab bar at the bottom (Liquid Glass on iOS 26, standard on iOS 18), in this order:
+  1. **Stories**: `square.stack.3d.up.fill`
+  2. **Coverage Gaps**: `circle.lefthalf.filled`
+  3. **Feeds**: `list.bullet`
+  4. **Subscriptions**: `stethoscope`
+  5. **Search**: the system search tab, separated at the trailing end on iOS 26.
+- Stories and Coverage Gaps carry their unread counts as tab badges, following the existing Badge Count rules for which counts are shown; Feeds and Subscriptions carry none.
+- The app opens on Stories. Each tab remembers where it was.
+- **Stories** and **Coverage Gaps** open straight onto their lists (large title, the rows already approved). Top bar trailing: the existing filter (read/unread) and Mark All as Read controls. The tab bar minimises when the list scrolls down (iOS 26) and returns on scrolling up.
+- Tapping a row pushes the article full screen: the tab bar is hidden and the article's existing bottom toolbar is shown, unchanged.
+- **Feeds** is the existing feeds list (accounts, folders, feeds), with a Smart Feeds section holding Starred and, when switched on, Today and All Unread. Stories and Coverage Gaps are no longer listed there. Top bar: Settings (gear) leading, Add (+) trailing, as today. Refresh progress stays where it is.
+- **Subscriptions**: section 2.3.
+- **Search**: a search field with the existing article search and its results list; choosing a result pushes the article.
+- Settings also stays reachable from Stories and Coverage Gaps through a `…` menu at the top leading edge (Settings, Refresh), so it is never more than one tap away.
+
+### 4.2 iPad
+
+- The same five tabs in the system tab bar at the top, which the user can turn into a sidebar (the standard iPadOS control). In sidebar form, under the tabs, a **Feeds** group lists accounts and folders so a folder can be opened directly.
+- Stories and Coverage Gaps: two columns, list (375 pt) and article. Feeds: the three columns as today. Subscriptions: section 2.3. Search: results list and article.
+- Compact width (Slide Over, narrow split): the iPhone layout.
+
+### 4.3 What does not change
+
+The article view and its toolbar, the rows, the Coverage section, the AI Summary sheet, Settings screens, keyboard shortcuts (new: ⌘1 to ⌘5 select tabs), widgets and deep links (they select the right tab first).

@@ -84,7 +84,7 @@ Stored in a new table in `Stories.sqlite3`; the existing Dinosaurs code is the m
 
 ### E. iOS navigation (goal 7) — Fable, with Opus for wiring
 
-Blocked on two questions for the owner (below). Not started.
+Owner's answers (14 December 2026): a **tab bar app** (Stories, Coverage Gaps, Feeds, Subscriptions, Search), built with **Xcode 26 only**, so nothing that needs the iOS 27 SDK. The design is section 4 of `PrePublishDesign.md`. An Opus study of `SceneCoordinator` chooses the wiring before anything is built. On iOS, Subscriptions is a tab; on Mac it is a sidebar entry.
 
 ### F. The views — Fable, after design approval
 
@@ -110,9 +110,10 @@ One artifact with mock-ups of: the warning and disclaimer; the Subscriptions vie
 
 ## Open questions for the owner
 
-1. **iOS 27 navigation: which change is meant, and which Xcode will build it?** The iOS 27 additions (sidebar placement on iPhone, a prominent tab, bars that minimise on scroll) need the iOS 27 SDK, so Xcode 27. Code behind iOS 27 checks is not compiled by Xcode 26.2 and does nothing on iOS 26 devices.
+1. iOS navigation: answered, see workstream E.
 2. The disclaimer and warning wording above.
 3. The Subscriptions symbol and the smart feed order.
+4. The mock-ups of the screens in `PrePublishDesign.md`.
 
 ## Risks
 

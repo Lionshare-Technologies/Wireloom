@@ -31,10 +31,14 @@ import Account
 
 	/// In the tab layout at compact width (iPhone, iPad Slide Over or a narrow split) the timeline’s bottom
 	/// toolbar is hidden, so two bars never stack above the tab bar; Mark All as Read and the filter are in
-	/// the navigation bar. At regular width the toolbar stays. Pass the split view the timeline is in: it has
-	/// the scene’s size class, which its columns don’t.
+	/// the navigation bar. The Stories, Coverage Gaps and Search lists (two columns) have them there at every
+	/// width, as in design frame 4g. The Feeds tab’s timeline keeps its toolbar at regular width. Pass the
+	/// split view the timeline is in: it has the scene’s size class, which its columns don’t.
 	static func hidesTimelineToolbar(in splitViewController: UISplitViewController?) -> Bool {
-		isTabLayout && splitViewController?.traitCollection.horizontalSizeClass == .compact
+		guard isTabLayout, let splitViewController else {
+			return false
+		}
+		return splitViewController.style == .doubleColumn || splitViewController.traitCollection.horizontalSizeClass == .compact
 	}
 
 	/// In tab order.

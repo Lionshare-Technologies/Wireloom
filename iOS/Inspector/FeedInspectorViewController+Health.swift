@@ -63,7 +63,7 @@ extension FeedInspectorViewController {
 
 	/// Shows the feed’s health as it is now, and lets the table give the header its new height.
 	func updateHealthHeader() {
-		guard let healthHeaderView else {
+		guard let healthHeaderView, viewIfLoaded?.window != nil else {
 			return
 		}
 		configureHealthHeader(healthHeaderView)

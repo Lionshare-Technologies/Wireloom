@@ -69,8 +69,10 @@ final class FeedInspectorViewController: UITableViewController {
 
 	override func viewLayoutMarginsDidChange() {
 		super.viewLayoutMarginsDidChange()
-		// Wireloom: the Health section lines up with the table’s sections.
-		updateHealthHeader()
+		// Wireloom: the Health section lines up with the table’s sections. Not during this layout pass.
+		DispatchQueue.main.async { [weak self] in
+			self?.updateHealthHeader()
+		}
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {

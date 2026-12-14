@@ -2167,6 +2167,12 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
+	/// Wireloom: Browse Sources, from the Feeds tab’s Add menu. For now the same as Add Feed by Address;
+	/// the source picker (design section 3) goes here.
+	func showBrowseSources() {
+		showAddFeed()
+	}
+
 	func showAddFolder() {
 		let hostingController = UIHostingController(rootView: AddFolderView())
 		hostingController.modalPresentationStyle = .formSheet

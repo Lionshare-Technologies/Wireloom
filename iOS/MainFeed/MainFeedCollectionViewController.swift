@@ -149,15 +149,20 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	/// Wireloom: in the tab layout the bottom toolbar would stack above the tab bar, so its items move to the
-	/// navigation bar: Current Activity leading, Add trailing beside the filter. Settings is a tab. The refresh text
+	/// navigation bar: Current Activity leading, Add trailing (a menu, see configureContextMenu). Settings is a tab.
+	/// The read-feeds filter isn’t in the bar: the Feeds filter of design 5.3 takes its place. The refresh text
 	/// is the navigation bar’s subtitle on iOS 26 (SceneCoordinator.updateNavigationBarSubtitles); on iOS 18 it isn’t shown.
 	func configureNavigationBarForTabLayout() {
 		guard SceneRouter.isTabLayout else {
 			return
 		}
 		navigationItem.leftBarButtonItem = currentActivityButton
-		let trailingItems: [UIBarButtonItem?] = [addNewItemButton, filterButton]
-		navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
+		// A tap opens the menu, rather than the action sheet.
+		addNewItemButton?.target = nil
+		addNewItemButton?.action = nil
+		if let addNewItemButton {
+			navigationItem.rightBarButtonItem = addNewItemButton
+		}
 		toolbarItems = nil
 	}
 
@@ -997,6 +1002,10 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	// MARK: - Actions
 
 	@objc func configureContextMenu(_: Any? = nil) {
+		if SceneRouter.isTabLayout {
+			configureAddMenuForTabLayout()
+			return
+		}
 		/*
 			Context Menu Order:
 			1. Add Feed
@@ -1021,6 +1030,20 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		let contextMenu = UIMenu(title: "", image: nil, identifier: nil, options: [], children: menuItems.reversed())
 
 		self.addNewItemButton.menu = contextMenu
+	}
+
+	/// Wireloom: the Feeds tab’s Add menu (design 5.3): Browse Sources, Add Feed by Address, Add Folder.
+	func configureAddMenuForTabLayout() {
+		let browseSourcesAction = UIAction(title: NSLocalizedString("Browse Sources", comment: "Feeds tab Add menu: opens the list of known sources to subscribe to"), image: UIImage(systemName: "square.grid.2x2")) { [weak self] _ in
+			self?.coordinator.showBrowseSources()
+		}
+		let addFeedAction = UIAction(title: NSLocalizedString("Add Feed by Address", comment: "Feeds tab Add menu: adds a feed by typing its address"), image: Assets.Images.plus) { [weak self] _ in
+			self?.coordinator.showAddFeed()
+		}
+		let addFolderAction = UIAction(title: NSLocalizedString("Add Folder", comment: "Add Folder"), image: Assets.Images.folderOutlinePlus) { [weak self] _ in
+			self?.coordinator.showAddFolder()
+		}
+		addNewItemButton?.menu = UIMenu(children: [browseSourcesAction, addFeedAction, addFolderAction])
 	}
 
 	@objc func refreshAccounts(_ sender: Any) {

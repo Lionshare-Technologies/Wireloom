@@ -652,3 +652,15 @@ Nothing compiles in this environment and I have no Apple SDK, so every API name 
 ## 13. Owner decisions on revision 2 (7 December 2026)
 
 A to J approved as recommended in 11.2. K: the setting's label is “Start Summarizing Immediately when the AI Summary button is pressed.” on both platforms. Private Cloud Compute (9b) is specified but not built until the paid developer programme and its entitlement exist; its row is hidden in builds without the entitlement.
+
+## 14. Revision: feed text by default (14 December 2026)
+
+The default changes (Technotes/PrePublishPlan.md, workstream B). Where this section and the ones above disagree, this one wins.
+
+- **Use Reader View Text**, a new setting in Settings > Stories, is **off by default**. While it is off, AI Summary (article and story) and the Coverage Gap AI section load no pages at all: every source is read from the text in its feed, through the same path Low Data Mode takes (`SummaryPageLoading.feedTextOnly` in `SummarySourceGatherer`). It is kept separate from Low Data Mode in state, stored records and wording. Clustering and coverage counts already used feed text only and do not change. The user's own Reader View button is unrelated and does not change.
+- The setting is turned on only by accepting a disclaimer (**Use Reader View Text for AI Summaries?**, buttons **Cancel** and **I Understand, Turn On**), which records the date. Turning it off needs no confirmation and keeps the date; pages still loading for a summary are stopped.
+- **Limited source text.** Feed text under 600 characters of plain text (the paywall-teaser figure of 6.2) counts as short. With the setting off, the panel warns before anything is written (from feed text already stored, with no network) and on the result: "Wireloom is working only from the text in the feed, which is short for this article / for 3 of 5 sources / for all 5 sources. This summary may be incomplete." The Coverage Gap AI section says "This analysis may be incomplete." The warning has **Use Reader View Text…**, which opens the disclaimer.
+- With the setting off, the warning replaces the 6.2 notices that would say the same thing (Low Data Mode, feed text used, sources not read in full). With it on, 6.2 is unchanged.
+- Stored summaries note whether they were written from feed text only, and how much text each source gave. Once the setting is on, such a summary shows the out-of-date notice "This summary was written only from the text in the feed." with **Update** (6.1). Nothing is rewritten without the user asking.
+- An article with no feed text, while the setting is off, gives the error **No Text in the Feed** ("The feed has no text for this article, and Wireloom is working only from the text in the feed.") with Open in Browser.
+- The choice explanations (10.1), idle messages (5.1) and the one-time confirmation (5.1b) no longer say that pages are always read in Reader View; a story summary written only from feed text is attributed "…from the feed text of %d sources."

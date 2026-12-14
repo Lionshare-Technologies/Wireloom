@@ -19,7 +19,9 @@ import RSCoreResources
 import RSWeb
 import Secrets
 import CrashReporter
+#if canImport(Sparkle)
 import Sparkle
+#endif
 import Images
 import HTMLMetadata
 
@@ -28,7 +30,7 @@ let appName = "Wireloom"
 @MainActor var appDelegate: AppDelegate!
 
 @main
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSUserInterfaceValidations, UNUserNotificationCenterDelegate, UnreadCountProvider, SPUStandardUserDriverDelegate, SPUUpdaterDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSUserInterfaceValidations, UNUserNotificationCenterDelegate, UnreadCountProvider {
 
 	static private let logger = Logger(subsystem: Logger.nnwSubsystem, category: "AppDelegate")
 
@@ -101,7 +103,9 @@ let appName = "Wireloom"
 	private var cloudKitStatsWindowController: CloudKitStatsWindowController?
 	private var accountStatsWindowController: AccountStatsWindowController?
 	private let appMovementMonitor: RSAppMovementMonitor
+	#if canImport(Sparkle)
 	private var softwareUpdater: SPUUpdater?
+	#endif
 	private var crashReporter: PLCrashReporter?
 
 	private var themeImportPath: String?
@@ -169,6 +173,9 @@ let appName = "Wireloom"
 		// Load now, while the app bundle is readable. A translocated app that gets moved can’t read it later.
 		_ = MainWindowKeyboardHandler.shared
 
+		// Wireloom: the Mac App Store does not allow an app to update itself, so Wireloom's Mac
+		// target does not link Sparkle, and the Check for Updates menu item is hidden.
+		#if canImport(Sparkle)
 		// Ensure the Sparkle feed URL is one of the two supported URLs.
 		// Default to the release builds URL from Info.plist.
 		if let infoDictionary = Bundle.main.infoDictionary,
@@ -192,6 +199,9 @@ let appName = "Wireloom"
 				Self.logger.error("Failed to start software updater with error: \(error.localizedDescription)")
 			}
 		}
+		#else
+		checkForUpdatesMenuItem?.isHidden = true
+		#endif
 
 		let isFirstRun = AppDefaults.isFirstRun
 		if isFirstRun {
@@ -508,7 +518,11 @@ let appName = "Wireloom"
 		}
 
 		if item.action == #selector(checkForUpdates(_:)) {
+			#if canImport(Sparkle)
 			return softwareUpdater != nil
+			#else
+			return false
+			#endif
 		}
 
 		if item.action == #selector(showCloudKitStats(_:)) {
@@ -807,7 +821,9 @@ let appName = "Wireloom"
 	}
 
 	@IBAction func checkForUpdates(_ sender: Any?) {
+		#if canImport(Sparkle)
 		softwareUpdater?.checkForUpdates()
+		#endif
 	}
 }
 
@@ -1169,3 +1185,7 @@ private extension AppDelegate {
 		}
 	}
 }
+
+#if canImport(Sparkle)
+extension AppDelegate: SPUStandardUserDriverDelegate, SPUUpdaterDelegate {}
+#endif

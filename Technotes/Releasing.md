@@ -1,6 +1,8 @@
 # Releasing Wireloom
 
-This note lays out the ways Wireloom could be distributed and what each one needs. It does not choose one; that is the owner's decision.
+This note lays out the ways Wireloom could be distributed and what each one needs.
+
+**Decided (2026-12-14):** iPhone and iPad through the App Store, and the Mac through the Mac App Store, in one App Store Connect app (Universal Purchase, bundle ID `io.lionsharetech.Wireloom`). The owner does not want to distribute the Mac app directly, so the direct-download section below is for reference only.
 
 Nothing in the repository signs, notarises, uploads or publishes a build. CI runs lint and tests on unsigned builds only.
 
@@ -12,7 +14,7 @@ Nothing in the repository signs, notarises, uploads or publishes a build. CI run
 - **A version number.** `MARKETING_VERSION` (in `xcconfig/common/`) is 1.0 on both platforms and the build number (`NetNewsWire_version.xcconfig`) started at 1 for the first TestFlight build. Build numbers must only go up within each App Store Connect app.
 - **The privacy policy** at a public URL. `HelpURL.privacyPolicy` points at `Technotes/privacypolicy.markdown` in the repository, which only works if the repository is public. Check the AI summaries section against the final code first.
 - **Release notes.** A first draft is in `ReleaseNotes-Wireloom.md`.
-- **The repository's visibility.** The Help menu, the user agent and the About screens link to `github.com/friedITguy/Wireloom`. If the repository stays private, those links fail for everyone else.
+- **The repository's visibility.** The Help menu, the user agent and the About screens link to `github.com/Lionshare-Technologies/Wireloom`. If the repository stays private, those links fail for everyone else.
 
 ## The channels
 
@@ -35,7 +37,7 @@ Needs:
 
 - An App Store Connect app record, App Store distribution certificate and profile, screenshots, a description, age rating and the App Privacy answers (which should match the privacy policy: no data collected, plus what the AI summaries send if on).
 - App Review. Apple reviews each version.
-- **Sparkle must be removed from App Store builds**; the App Store does not allow apps to update themselves. The project has no Mac App Store configuration today, so this means a build setting or configuration that leaves out Sparkle and the crash reporter's sending code.
+- **No Sparkle.** The App Store does not allow apps to update themselves. Done 2026-12-14: the Mac target no longer links Sparkle (the package is removed from the project), `Mac/AppDelegate.swift` builds its Sparkle code only `#if canImport(Sparkle)`, Check for Updates is hidden, the Sparkle keys are gone from `Mac/Resources/Info.plist`, and Settings has no Advanced pane (it held only update and crash-log controls; the privacy policy is in the Help menu). The crash reporter stays linked but never shows or sends a report, because `crashReportURL` is nil.
 - The App Sandbox is required. The release Mac entitlements already turn it on; developer builds run without it, so test a sandboxed build before submitting.
 
 ### iOS: TestFlight

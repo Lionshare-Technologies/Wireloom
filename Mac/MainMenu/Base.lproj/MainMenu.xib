@@ -775,6 +775,12 @@
                                     <action selector="openBugTracker:" target="-1" id="fZQ-ng-gIm"/>
                                 </connections>
                             </menuItem>
+                            <menuItem title="Privacy Policy" id="pRv-pL-mN1">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="showPrivacyPolicy:" target="-1" id="pRv-aC-tN1"/>
+                                </connections>
+                            </menuItem>
                         </items>
                     </menu>
                 </menuItem>

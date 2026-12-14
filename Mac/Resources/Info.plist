@@ -46,8 +46,6 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>DeveloperEntitlements</key>
 	<string>$(DEVELOPER_ENTITLEMENTS)</string>
-	<key>FeedURLForTestBuilds</key>
-	<string></string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.news</string>
 	<key>LSMinimumSystemVersion</key>
@@ -75,16 +73,10 @@
 	<string>NetNewsWire.sdef</string>
 	<key>OrganizationIdentifier</key>
 	<string>$(ORGANIZATION_IDENTIFIER)</string>
-	<key>SUEnableInstallerLauncherService</key>
-	<true/>
-	<key>SUEnableAutomaticChecks</key>
-	<false/>
-	<key>SUFeedURL</key>
-	<string></string>
 	<key>UserAgent</key>
-	<string>Wireloom (RSS Reader; https://github.com/friedITguy/Wireloom)</string>
+	<string>Wireloom (RSS Reader; https://github.com/Lionshare-Technologies/Wireloom)</string>
 	<key>UserAgentExtended</key>
-	<string>Wireloom (RSS Reader; https://github.com/friedITguy/Wireloom; [platform]; [version] ([build]))</string>
+	<string>Wireloom (RSS Reader; https://github.com/Lionshare-Technologies/Wireloom; [platform]; [version] ([build]))</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

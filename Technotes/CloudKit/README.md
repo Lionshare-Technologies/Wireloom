@@ -20,4 +20,6 @@ On a Mac with Xcode:
 
 `xcrun cktool export-schema --team-id <Team ID> --container-id iCloud.io.lionsharetech.apps.Wireloom --environment production` prints what production has now.
 
-Fields can be added to a deployed schema but not removed or changed in type, so check the file before deploying.
+Fields can be added to a deployed schema but not removed or changed in type, so check the file before deploying. The file starts from the production schema as deployed on 2026-12-14, including the indexes CloudKit added on its own, and only adds to it: keep it that way, because a deploy may not remove what production already has.
+
+The long string fields that hold article text (`contentHTML`, `contentText`, `summary`) and the compressed text (`contentTextData`) have no indexes: nothing queries them, and indexing large values costs storage.

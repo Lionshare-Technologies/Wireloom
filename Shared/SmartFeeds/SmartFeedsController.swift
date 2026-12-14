@@ -23,8 +23,12 @@ import Account
 	let storiesFeed = SmartFeed(delegate: StoriesFeedDelegate()) // Wireloom
 	let coverageGapsFeed = SmartFeed(delegate: CoverageGapsFeedDelegate()) // Wireloom
 
+	/// Wireloom: the Subscriptions entry, shown last in the Mac sidebar. It lists no articles,
+	/// so it is not in `smartFeeds`.
+	let subscriptionsItem = SubscriptionsSidebarItem()
+
 	/// The smart feeds shown in the sidebar, in sidebar order. All smart feeds exist regardless.
-	/// Wireloom: Stories and Coverage Gaps come first.
+	/// Wireloom: Stories and Coverage Gaps come first, and on Mac Subscriptions is last and always shown.
 	var shownSmartFeeds: [SidebarItem] {
 		var feeds = [SidebarItem]()
 		if StorySettings.showStoriesFeed {
@@ -42,6 +46,9 @@ import Account
 		if AppDefaults.showUnreadFeed {
 			feeds.append(unreadFeed)
 		}
+		#if os(macOS)
+		feeds.append(subscriptionsItem)
+		#endif
 		return feeds
 	}
 
@@ -51,10 +58,15 @@ import Account
 		let shownFeeds = shownSmartFeeds
 		let shownIdentifiers = shownFeeds.compactMap { Self.smartFeedIdentifier($0) }
 		guard let storiesIdentifier = Self.smartFeedIdentifier(storiesFeed),
-			  let identifier = DefaultSmartFeedSelection.identifier(shown: shownIdentifiers, stories: storiesIdentifier, notArticleLists: []) else {
+			  let identifier = DefaultSmartFeedSelection.identifier(shown: shownIdentifiers, stories: storiesIdentifier, notArticleLists: [SubscriptionsSidebarItem.identifier]) else {
 			return nil
 		}
 		return shownFeeds.first { Self.smartFeedIdentifier($0) == identifier }
+	}
+
+	/// Wireloom: true for the Subscriptions entry.
+	func isSubscriptions(_ object: Any?) -> Bool {
+		(object as? SubscriptionsSidebarItem) === subscriptionsItem
 	}
 
 	func isShown(_ smartFeed: SidebarItem) -> Bool {
@@ -86,6 +98,8 @@ import Account
 				return storiesFeed
 			case String(describing: CoverageGapsFeedDelegate.self):
 				return coverageGapsFeed
+			case SubscriptionsSidebarItem.identifier:
+				return subscriptionsItem
 			default:
 				return nil
 			}

@@ -369,6 +369,11 @@ extension Notification.Name {
 		focus()
 	}
 
+	@IBAction func gotoSubscriptions(_ sender: Any?) {
+		selectFeed(SmartFeedsController.shared.subscriptionsItem)
+		focus()
+	}
+
 	@IBAction func copy(_ sender: Any?) {
 		NSPasteboard.general.copyObjects(selectedObjects)
 	}
@@ -680,6 +685,8 @@ extension SidebarViewController: NSUserInterfaceValidations {
 			AppDefaults.showTodayFeed
 		case #selector(gotoAllUnread(_:)):
 			AppDefaults.showUnreadFeed
+		case #selector(gotoSubscriptions(_:)):
+			true
 		default:
 			nil
 		}

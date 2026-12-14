@@ -818,6 +818,11 @@ let appName = "Wireloom"
 		windowController.gotoStarred(sender)
 	}
 
+	@IBAction func gotoSubscriptions(_ sender: Any?) {
+		let windowController = createAndShowMainWindowIfNecessary()
+		windowController.gotoSubscriptions(sender)
+	}
+
 	@IBAction func showCustomAboutPanel(_ sender: Any?) {
 		if aboutWindowController == nil {
 			aboutWindowController = AboutWindowController(windowNibName: "AboutWindowController")

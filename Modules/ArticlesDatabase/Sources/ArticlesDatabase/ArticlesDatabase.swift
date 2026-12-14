@@ -44,6 +44,21 @@ public struct ArticleCounts: Sendable {
 	public let statusesCount: Int
 }
 
+/// Wireloom: one article's date and text, for measuring how much text a feed
+/// carries (`fetchRecentArticleTexts`). `text` is the article's `contentHTML`,
+/// else `contentText`, else `summary`, as stored and cut to a maximum length.
+public struct ArticleTextSample: Sendable, Hashable {
+	public let feedID: String
+	public let date: Date
+	public let text: String?
+
+	public init(feedID: String, date: Date, text: String?) {
+		self.feedID = feedID
+		self.date = date
+		self.text = text
+	}
+}
+
 @MainActor public final class ArticlesDatabase {
 	public enum RetentionStyle: Sendable {
 		case feedBased // Local and iCloud: article retention is defined by contents of feed
@@ -182,6 +197,19 @@ public struct ArticleCounts: Sendable {
 		return await withCheckedContinuation { continuation in
 			articlesTable.fetchLastUpdateDatesAsync { lastUpdateDates in
 				continuation.resume(returning: lastUpdateDates)
+			}
+		}
+	}
+
+	/// Wireloom: per feed, the text of its newest `minimumCountPerFeed` articles,
+	/// plus any more up to `maximumCountPerFeed` dated on or after `cutoffDate`,
+	/// newest first within each feed. One query for the given feeds; whole
+	/// articles are not made.
+	public func fetchRecentArticleTexts(feedIDs: Set<String>, since cutoffDate: Date, minimumCountPerFeed: Int, maximumCountPerFeed: Int, maximumTextLength: Int) async -> [ArticleTextSample] {
+		Self.logger.debug("ArticlesDatabase: \(#function, privacy: .public) \(self.accountID, privacy: .public)")
+		return await withCheckedContinuation { continuation in
+			articlesTable.fetchRecentArticleTextsAsync(feedIDs, since: cutoffDate, minimumCountPerFeed: minimumCountPerFeed, maximumCountPerFeed: maximumCountPerFeed, maximumTextLength: maximumTextLength) { samples in
+				continuation.resume(returning: samples)
 			}
 		}
 	}

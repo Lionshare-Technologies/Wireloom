@@ -899,6 +899,12 @@ public enum FetchType {
 		await database.fetchLastUpdateDates()
 	}
 
+	/// Wireloom: the text of recent articles of `feedIDs`, for measuring how much
+	/// text each feed carries. See `ArticlesDatabase.fetchRecentArticleTexts`.
+	public func fetchRecentArticleTexts(feedIDs: Set<String>, since cutoffDate: Date, minimumCountPerFeed: Int, maximumCountPerFeed: Int, maximumTextLength: Int) async -> [ArticleTextSample] {
+		await database.fetchRecentArticleTexts(feedIDs: feedIDs, since: cutoffDate, minimumCountPerFeed: minimumCountPerFeed, maximumCountPerFeed: maximumCountPerFeed, maximumTextLength: maximumTextLength)
+	}
+
 	public func fetchUnreadCountForTodayAsync() async -> Int {
 		await database.fetchUnreadCountForTodayAsync(feedIDs: flattenedFeedsIDs)
 	}

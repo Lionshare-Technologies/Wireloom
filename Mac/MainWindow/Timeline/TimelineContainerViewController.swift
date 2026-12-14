@@ -195,6 +195,11 @@ final class TimelineContainerViewController: NSViewController {
 extension TimelineContainerViewController: TimelineDelegate {
 
 	func timelineSelectionDidChange(_ timelineViewController: TimelineViewController, selectedArticles: [Article]?) {
+		// Wireloom: Reader View runs for the one selected article; noting it lets
+		// the Subscriptions screen record the outcome for its feed.
+		if let selectedArticles, selectedArticles.count == 1 {
+			ReaderViewOutcomeRecorder.shared.noteArticles(selectedArticles)
+		}
 		delegate?.timelineSelectionDidChange(self, articles: selectedArticles, mode: mode(for: timelineViewController))
 	}
 

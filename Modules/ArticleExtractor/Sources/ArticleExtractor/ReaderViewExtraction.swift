@@ -11,6 +11,31 @@ import os
 import RSCore
 import RSWeb
 
+extension Notification.Name {
+	/// Posted on the main actor when a reader view extraction gets text from a page,
+	/// or the page answers with an HTTP error. Not posted for a cancelled extraction or
+	/// any other failure. `userInfo[ReaderViewExtractionReport.userInfoKey]` is the report.
+	/// The Subscriptions screen records from this which sites block Reader View.
+	public static let readerViewExtractionDidFinish = Notification.Name("ReaderViewExtractionDidFinish")
+}
+
+/// What one reader view extraction found, as posted with `.readerViewExtractionDidFinish`.
+public struct ReaderViewExtractionReport: Sendable, Hashable {
+
+	public enum Outcome: Sendable, Hashable {
+		/// Readability found an article: its plain text.
+		case extracted(text: String)
+		/// The page answered with this HTTP status, other than 2xx.
+		case httpStatus(Int)
+	}
+
+	public static let userInfoKey = "report"
+
+	/// The page that was requested: `ArticleExtractor.pageURL(forArticleLink:)` of the article's link.
+	public let pageURL: URL
+	public let outcome: Outcome
+}
+
 /// Downloads an article's page and runs Mozilla Readability over it, on the device.
 ///
 /// 1. `ArticlePageDownloader` fetches the page's HTML from its own address (following redirects),
@@ -91,7 +116,24 @@ private extension ReaderViewExtraction {
 		if case .failure(let error) = result {
 			Self.logger.info("ReaderViewExtraction: no reader view for \(self.url.absoluteString, privacy: .private): \(String(describing: error))")
 		}
+		postReport(for: result)
 		completion(result)
+	}
+
+	func postReport(for result: Result<ExtractedArticle, any Error>) {
+		let outcome: ReaderViewExtractionReport.Outcome
+		switch result {
+		case .success(let article):
+			outcome = .extracted(text: article.textContent ?? "")
+		case .failure(let error):
+			// Network failures, time-outs and pages with no article say nothing about the site.
+			guard let extractorError = error as? ArticleExtractorError, case .httpStatus(let statusCode) = extractorError else {
+				return
+			}
+			outcome = .httpStatus(statusCode)
+		}
+		let report = ReaderViewExtractionReport(pageURL: url, outcome: outcome)
+		NotificationCenter.default.post(name: .readerViewExtractionDidFinish, object: nil, userInfo: [ReaderViewExtractionReport.userInfoKey: report])
 	}
 
 	func tearDown() {

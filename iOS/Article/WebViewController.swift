@@ -874,7 +874,8 @@ private extension WebViewController {
 
 	func startArticleExtractor() {
 		guard articleExtractor == nil else { return }
-		if let link = article?.preferredLink, let extractor = ArticleExtractor(link, delegate: self) {
+		if let article, let link = article.preferredLink, let extractor = ArticleExtractor(link, delegate: self) {
+			ReaderViewOutcomeRecorder.shared.noteArticle(article)
 			extractor.process()
 			articleExtractor = extractor
 			articleExtractorButtonState = .animated

@@ -120,6 +120,17 @@ final class ArticlesTable: DatabaseTable, Sendable {
 		}
 	}
 
+	// MARK: - Fetching Recent Article Text (Wireloom)
+
+	func fetchRecentArticleTextsAsync(_ feedIDs: Set<String>, since cutoffDate: Date, minimumCountPerFeed: Int, maximumCountPerFeed: Int, maximumTextLength: Int, _ completion: @escaping @Sendable ([ArticleTextSample]) -> Void) {
+		queue.runInDatabase { database in
+			let samples = self.fetchRecentArticleTexts(feedIDs, since: cutoffDate, minimumCountPerFeed: minimumCountPerFeed, maximumCountPerFeed: maximumCountPerFeed, maximumTextLength: maximumTextLength, database)
+			DispatchQueue.main.async {
+				completion(samples)
+			}
+		}
+	}
+
 	// MARK: - Fetching Last Update Dates
 
 	func fetchLastUpdateDatesAsync(_ completion: @escaping @Sendable ([String: Date]) -> Void) {
@@ -945,6 +956,45 @@ nonisolated private extension ArticlesTable {
 		let articles = fetchArticlesMatching(searchString, database)
 		// TODO: include the articleIDs in the SQL rather than filtering here.
 		return articles.filter { articleIDs.contains($0.articleID) }
+	}
+
+	/// Per feed, the newest `minimumCountPerFeed` articles, plus any more up to
+	/// `maximumCountPerFeed` dated on or after `cutoffDate`, newest first within
+	/// each feed. Only the date and the text (`contentHTML`, else `contentText`,
+	/// else `summary`, cut to `maximumTextLength` characters) are read.
+	/// The articles are ranked by ID and date first, so the text of articles
+	/// that are not returned is never read.
+	func fetchRecentArticleTexts(_ feedIDs: Set<String>, since cutoffDate: Date, minimumCountPerFeed: Int, maximumCountPerFeed: Int, maximumTextLength: Int, _ database: FMDatabase) -> [ArticleTextSample] {
+		if feedIDs.isEmpty {
+			return []
+		}
+		let feedIDParameters = feedIDs.map { $0 as AnyObject }
+		let placeholders = NSString.rs_SQLValueList(withPlaceholders: UInt(feedIDs.count))
+		let sql = """
+		SELECT ranked.feedID AS feedID, ranked.articleDate AS articleDate, substr(coalesce(articles.contentHTML, articles.contentText, articles.summary), 1, ?) AS text \
+		FROM (SELECT articleID, feedID, coalesce(datePublished, dateModified, dateArrived) AS articleDate, \
+		ROW_NUMBER() OVER (PARTITION BY feedID ORDER BY coalesce(datePublished, dateModified, dateArrived) DESC) AS rowNumber \
+		FROM articles NATURAL JOIN statuses WHERE feedID IN \(placeholders)) AS ranked \
+		JOIN articles ON articles.articleID = ranked.articleID \
+		WHERE ranked.rowNumber <= ? OR (ranked.rowNumber <= ? AND ranked.articleDate >= ?) \
+		ORDER BY ranked.feedID, ranked.articleDate DESC;
+		"""
+		let parameters = [maximumTextLength as AnyObject] + feedIDParameters + [minimumCountPerFeed as AnyObject, maximumCountPerFeed as AnyObject, cutoffDate as AnyObject]
+		guard let resultSet = database.executeQuery(sql, withArgumentsIn: parameters) else {
+			return []
+		}
+		defer {
+			resultSet.close()
+		}
+
+		var samples = [ArticleTextSample]()
+		while resultSet.next() {
+			guard let feedID = resultSet.string(forColumn: "feedID"), !resultSet.columnIsNull("articleDate"), let date = resultSet.date(forColumn: "articleDate") else {
+				continue
+			}
+			samples.append(ArticleTextSample(feedID: feedID, date: date, text: resultSet.string(forColumn: "text")))
+		}
+		return samples
 	}
 
 	func fetchLastUpdateDates(_ database: FMDatabase) -> [String: Date] {

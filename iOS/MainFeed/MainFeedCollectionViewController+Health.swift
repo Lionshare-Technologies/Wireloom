@@ -187,7 +187,7 @@ extension MainFeedCollectionViewController {
 		}
 		healthFilter = level
 		updateHealthFilterButton()
-		coordinator.rebuildBackingStores(completion: { [weak self] in
+		coordinator.rebuildFeedsList(completion: { [weak self] in
 			self?.healthFilterDidApply()
 			completion?()
 		})

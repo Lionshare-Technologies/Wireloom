@@ -50,11 +50,11 @@ enum SubscriptionsMacStyle {
 
 	/// The site's domain without "www.": the home page's, or else the feed address's.
 	static func domain(for row: SubscriptionRow) -> String {
-		let host = host(of: row.homePageURL) ?? host(of: row.feedURL) ?? ""
-		if host.hasPrefix("www.") {
-			return String(host.dropFirst(4))
+		let siteHost = host(of: row.homePageURL) ?? host(of: row.feedURL) ?? ""
+		if siteHost.hasPrefix("www.") {
+			return String(siteHost.dropFirst(4))
 		}
-		return host
+		return siteHost
 	}
 
 	/// "yesterday" as "Yesterday": a cell's text starts with a capital.

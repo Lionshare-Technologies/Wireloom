@@ -83,7 +83,7 @@ import StoryKit
 	@Test func leanComesFromTheLeanTableByDomain() throws {
 		let catalog = try bundledCatalog()
 		let suggestions = try #require(SourceLeanSuggestions.bundled())
-		let model = SourceSelectionModel(catalog: catalog, suggestions: suggestions, existing: .none)
+		let model = SourceSelectionModel(catalog: catalog, suggestions: suggestions, existing: SourceExistingSubscriptions.none)
 		let nyt = try #require(model.items.first { $0.source.domain == "nytimes.com" })
 		#expect(nyt.suggestedLean == .leanLeft)
 		let bbc = try #require(model.items.first { $0.source.domain == "bbc.com" })
@@ -149,7 +149,7 @@ import StoryKit
 	// MARK: - Selection
 
 	@Test func selectingASourceSelectsItsDefaultFeed() throws {
-		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none)
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
 		let item = try #require(model.item(withID: "left-one"))
 		model.toggleSelection(of: item)
 		#expect(model.selectedFeedURLs == ["https://left-one.example/feed"])
@@ -162,7 +162,7 @@ import StoryKit
 	}
 
 	@Test func searchMatchesNameAndDomain() {
-		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none)
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
 		model.searchText = "right one"
 		#expect(model.categories.flatMap(\.items).map(\.id) == ["lean-right-one", "right-one"])
 		model.searchText = "center-two.example"
@@ -175,12 +175,12 @@ import StoryKit
 	// MARK: - Balanced Start
 
 	@Test func balancedStartIsDeterministicAndSpread() {
-		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none)
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
 		let picks = model.balancedStartItems().map(\.id)
 		// Two per position where there are two; full text first, then National
 		// before World, then by name; Business and unlabelled sources are skipped.
 		#expect(picks == ["left-one", "left-three", "lean-left-one", "center-two", "center-one", "lean-right-full", "lean-right-one", "right-one", "right-two"])
-		#expect(SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: .none).balancedStartItems().map(\.id) == picks)
+		#expect(SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none).balancedStartItems().map(\.id) == picks)
 
 		model.selectBalancedStart()
 		#expect(model.selectedCount == picks.count)

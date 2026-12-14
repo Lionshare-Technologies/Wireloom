@@ -194,6 +194,7 @@ struct SubscriptionRow: Identifiable {
 			return
 		}
 		isObserving = false
+		// swiftlint:disable:next notification_center_detachment
 		NotificationCenter.default.removeObserver(self)
 		scheduledRefreshTask?.cancel()
 		scheduledRefreshTask = nil

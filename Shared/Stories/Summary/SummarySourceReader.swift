@@ -32,7 +32,8 @@ import StorySummarizer
 
 	/// What to read for each article: its page, and its feed text for the fallback.
 	func requests(for articles: [Article]) async -> [SummarySourceRequest] {
-		await SummaryFeedText.requests(for: articles)
+		ReaderViewOutcomeRecorder.shared.noteArticles(articles)
+		return await SummaryFeedText.requests(for: articles)
 	}
 
 	/// The text of each source, in order. Throws `CancellationError` when

@@ -25,8 +25,13 @@ struct SummaryIdleView: View {
 				SummaryIdleContent(model: model, idle: idle)
 			}
 		}
-		.padding(.top, SummaryPanelMetrics.stateTopPadding)
+		.padding(.top, topPadding)
 		.frame(maxWidth: .infinity)
+	}
+
+	/// Less when the "Limited source text." callout is above it.
+	private var topPadding: CGFloat {
+		idle.incompleteDataWarning == nil ? SummaryPanelMetrics.stateTopPadding : SummaryLimitedTextMetrics.stateTopPaddingUnderCallout
 	}
 }
 

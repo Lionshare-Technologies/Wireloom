@@ -232,6 +232,10 @@ private struct SummaryPanelContent: View {
 			if model.hasStoryScope {
 				SummaryScopeSwitch(model: model)
 			}
+			if let warning = model.currentState.incompleteDataWarning {
+				SummaryPanelLimitedTextCallout(model: model, warning: warning)
+					.transition(AnyTransition.opacity)
+			}
 			SummaryStateView(model: model, state: model.currentState)
 		}
 		.padding(.horizontal, SummaryPanelMetrics.horizontalMargin)
@@ -239,6 +243,18 @@ private struct SummaryPanelContent: View {
 		.frame(maxWidth: .infinity, alignment: .topLeading)
 		.id(model.articleIdentity)
 		.transition(AnyTransition.opacity)
+	}
+}
+
+/// "Limited source text.", under the switch and above everything else, before
+/// a summary and with one showing (Technotes/PrePublishDesign.md 1.1).
+private struct SummaryPanelLimitedTextCallout: View {
+
+	let model: SummaryPanelModel
+	let warning: SummaryIncompleteDataWarning
+
+	var body: some View {
+		SummaryLimitedTextCallout(warning: warning, showsReaderViewTextButton: model.currentState.canOfferReaderViewText, actions: model.limitedTextActions)
 	}
 }
 

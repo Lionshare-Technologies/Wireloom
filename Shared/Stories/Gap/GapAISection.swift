@@ -21,6 +21,10 @@ struct GapAISection: View {
 		if showsSection {
 			VStack(alignment: .leading, spacing: SummaryPanelMetrics.sectionSpacing) {
 				SummarySectionHeader(title: CoverageGapStrings.whatTheCoverageEmphasisesTitle)
+				if let warning = model.aiState.incompleteDataWarning {
+					GapAILimitedTextCallout(model: model, warning: warning)
+						.transition(AnyTransition.opacity)
+				}
 				GapAIStateView(model: model, state: model.aiState)
 			}
 		}
@@ -34,6 +38,18 @@ struct GapAISection: View {
 		case .notStarted, .confirmation, .unavailable, .reading, .writing, .done, .writtenWithoutComparison, .noComparisonWritten, .failed:
 			true
 		}
+	}
+}
+
+/// "Limited source text.", at the top of the section, with the analysis
+/// wording (Technotes/PrePublishDesign.md 1.1 and 5.2).
+private struct GapAILimitedTextCallout: View {
+
+	let model: CoverageGapPanelModel
+	let warning: SummaryIncompleteDataWarning
+
+	var body: some View {
+		SummaryLimitedTextCallout(warning: warning, isCoverageGap: true, showsReaderViewTextButton: model.aiState.canOfferReaderViewText, actions: model.limitedTextActions)
 	}
 }
 
@@ -251,7 +267,8 @@ private struct GapAIWritingView: View {
 
 // MARK: - Done
 
-/// The comparison, the AI Summary's partial notice when it applies, the attribution and Open AI Summary.
+/// The comparison, the AI Summary's notices that apply (written only from feed
+/// text, with Update; how much was read), the attribution and Open AI Summary.
 private struct GapAIDoneView: View {
 
 	let model: CoverageGapPanelModel
@@ -260,6 +277,13 @@ private struct GapAIDoneView: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 10.0) {
+			if display.canRewriteWithReaderViewText {
+				// Written only from feed text, and Use Reader View Text is on now:
+				// the AI Summary's notice, whose Update writes it again.
+				SummaryNoticeRow(notice: .writtenFromFeedTextOnly) {
+					model.rewriteComparison()
+				}
+			}
 			ForEach(partialNotices, id: \.self) { notice in
 				GapAINotice(text: StorySummaryStrings.text(for: notice))
 			}

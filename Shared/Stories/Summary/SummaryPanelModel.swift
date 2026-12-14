@@ -98,6 +98,8 @@ extension SummaryScopeState {
 	@ObservationIgnored var openSourceHandler: ((ArticleKey) -> Void)?
 	@ObservationIgnored var openInBrowserHandler: ((Article) -> Void)?
 	@ObservationIgnored var closeHandler: (() -> Void)?
+	/// Shows the Use Reader View Text disclaimer over the panel.
+	@ObservationIgnored var useReaderViewTextHandler: (() -> Void)?
 	/// Mac: told the popover's height whenever its content's height changes.
 	@ObservationIgnored var popoverHeightHandler: ((CGFloat) -> Void)?
 
@@ -247,6 +249,22 @@ extension SummaryScopeState {
 		openSettingsHandler?()
 	}
 
+	/// What the "Limited source text." callout's buttons do for the scope in view.
+	var limitedTextActions: SummaryLimitedTextActions {
+		SummaryLimitedTextActions(useReaderViewText: { [weak self] in
+			self?.useReaderViewTextHandler?()
+		}, hideJustThisOne: { [weak self] in
+			self?.hideLimitedTextWarning()
+		}, hideEverywhere: {
+			StorySummaryController.shared.hideLimitedSourceTextWarningEverywhere()
+		})
+	}
+
+	/// Just This One: hides the warning for the article or story in view.
+	func hideLimitedTextWarning() {
+		StorySummaryController.shared.hideLimitedSourceTextWarning(scope: scope, article: article)
+	}
+
 	func close() {
 		closeHandler?()
 	}
@@ -323,10 +341,12 @@ private extension SummaryPanelModel {
 		}
 	}
 
-	/// A change of layout fades; a stored summary appears at once (design 5.8).
+	/// A change of layout fades, and so does the limited-text callout when
+	/// it is hidden or shown; a stored summary appears at once (design 5.8).
 	static func animatesChange(from previousState: SummaryScopeState, to nextState: SummaryScopeState) -> Bool {
 		guard previousState.kind != nextState.kind else {
-			return false
+			// The "Limited source text." callout comes and goes as the content does.
+			return (previousState.incompleteDataWarning == nil) != (nextState.incompleteDataWarning == nil)
 		}
 		if let display = nextState.display {
 			return display.isNew

@@ -1,5 +1,5 @@
 // Debug build identifier suffixes
 // This file is included only by debug configurations
 
-BUNDLE_ID_SUFFIX = -DEBUG
+BUNDLE_ID_SUFFIX = .Debug
 APP_GROUP_SUFFIX = -DEBUG

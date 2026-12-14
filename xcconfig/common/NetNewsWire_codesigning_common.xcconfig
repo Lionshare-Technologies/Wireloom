@@ -16,6 +16,12 @@ DEVELOPER_ENTITLEMENTS =
 // personal team holds the io.lionsharetech.Wireloom bundle IDs (2026-12-13).
 APP_NAME = Wireloom
 
+// Wireloom: the apps' bundle IDs start with BUNDLE_ID_PREFIX, so the iOS and Mac apps can share
+// io.lionsharetech.Wireloom (one App Store listing for both). App groups, the keychain group and
+// the iCloud container still follow ORGANIZATION_IDENTIFIER (io.lionsharetech.apps), where they
+// were first registered.
+BUNDLE_ID_PREFIX = io.lionsharetech
+
 // developers can locally override the Xcode settings for code signing
 // by creating a DeveloperSettings.xcconfig file locally at the appropriate path
 // This allows a pristine project to have code signing set up with the appropriate

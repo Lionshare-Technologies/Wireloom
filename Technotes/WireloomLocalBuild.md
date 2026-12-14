@@ -25,7 +25,7 @@ The file must be plain text. TextEdit saves rich text by default, which Xcode ca
 
 `DEVELOPER_ENTITLEMENTS = -dev` makes the Mac and iOS apps use `NetNewsWire-dev.entitlements`, which has no iCloud or push entitlements. The Mac app also runs without the App Sandbox in this mode.
 
-Bundle identifiers are built from `ORGANIZATION_IDENTIFIER` and must be unique to your team. If Xcode says one is already taken, change `ORGANIZATION_IDENTIFIER` here, for example to `io.lionsharetech.apps.<yourname>`. The project uses `io.lionsharetech.apps` rather than `io.lionsharetech` because a free personal team already holds the `io.lionsharetech.Wireloom` bundle IDs.
+Bundle identifiers are built from `ORGANIZATION_IDENTIFIER` and must be unique to your team. If Xcode says one is already taken, change `ORGANIZATION_IDENTIFIER` here, for example to `io.lionsharetech.apps.<yourname>`. Bundle IDs are built from `BUNDLE_ID_PREFIX` (`io.lionsharetech`, in `NetNewsWire_codesigning_common.xcconfig`): the iOS and Mac apps are both `io.lionsharetech.Wireloom`, so they share one App Store listing. App groups, the keychain group and the iCloud container are built from `ORGANIZATION_IDENTIFIER` (`io.lionsharetech.apps`).
 
 ## What a developer build leaves out
 
@@ -60,10 +60,10 @@ These must be your own keys, issued to you by each service. Developer builds sti
 ## Limits of a personal team
 
 - Provisioning profiles expire after 7 days. Run the app from Xcode again to renew them.
-- A personal team can register 10 App IDs per 7 days. Debug and Release builds use different bundle identifiers (Debug adds `-DEBUG`), and each app has extensions, so build one configuration only. Debug uses 6 App IDs across Mac and iOS.
+- A personal team can register 10 App IDs per 7 days. Debug and Release builds use different bundle identifiers (Debug adds `.Debug`), and each app has extensions, so build one configuration only. Debug uses 6 App IDs across Mac and iOS.
 - iOS allows 3 apps from a personal team on a device at a time.
 - Debug builds skip the shared app group container (`SKIP_APP_GROUP_ACCESS` in `xcconfig/NetNewsWire_project_debug.xcconfig`), so the share extensions, the Safari extension and the iOS widget do not get data from the app in Debug.
 
 ## Where data is stored
 
-Wireloom does not share data with an installed copy of NetNewsWire. A developer build on the Mac stores its data in `~/Library/Application Support/Wireloom` and its preferences under `io.lionsharetech.apps.Wireloom-DEBUG`. The app group is `group.io.lionsharetech.apps.Wireloom` on the Mac and `group.io.lionsharetech.apps.Wireloom.iOS` on iOS, each with `-DEBUG` added in Debug builds.
+Wireloom does not share data with an installed copy of NetNewsWire. A developer build on the Mac stores its data in `~/Library/Application Support/Wireloom` and its preferences under `io.lionsharetech.Wireloom.Debug` (inside `~/Library/Containers/io.lionsharetech.Wireloom.Debug` when the build is sandboxed, that is, without `DEVELOPER_ENTITLEMENTS = -dev`). The app group is `group.io.lionsharetech.apps.Wireloom` on the Mac and `group.io.lionsharetech.apps.Wireloom.iOS` on iOS, each with `-DEBUG` added in Debug builds.

@@ -498,8 +498,16 @@ import StorySummarizer
 	}
 
 	/// A source row's state word, or nil when it shows a spinner or a checkmark.
-	static func text(for state: SummarySourceRowState) -> String? {
+	/// "Feed text" rather than "Excerpt only" when the summary works only from
+	/// feed text because Use Reader View Text is off.
+	static func text(for row: SummarySourceRow) -> String? {
+		text(for: row.state, isFromFeedTextOnly: row.isFromFeedTextOnly)
+	}
+
+	static func text(for state: SummarySourceRowState, isFromFeedTextOnly: Bool = false) -> String? {
 		switch state {
+		case .excerptOnly where isFromFeedTextOnly:
+			NSLocalizedString("Feed text", comment: "AI Summary source row: Use Reader View Text is off, so the source was read from the text in its feed")
 		case .excerptOnly:
 			NSLocalizedString("Excerpt only", comment: "AI Summary source row: the page could not be read and the feed’s excerpt was used")
 		case .notRead:
@@ -695,6 +703,8 @@ import StorySummarizer
 		let positionName = leanName(for: row)
 		let format: String
 		switch row.state {
+		case .excerptOnly where row.isFromFeedTextOnly:
+			format = NSLocalizedString("%1$@, %2$@, feed text. Opens the article.", comment: "Accessibility label of an AI Summary source row read from its feed text because Use Reader View Text is off; source name and lean")
 		case .excerptOnly:
 			format = NSLocalizedString("%1$@, %2$@, excerpt only. Opens the article.", comment: "Accessibility label of an AI Summary source row read from its excerpt; source name and lean")
 		case .notRead:
@@ -719,14 +729,14 @@ import StorySummarizer
 	}
 
 	/// A source row's accessibility value while the sources are read.
-	static func readingRowAccessibilityValue(_ state: SummarySourceRowState) -> String {
-		switch state {
+	static func readingRowAccessibilityValue(_ row: SummarySourceRow) -> String {
+		switch row.state {
 		case .waiting, .reading:
 			NSLocalizedString("Reading", comment: "Accessibility value of an AI Summary source row whose page is being read")
 		case .read:
 			NSLocalizedString("Read", comment: "Accessibility value of an AI Summary source row whose page was read")
 		case .excerptOnly, .notRead:
-			text(for: state) ?? ""
+			text(for: row) ?? ""
 		}
 	}
 

@@ -467,7 +467,7 @@ private struct SummarySourceRowView: View {
 			rowContent
 				.accessibilityElement(children: .ignore)
 				.accessibilityLabel(Text(verbatim: StorySummaryStrings.readingRowAccessibilityLabel(row)))
-				.accessibilityValue(Text(verbatim: StorySummaryStrings.readingRowAccessibilityValue(row.state)))
+				.accessibilityValue(Text(verbatim: StorySummaryStrings.readingRowAccessibilityValue(row)))
 		case .done:
 			doneRow
 		}
@@ -517,7 +517,7 @@ private struct SummarySourceRowView: View {
 	@ViewBuilder private var trailing: some View {
 		switch mode {
 		case .reading:
-			SummarySourceProgressMark(state: row.state)
+			SummarySourceProgressMark(row: row)
 		case .done:
 			HStack(spacing: 6.0) {
 				if !trailingText.isEmpty {
@@ -533,9 +533,9 @@ private struct SummarySourceRowView: View {
 		}
 	}
 
-	/// "Excerpt only" or "Not read" when the source was not read in full.
+	/// "Excerpt only" (or "Feed text") or "Not read" when the source was not read in full.
 	private var stateText: String? {
-		StorySummaryStrings.text(for: row.state)
+		StorySummaryStrings.text(for: row)
 	}
 
 	/// The lean name goes under the source name while the sources are read,
@@ -562,16 +562,16 @@ private struct SummarySourceRowView: View {
 }
 
 /// A row's place in the reading: a spinner while its page loads, a
-/// checkmark once read, or "Excerpt only" or "Not read".
+/// checkmark once read, or "Excerpt only" (or "Feed text") or "Not read".
 private struct SummarySourceProgressMark: View {
 
-	let state: SummarySourceRowState
+	let row: SummarySourceRow
 
 	var body: some View {
-		if state.isLoading {
+		if row.state.isLoading {
 			ProgressView()
 				.controlSize(.small)
-		} else if let stateText = StorySummaryStrings.text(for: state) {
+		} else if let stateText = StorySummaryStrings.text(for: row) {
 			SummaryFootnote(text: stateText)
 		} else {
 			Image(systemName: "checkmark")

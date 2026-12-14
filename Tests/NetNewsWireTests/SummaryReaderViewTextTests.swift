@@ -11,6 +11,7 @@
 
 import Foundation
 import Testing
+import StoryKit
 
 @testable import NetNewsWire
 
@@ -91,6 +92,20 @@ import Testing
 		#expect(StorySummaryStrings.readerViewTextDisclaimerMessage(for: .privateCloudCompute) == first + " That text is sent to Apple’s Private Cloud Compute." + rest)
 		#expect(StorySummaryStrings.readerViewTextDisclaimerCancelTitle == "Cancel")
 		#expect(StorySummaryStrings.readerViewTextDisclaimerAcceptTitle == "I Understand, Turn On")
+	}
+
+	@Test func sourceRowReadsFeedTextInFeedTextOnlyMode() {
+		let key = ArticleKey(accountID: "account", articleID: "article")
+		var row = SummarySourceRow(id: key, sourceName: "Meridian Post", leanPosition: nil, isCurrentArticle: false, state: .excerptOnly)
+		#expect(StorySummaryStrings.text(for: row) == "Excerpt only")
+
+		row.isFromFeedTextOnly = true
+		#expect(StorySummaryStrings.text(for: row) == "Feed text")
+		#expect(StorySummaryStrings.readingRowAccessibilityValue(row) == "Feed text")
+		#expect(StorySummaryStrings.sourceRowAccessibilityLabel(row).contains("feed text"))
+
+		row.state = .notRead
+		#expect(StorySummaryStrings.text(for: row) == "Not read")
 	}
 
 	@Test func storyAttributionFromFeedTextOnly() {

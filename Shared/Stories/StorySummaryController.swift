@@ -515,8 +515,12 @@ private extension StorySummaryController {
 			}
 		}
 
-		let rows = plan.articles.map { row(for: $0, plan: plan, state: .waiting) }
 		let pageLoading = SummarySourceReader.shared.pageLoading
+		let rows = plan.articles.map { summaryArticle in
+			var sourceRow = self.row(for: summaryArticle, plan: plan, state: .waiting)
+			sourceRow.isFromFeedTextOnly = pageLoading == .feedTextOnly
+			return sourceRow
+		}
 		jobs[target] = Job(id: UUID(), provider: provider, isOnDeviceByRequest: isOnDeviceByRequest, loadsPages: pageLoading.loadsPages, rows: rows)
 		guard let jobID = jobs[target]?.id else {
 			return
@@ -988,7 +992,8 @@ private extension StorySummaryController {
 		let status = details.sources.first.flatMap { SummarySourceReadStatus(rawValue: $0.status) } ?? .read
 		let articleKey = record.articleKey
 		let rowSourceID: String = details.sources.first?.sourceID ?? Self.sourceID(for: article)
-		let articleRow = SummarySourceRow(id: articleKey, sourceName: article.feed?.nameForDisplay ?? "", leanPosition: Self.position(forSourceID: rowSourceID), isCurrentArticle: true, state: SummarySourceRowState(status))
+		var articleRow = SummarySourceRow(id: articleKey, sourceName: article.feed?.nameForDisplay ?? "", leanPosition: Self.position(forSourceID: rowSourceID), isCurrentArticle: true, state: SummarySourceRowState(status))
+		articleRow.isFromFeedTextOnly = details.usedFeedTextOnly
 
 		var notices = [SummaryNotice]()
 		if SummaryFreshness.articleWasUpdated(articleDateModified: article.dateModified, since: record.dateCreated) {
@@ -1030,7 +1035,7 @@ private extension StorySummaryController {
 		}
 
 		let details = record.details
-		let rows = details.sources.map { sourceRow(for: $0, currentArticleKey: currentArticleKey) }
+		let rows = details.sources.map { sourceRow(for: $0, currentArticleKey: currentArticleKey, isFromFeedTextOnly: details.usedFeedTextOnly) }
 		notices.append(contentsOf: Self.partialNotices(for: details, rows: rows))
 		let readCount = rows.count(where: { $0.state == .read })
 		let excerptCount = rows.count(where: { $0.state == .excerptOnly })
@@ -1068,12 +1073,14 @@ private extension StorySummaryController {
 		return notices
 	}
 
-	func sourceRow(for source: SummarySourceStatusRecord, currentArticleKey: ArticleKey) -> SummarySourceRow {
+	func sourceRow(for source: SummarySourceStatusRecord, currentArticleKey: ArticleKey, isFromFeedTextOnly: Bool) -> SummarySourceRow {
 		let status = SummarySourceReadStatus(rawValue: source.status) ?? .notRead
 		let articleKey = source.articleKey
 		let sourceID = source.sourceID ?? ""
 		let name = Self.sourceName(forSourceID: sourceID, accountID: articleKey.accountID) ?? URL(string: sourceID)?.host() ?? sourceID
-		return SummarySourceRow(id: articleKey, sourceName: name, leanPosition: Self.position(forSourceID: sourceID), isCurrentArticle: articleKey == currentArticleKey, state: SummarySourceRowState(status))
+		var row = SummarySourceRow(id: articleKey, sourceName: name, leanPosition: Self.position(forSourceID: sourceID), isCurrentArticle: articleKey == currentArticleKey, state: SummarySourceRowState(status))
+		row.isFromFeedTextOnly = isFromFeedTextOnly
+		return row
 	}
 }
 

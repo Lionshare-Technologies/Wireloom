@@ -13,9 +13,13 @@ import SwiftUI
 
 @MainActor enum SubscriptionsHosting {
 
-	/// The Subscriptions view. The real view replaces the placeholder here.
+	/// The Subscriptions view. On iOS the real view replaces the placeholder here.
 	static func makeRootView() -> AnyView {
-		AnyView(SubscriptionsPlaceholderView())
+		#if os(macOS)
+		return AnyView(SubscriptionsView())
+		#else
+		return AnyView(SubscriptionsPlaceholderView())
+		#endif
 	}
 
 	#if os(macOS)
@@ -24,6 +28,12 @@ import SwiftUI
 		let hostingController = NSHostingController(rootView: makeRootView())
 		hostingController.sizingOptions = []
 		return hostingController
+	}
+
+	/// What Browse Sources does in the Subscriptions view's empty state. For
+	/// now it opens the Add Feed sheet; the source picker takes its place here.
+	static var browseSources: @MainActor () -> Void = {
+		appDelegate.showAddFeedWindow(nil)
 	}
 	#endif
 }

@@ -60,6 +60,8 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private let refreshProgressView = RefreshProgressView(frame: .zero)
 	private lazy var refreshBarItem = UIBarButtonItem(customView: refreshProgressView)
 	private var isToolbarProgressViewShowing = false
+	/// Wireloom: the toolbar’s items, put back when the width becomes regular in the tab layout.
+	private var toolbarItemsAtRegularWidth: [UIBarButtonItem]?
 	private var dataSource: UICollectionViewDiffableDataSource<Int, Article>?
 	var didPushArticleViewController = false
 
@@ -256,6 +258,10 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 		configureToolbar()
 		configureMoreMenuForPinnedList()
+		// Wireloom: rotation on a large iPhone, or resizing on iPad, can change where the toolbar’s controls go.
+		registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (self: Self, _) in
+			self.updateToolbarPlacement()
+		}
 		resetUI(resetScroll: true)
 
 		applyChanges(animated: false)
@@ -289,8 +295,12 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		Self.logger.debug("MainTimelineViewController: viewWillAppear")
 
 		super.viewWillAppear(animated)
-		// Wireloom: in the tab layout on iPhone the toolbar’s controls are in the navigation bar.
-		self.navigationController?.isToolbarHidden = SceneRouter.hidesTimelineToolbar
+		// Wireloom: in the tab layout at compact width the toolbar’s controls are in the navigation bar.
+		if SceneRouter.isTabLayout {
+			updateToolbarPlacement()
+		} else {
+			self.navigationController?.isToolbarHidden = false
+		}
 
 		// If the nav bar is hidden, fade it in to avoid it showing stuff as it is getting laid out
 		if navigationController?.navigationBar.isHidden ?? false {
@@ -872,6 +882,7 @@ extension MainTimelineViewController {
 	/// when it changes.
 	func splitViewStateDidChange() {
 		updateVisibleCellConfigurations()
+		updateToolbarPlacement() // Wireloom: collapsing or expanding follows a change of width
 	}
 
 	/// Showing or hiding the sidebar changes the timeline’s leading inset, so the list layout
@@ -1258,21 +1269,21 @@ private extension MainTimelineViewController {
 
 	func configureToolbar() {
 		markAllAsReadButton?.image = Assets.Images.markAllAsRead
-		if SceneRouter.hidesTimelineToolbar {
-			// Wireloom: Mark All as Read is in the navigation bar (see resetUI). A bar button item is in one bar only.
-			toolbarItems = nil
-			return
-		}
 		if traitCollection.userInterfaceIdiom == .phone {
 			if #available(iOS 26, *) {
 				if let markAllAsRead = toolbarItems?.first {
-					toolbarItems = [
-						markAllAsRead,
-						.flexibleSpace(),
-						navigationItem.searchBarPlacementBarButtonItem,
-						.flexibleSpace(),
-						nextUnreadButton
-					]
+					if SceneRouter.isTabLayout && navigationItem.searchController == nil {
+						// Wireloom: in the tab layout only the Search tab has a search field.
+						toolbarItems = [markAllAsRead, .flexibleSpace(), nextUnreadButton]
+					} else {
+						toolbarItems = [
+							markAllAsRead,
+							.flexibleSpace(),
+							navigationItem.searchBarPlacementBarButtonItem,
+							.flexibleSpace(),
+							nextUnreadButton
+						]
+					}
 				}
 			} else {
 				// Remove storyboard placeholder flex spaces so rebuildToolbarItems starts clean.
@@ -1281,18 +1292,51 @@ private extension MainTimelineViewController {
 				}
 			}
 		}
+		toolbarItemsAtRegularWidth = toolbarItems
+		updateToolbarPlacement()
 		updateToolbarProgressView()
 	}
 
-	func resetUI(resetScroll: Bool) {
+	/// Wireloom: in the tab layout at compact width the toolbar is hidden and Mark All as Read is in the
+	/// navigation bar; at regular width it is as in the classic layout. A bar button item can be in one bar
+	/// only, so it leaves one bar before joining the other.
+	func updateToolbarPlacement() {
+		guard SceneRouter.isTabLayout, isViewLoaded else {
+			return
+		}
+		let hidesToolbar = SceneRouter.hidesTimelineToolbar(in: splitViewController)
+		if hidesToolbar {
+			if toolbarItems != nil {
+				setToolbarItems(nil, animated: false)
+			}
+			updateNavigationBarTrailingItems()
+		} else {
+			updateNavigationBarTrailingItems()
+			if toolbarItems == nil {
+				setToolbarItems(toolbarItemsAtRegularWidth, animated: false)
+			}
+			if #unavailable(iOS 26) {
+				rebuildToolbarItems()
+			}
+		}
+		if let navigationController, navigationController.topViewController === self, navigationController.isToolbarHidden != hidesToolbar {
+			navigationController.setToolbarHidden(hidesToolbar, animated: false)
+		}
+	}
+
+	/// The filter at the trailing end, with Mark All as Read beyond it while the toolbar is hidden.
+	private func updateNavigationBarTrailingItems() {
 		let shouldShowFilterButton = coordinator?.shouldShowFilterButton() ?? false
-		if SceneRouter.hidesTimelineToolbar {
-			// Wireloom: with the toolbar hidden, Mark All as Read sits at the trailing end, then the filter.
+		if SceneRouter.hidesTimelineToolbar(in: splitViewController) {
 			let trailingItems: [UIBarButtonItem?] = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
 			navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
 		} else {
 			navigationItem.rightBarButtonItem = shouldShowFilterButton ? filterButton : nil
 		}
+	}
+
+	func resetUI(resetScroll: Bool) {
+		updateNavigationBarTrailingItems()
 
 		if isReadArticlesFiltered {
 			filterButton.tintColor = Assets.Colors.primaryAccent
@@ -1326,7 +1370,7 @@ private extension MainTimelineViewController {
 
 	/// Rebuilds toolbar items from scratch based on current state.
 	private func rebuildToolbarItems() {
-		guard !SceneRouter.hidesTimelineToolbar, let markAllAsReadButton else {
+		guard !SceneRouter.hidesTimelineToolbar(in: splitViewController), let markAllAsReadButton else {
 			return
 		}
 

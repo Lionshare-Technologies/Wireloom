@@ -29,10 +29,12 @@ import Account
 		!isClassicLayout
 	}
 
-	/// In the tab layout on iPhone the timeline’s bottom toolbar is hidden, so two bars never stack
-	/// above the tab bar. Its controls are in the navigation bar.
-	static var hidesTimelineToolbar: Bool {
-		isTabLayout && UIDevice.current.userInterfaceIdiom == .phone
+	/// In the tab layout at compact width (iPhone, iPad Slide Over or a narrow split) the timeline’s bottom
+	/// toolbar is hidden, so two bars never stack above the tab bar; Mark All as Read and the filter are in
+	/// the navigation bar. At regular width the toolbar stays. Pass the split view the timeline is in: it has
+	/// the scene’s size class, which its columns don’t.
+	static func hidesTimelineToolbar(in splitViewController: UISplitViewController?) -> Bool {
+		isTabLayout && splitViewController?.traitCollection.horizontalSizeClass == .compact
 	}
 
 	/// In tab order.

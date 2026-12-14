@@ -2418,7 +2418,7 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 			// Restore any bars hidden by the article controller
 			showStatusBar()
 			navigationController.setNavigationBarHidden(false, animated: true)
-			navigationController.setToolbarHidden(SceneRouter.hidesTimelineToolbar, animated: true) // Wireloom: false in the classic layout
+			navigationController.setToolbarHidden(SceneRouter.hidesTimelineToolbar(in: rootSplitViewController), animated: true) // Wireloom: false in the classic layout
 			return
 		}
 	}

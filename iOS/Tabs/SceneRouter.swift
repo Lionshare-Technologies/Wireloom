@@ -16,7 +16,6 @@
 //
 
 import UIKit
-import SwiftUI
 import UserNotifications
 import Account
 
@@ -42,7 +41,6 @@ import Account
 		case stories
 		case coverageGaps
 		case feeds
-		case subscriptions
 		case search
 	}
 
@@ -153,8 +151,6 @@ import Account
 		}
 		tabBarController.setTabBarHidden(false, animated: false)
 		switch tab {
-		case .subscriptions:
-			break
 		case .search:
 			// The search field is ready to type in, unless the tab still shows the last search.
 			whenOnScreen(tab) { coordinator in
@@ -328,16 +324,13 @@ private extension SceneRouter {
 			}
 			return self.feedsSplitViewController
 		}
-		let subscriptionsTab = UITab(title: SubscriptionsStrings.title, image: UIImage(systemName: "stethoscope"), identifier: Tab.subscriptions.rawValue) { _ in
-			Self.makeSubscriptionsViewController()
-		}
 		let searchTab = UISearchTab(viewControllerProvider: { [weak self] _ in
 			guard let self else {
 				return UIViewController()
 			}
 			return self.articleTab(.search, role: .search)
 		})
-		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .subscriptions: subscriptionsTab, .search: searchTab]
+		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .search: searchTab]
 	}
 
 	/// The Show Stories and Show Coverage Gaps settings hide those tabs.
@@ -347,14 +340,14 @@ private extension SceneRouter {
 			return StorySettings.showStoriesFeed
 		case .coverageGaps:
 			return StorySettings.showCoverageGapsFeed
-		case .feeds, .subscriptions, .search:
+		case .feeds, .search:
 			return true
 		}
 	}
 
 	/// The shown tabs, in tab order.
 	func visibleTabs() -> [UITab] {
-		let order: [Tab] = [.stories, .coverageGaps, .feeds, .subscriptions, .search]
+		let order: [Tab] = [.stories, .coverageGaps, .feeds, .search]
 		return order.filter { isVisible($0) }.compactMap { tabs[$0] }
 	}
 
@@ -436,15 +429,6 @@ private extension SceneRouter {
 		tabs[.coverageGaps]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.coverageGapsFeed.unreadCount)
 	}
 
-	static func makeSubscriptionsViewController() -> UIViewController {
-		let hostingController = UIHostingController(rootView: SubscriptionsHosting.makeRootView())
-		hostingController.title = SubscriptionsStrings.title
-		hostingController.navigationItem.largeTitleDisplayMode = .always
-		let navigationController = UINavigationController(rootViewController: hostingController)
-		navigationController.navigationBar.prefersLargeTitles = true
-		return navigationController
-	}
-
 	func tab(for uiTab: UITab) -> Tab? {
 		if uiTab === tabs[.search] {
 			return .search // The system names the search tab.
@@ -477,8 +461,6 @@ private extension SceneRouter {
 		switch tab {
 		case .feeds:
 			return feedsSplitViewController
-		case .subscriptions:
-			return nil
 		case .stories, .coverageGaps, .search:
 			return articleTabs[tab]?.splitViewController
 		}

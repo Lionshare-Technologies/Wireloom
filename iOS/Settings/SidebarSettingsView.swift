@@ -27,7 +27,7 @@ struct SidebarSettingsView: View {
 			}
 		}
 		.settingsAccentTint()
-		.navigationTitle(String(localized: "Sidebar", comment: "Sidebar"))
+		.navigationTitle(String(localized: "Tabs and Smart Feeds", comment: "Settings row and screen with the switches for the Stories and Coverage Gaps tabs and the smart feeds"))
 	}
 }
 

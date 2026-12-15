@@ -2,14 +2,12 @@
 //  StoryIntroductionScreen.swift
 //  Wireloom
 //
-//  The introduction on iOS: a form sheet with the three topics and a link
-//  to the Feed Lean Labels screen, then, after Continue, the screen where
-//  the user chooses how AI summaries are written, then Choose Your Sources
-//  (the source picker). It is shown once, the first time a scene becomes
-//  active, and can be opened again from Settings > Stories. People who saw
-//  the introduction before it had the summary screen are shown that screen
-//  once, by itself; people who saw it before it had the source picker are
-//  shown the picker once, by itself.
+//  The introduction on iOS: one form sheet whose navigation stack shows the
+//  pages it is given, in order (see `StoryIntroduction.Page`): Welcome, AI
+//  Summaries, iCloud, Choose Your Sources. At launch it shows the pages not
+//  shown yet, once, the first time a scene becomes active; Settings >
+//  Stories > How Stories Work shows them all. Each page records that it was
+//  shown when it appears.
 //
 
 import UIKit
@@ -18,35 +16,21 @@ import RSCore
 
 struct StoryIntroductionScreen: View {
 
-	/// Where the introduction starts.
-	enum FirstPage {
-		/// The three topics, then the summary screen, then the source picker.
-		case topics
-		/// The summary screen, then the source picker if `showsSources` is true.
-		case summaries
-		/// The source picker only.
-		case sources
-	}
-
-	var firstPage = FirstPage.topics
-	/// Whether Choose Your Sources follows the summary screen.
-	var showsSources = true
+	/// The pages to show, in order. The first is the root of the stack;
+	/// each page's button pushes the next, and the last one's closes the sheet.
+	let pages: [StoryIntroduction.Page]
 
 	@Environment(\.dismiss) private var dismiss
 	@State private var summaryChoiceModel = StorySummaryChoiceModel()
-	@State private var isShowingSummaries = false
-	@State private var isShowingSources = false
+	@State private var cloudModel = CloudIntroductionModel()
+	@State private var path = [StoryIntroduction.Page]()
 
 	var body: some View {
-		NavigationStack {
-			switch firstPage {
-			case .topics:
-				topicsPage
-			case .summaries:
-				summariesPage
-			case .sources:
-				sourcesPage
-			}
+		NavigationStack(path: $path) {
+			page(pages.first ?? .welcome)
+				.navigationDestination(for: StoryIntroduction.Page.self) { page in
+					self.page(page)
+				}
 		}
 		.settingsAccentTint()
 	}
@@ -54,22 +38,47 @@ struct StoryIntroductionScreen: View {
 
 private extension StoryIntroductionScreen {
 
-	var topicsPage: some View {
+	func page(_ page: StoryIntroduction.Page) -> some View {
+		pageContent(page)
+			.onAppear {
+				StoryIntroduction.markPageShown(page)
+			}
+	}
+
+	@ViewBuilder func pageContent(_ page: StoryIntroduction.Page) -> some View {
+		switch page {
+		case .welcome:
+			welcomePage
+		case .summaries:
+			StorySummaryIntroductionPage(model: summaryChoiceModel, continues: hasPage(after: .summaries), done: {
+				showPage(after: .summaries)
+			})
+		case .cloud:
+			CloudIntroductionPage(model: cloudModel, done: { showPage(after: .cloud) })
+		case .sources:
+			sourcesPage
+		}
+	}
+
+	func hasPage(after page: StoryIntroduction.Page) -> Bool {
+		StoryIntroduction.page(after: page, in: pages) != nil
+	}
+
+	/// Pushes the page after `page`, or closes the sheet after the last.
+	func showPage(after page: StoryIntroduction.Page) {
+		if let nextPage = StoryIntroduction.page(after: page, in: pages) {
+			path.append(nextPage)
+		} else {
+			dismiss()
+		}
+	}
+
+	var welcomePage: some View {
 		List {
 			Section {
 				ForEach(StoryIntroduction.topics) { topic in
 					StoryIntroductionTopicView(topic: topic)
 				}
-			}
-			Section {
-				NavigationLink {
-					FeedLeanLabelsView()
-						.settingsAccentTint()
-				} label: {
-					Text("Feed Lean Labels", comment: "Title of the screen that lists every feed with its lean label")
-				}
-			} footer: {
-				Text("See every feed’s lean label, confirm the ones Wireloom suggested, and change or clear any of them.", comment: "Stories preferences: explains the Label Feeds button")
 			}
 		}
 		.navigationTitle(Text(verbatim: StoryIntroduction.title))
@@ -77,40 +86,26 @@ private extension StoryIntroductionScreen {
 		.toolbar {
 			ToolbarItem(placement: .confirmationAction) {
 				Button {
-					isShowingSummaries = true
+					showPage(after: .welcome)
 				} label: {
-					Text("Continue", comment: "Introduction: button that goes on to the next screen")
+					if hasPage(after: .welcome) {
+						Text("Continue", comment: "Introduction: button that goes on to the next screen")
+					} else {
+						Text("Done", comment: "Done")
+					}
 				}
 			}
 		}
-		.navigationDestination(isPresented: $isShowingSummaries) {
-			summariesPage
-		}
 	}
 
-	var summariesPage: some View {
-		StorySummaryIntroductionPage(model: summaryChoiceModel, continues: showsSources, done: {
-			if showsSources {
-				isShowingSources = true
-			} else {
-				dismiss()
-			}
-		})
-		.navigationDestination(isPresented: $isShowingSources) {
-			sourcesPage
-		}
-	}
-
-	/// Choose Your Sources: its own header is the title, so the bar has none.
+	/// Choose Your Sources: its own header is the title, so the bar has none
+	/// when it is the first page.
 	var sourcesPage: some View {
 		SourcePickerView(mode: .onboarding, close: {
-			dismiss()
+			showPage(after: .sources)
 		})
 		.navigationBarTitleDisplayMode(.inline)
-		.toolbar(firstPage == .sources ? .hidden : .visible, for: .navigationBar)
-		.onAppear {
-			SourcePickerIntroduction.wasShown = true
-		}
+		.toolbar(pages.first == .sources ? .hidden : .visible, for: .navigationBar)
 	}
 }
 
@@ -152,7 +147,6 @@ struct StorySummaryIntroductionPage: View {
 			}
 		}
 		.onAppear {
-			StorySummaryIntroduction.wasShown = true
 			model.update()
 		}
 		.onDisappear {
@@ -178,8 +172,7 @@ private extension StorySummaryIntroductionPage {
 	}
 }
 
-/// Shows the introduction once, the summary screen once, and the source
-/// picker once.
+/// Shows, once, the pages of the introduction that have not been shown.
 @MainActor final class StoryIntroductionPresenter {
 
 	static let shared = StoryIntroductionPresenter()
@@ -188,23 +181,23 @@ private extension StorySummaryIntroductionPage {
 
 	/// True when there is still something to show.
 	private static var needsPresenting: Bool {
-		!StoryIntroduction.wasShown || !StorySummaryIntroduction.wasShown || !SourcePickerIntroduction.wasShown
+		!StoryIntroduction.pagesForLaunch().isEmpty
 	}
 
 	/// Call at launch. Does nothing once everything has been shown.
 	func start() {
-		guard !isObservingScenes, Self.needsPresenting, !Platform.isRunningUnitTests else {
+		guard !isObservingScenes, !Platform.isRunningUnitTests, Self.needsPresenting else {
 			return
 		}
 		isObservingScenes = true
 		NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate(_:)), name: UIScene.didActivateNotification, object: nil)
 	}
 
-	/// Shows the introduction over `viewController`.
-	static func present(from viewController: UIViewController, firstPage: StoryIntroductionScreen.FirstPage = .topics, showsSources: Bool = true) {
-		let hostingController = UIHostingController(rootView: StoryIntroductionScreen(firstPage: firstPage, showsSources: showsSources))
+	/// Shows `pages` of the introduction, in order, over `viewController`.
+	static func present(from viewController: UIViewController, pages: [StoryIntroduction.Page]) {
+		let hostingController = UIHostingController(rootView: StoryIntroductionScreen(pages: pages))
 		hostingController.modalPresentationStyle = .formSheet
-		if firstPage != .sources {
+		if pages.first != .sources {
 			// The picker by itself gets the system's form sheet size, which is taller.
 			hostingController.preferredContentSize = UIViewController.formSheetSize
 		}
@@ -216,7 +209,9 @@ private extension StorySummaryIntroductionPage {
 	/// Presents on the first active scene that has nothing else presented.
 	/// When something is in the way, the next activation tries again.
 	@objc func sceneDidActivate(_ notification: Notification) {
-		guard Self.needsPresenting else {
+		// The pages not shown yet, in order. Each marks itself as shown when it appears.
+		let pages = StoryIntroduction.pagesForLaunch()
+		guard !pages.isEmpty else {
 			stopObservingScenes()
 			return
 		}
@@ -226,23 +221,8 @@ private extension StorySummaryIntroductionPage {
 			  rootViewController.presentedViewController == nil else {
 			return
 		}
-		// Whoever has seen the topics already gets the summary screen only,
-		// and whoever has seen both gets the source picker only. After the
-		// summary screen by itself, the picker follows if it has not been
-		// shown. Those two screens mark themselves as shown when they appear.
-		let firstPage: StoryIntroductionScreen.FirstPage
-		var showsSources = true
-		if !StoryIntroduction.wasShown {
-			firstPage = .topics
-		} else if !StorySummaryIntroduction.wasShown {
-			firstPage = .summaries
-			showsSources = !SourcePickerIntroduction.wasShown
-		} else {
-			firstPage = .sources
-		}
-		StoryIntroduction.wasShown = true
 		stopObservingScenes()
-		Self.present(from: rootViewController, firstPage: firstPage, showsSources: showsSources)
+		Self.present(from: rootViewController, pages: pages)
 	}
 }
 

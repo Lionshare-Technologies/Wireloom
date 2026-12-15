@@ -27,7 +27,7 @@ import SwiftUI
 			hostingController.modalPresentationStyle = .formSheet
 			viewController.present(hostingController, animated: true)
 		case .onboarding:
-			StoryIntroductionPresenter.present(from: viewController, firstPage: .sources)
+			StoryIntroductionPresenter.present(from: viewController, pages: [.sources])
 		}
 	}
 }

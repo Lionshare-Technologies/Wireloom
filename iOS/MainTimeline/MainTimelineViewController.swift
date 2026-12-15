@@ -62,6 +62,15 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private var isToolbarProgressViewShowing = false
 	/// Wireloom: the toolbar’s items, put back when the width becomes regular in the tab layout.
 	private var toolbarItemsAtRegularWidth: [UIBarButtonItem]?
+	/// Wireloom: Your Feeds by Side, leading in the Coverage Gaps tab’s navigation bar (design 5.3).
+	private lazy var feedsBySideButton: UIBarButtonItem = {
+		let image = UIImage(systemName: CoverageGapStrings.badgeSymbolName)
+		let button = UIBarButtonItem(image: image, style: .plain, target: self, action: #selector(showFeedsBySide(_:)))
+		// The title is not drawn beside the image; it names the button in the large content viewer.
+		button.title = CoverageGapStrings.yourFeedsBySideMenuTitle
+		button.accessibilityLabel = CoverageGapStrings.yourFeedsBySideMenuTitle
+		return button
+	}()
 	private var dataSource: UICollectionViewDiffableDataSource<Int, Article>?
 	var didPushArticleViewController = false
 
@@ -659,6 +668,11 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	@IBAction func toggleFilter(_ sender: Any) {
 		assert(coordinator != nil)
 		coordinator?.toggleReadArticlesFilter()
+	}
+
+	/// Wireloom: the Coverage Gaps tab’s leading bar button.
+	@objc func showFeedsBySide(_ sender: Any?) {
+		coordinator?.showFeedsBySide()
 	}
 
 	@IBAction func markAllAsRead(_ sender: Any?) {
@@ -1333,12 +1347,27 @@ private extension MainTimelineViewController {
 
 	/// The filter at the trailing end, with Mark All as Read beyond it while the toolbar is hidden.
 	private func updateNavigationBarTrailingItems() {
+		updateNavigationBarLeadingItem()
 		let shouldShowFilterButton = coordinator?.shouldShowFilterButton() ?? false
 		if SceneRouter.hidesTimelineToolbar(in: splitViewController) {
 			let trailingItems: [UIBarButtonItem?] = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
 			navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
 		} else {
 			navigationItem.rightBarButtonItem = shouldShowFilterButton ? filterButton : nil
+		}
+	}
+
+	/// Wireloom: in the tab layout the Coverage Gaps tab’s list has Your Feeds by Side as its one leading item,
+	/// in every state of the list. Kept up wherever the trailing items are. No other list has a leading item.
+	private func updateNavigationBarLeadingItem() {
+		guard SceneRouter.isTabLayout, let coordinator else {
+			return
+		}
+		guard SmartFeedsController.shared.isCoverageGapsFeed(coordinator.role.pinnedSmartFeed) else {
+			return
+		}
+		if navigationItem.leftBarButtonItem !== feedsBySideButton {
+			navigationItem.leftBarButtonItem = feedsBySideButton
 		}
 	}
 

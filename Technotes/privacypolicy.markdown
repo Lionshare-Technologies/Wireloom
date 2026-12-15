@@ -1,6 +1,6 @@
 # Wireloom Privacy Policy
 
-Wireloom is a news reader for Mac, iPhone and iPad, built on NetNewsWire. This policy says what data the app handles and where it goes.
+Wireloom is a news reader for Mac, iPhone and iPad, based on NetNewsWire. This policy says what data the app handles and where it goes.
 
 The short version: Wireloom keeps your data on your device, unless you turn on iCloud or a sync service. The people who make Wireloom do not receive any of it.
 

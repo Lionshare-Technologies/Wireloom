@@ -80,6 +80,15 @@ final class ArticleViewController: UIViewController {
 	private let shareFixedSpace = UIBarButtonItem.fixedSpace(8.0)
 	private let verticalBarFixedSpace = UIBarButtonItem.fixedSpace(0.0)
 	private var isUsingVerticalBarLayout = false
+	/// Wireloom (design 6.5): the Tabs button, first in the bar while the tab bar is hidden, and what sets it apart:
+	/// on iOS 26 a fixed space, so it is drawn as its own glass circle; before, a flexible space like the others.
+	private var tabsBarButtonItem: UIBarButtonItem?
+	private let tabsButtonSpace: UIBarButtonItem = {
+		if #available(iOS 26, *) {
+			return UIBarButtonItem.fixedSpace(0.0)
+		}
+		return UIBarButtonItem.flexibleSpace()
+	}()
 
 	weak var coordinator: SceneCoordinator!
 
@@ -310,6 +319,7 @@ final class ArticleViewController: UIViewController {
 			navigationController?.navigationBar.topItem?.subtitle = nil
 		}
 		coordinator.isArticleViewControllerPending = false
+		coordinator.updateTabBarVisibility() // Wireloom: design 6.5, once the push has finished
 		if let scope = pendingSummaryScope {
 			// Wireloom: a Summarize command from a timeline row, now that the article is on screen.
 			pendingSummaryScope = nil
@@ -852,7 +862,8 @@ private extension ArticleViewController {
 
 	/// Puts the Summarize button directly after Reader View, or leaves it out while summaries are Disabled.
 	/// On a narrow screen (iPhone, narrow iPad split view) the bar has no room for every button,
-	/// so Share moves up beside the article arrows and Open in Browser ends the bar.
+	/// so Share moves up beside the article arrows and Open in Browser ends the bar. While the tab bar is hidden
+	/// (design 6.5) the Tabs button comes first.
 	func installToolbarItems() {
 		var items = toolbarItemsWithoutSummarize ?? []
 		let isEnabled = StorySummaryController.shared.isEnabled
@@ -875,9 +886,23 @@ private extension ArticleViewController {
 			// The first right item is the rightmost, so Share goes to the left of the arrows.
 			rightItems += [shareFixedSpace, actionBarButtonItem]
 		}
+		if let tabsBarButtonItem = currentTabsBarButtonItem() {
+			items.insert(contentsOf: [tabsBarButtonItem, tabsButtonSpace], at: 0)
+		}
 		horizontalRightBarButtonItems = rightItems
 		horizontalToolbarItems = items
 		applyBarItems()
+	}
+
+	/// Design 6.5: the Tabs button while the split view is collapsed in the tab layout, else nil.
+	func currentTabsBarButtonItem() -> UIBarButtonItem? {
+		guard let coordinator, coordinator.showsTabsButton else {
+			return nil
+		}
+		if tabsBarButtonItem == nil {
+			tabsBarButtonItem = coordinator.makeTabsBarButtonItem()
+		}
+		return tabsBarButtonItem
 	}
 
 	/// The Summarize button’s state: plain, working, or tinted when a summary exists for the article or its story.
@@ -955,5 +980,13 @@ extension ArticleViewController {
 	/// anchored when the page gives no link rectangle (Coverage Gaps design 8.4).
 	var shownSummarizeBarButtonItem: UIBarButtonItem? {
 		isSummarizeButtonInBar ? summarizeBarButtonItem : nil
+	}
+
+	/// Wireloom (design 6.5): the split view collapsed or expanded, so the Tabs button comes or goes.
+	func tabsButtonPlacementDidChange() {
+		guard isViewLoaded else {
+			return
+		}
+		installToolbarItems()
 	}
 }

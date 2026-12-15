@@ -2446,12 +2446,14 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 	func splitViewControllerDidCollapse(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
+		articleViewController?.tabsButtonPlacementDidChange() // Wireloom: design 6.5
 		updateTabBarVisibility()
 	}
 
 	func splitViewControllerDidExpand(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
+		articleViewController?.tabsButtonPlacementDidChange() // Wireloom: design 6.5
 		updateTabBarVisibility()
 	}
 
@@ -2513,7 +2515,7 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 			// Restore any bars hidden by the article controller
 			showStatusBar()
 			navigationController.setNavigationBarHidden(false, animated: true)
-			navigationController.setToolbarHidden(SceneRouter.hidesTimelineToolbar(in: rootSplitViewController), animated: true) // Wireloom: false in the classic layout
+			navigationController.setToolbarHidden(mainTimelineViewController?.isToolbarHiddenInTabLayout ?? false, animated: true) // Wireloom: false in the classic layout
 			return
 		}
 	}
@@ -2619,6 +2621,17 @@ extension SceneCoordinator {
 	/// The router reads it when it selects this coordinator’s tab, before the tab is on screen.
 	var prefersTabBarHidden: Bool {
 		shouldHideTabBar(showing: stackNavigationController?.topViewController)
+	}
+
+	/// Design 6.5: the Tabs button stands in for the hidden tab bar. The article is always below the tab’s first
+	/// screen; the timeline is only in the Feeds tab (`MainTimelineViewController.tabsToolbarItems`).
+	var showsTabsButton: Bool {
+		router != nil && rootSplitViewController.isCollapsed
+	}
+
+	/// A new Tabs button for this coordinator’s tab. Nil in the classic layout.
+	func makeTabsBarButtonItem() -> UIBarButtonItem? {
+		router?.makeTabsBarButtonItem(for: self)
 	}
 
 	/// The navigation controller that holds the stack when collapsed: the feeds list’s, or in two columns the timeline’s.

@@ -7,7 +7,9 @@
 //  read means the reader is done with the stories, so every other source’s
 //  unread article in them is marked as well.
 //
-//  Marking a single article as read, here or anywhere else, marks only it.
+//  Opening a row in those lists, or its being shown there long enough to be
+//  marked read, marks its story the same way. Marking a single article as
+//  read any other way, here or anywhere else, marks only it.
 //
 
 import Foundation

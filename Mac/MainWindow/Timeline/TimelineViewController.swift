@@ -435,9 +435,14 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 
 	// MARK: - API
 
+	/// Wireloom: true when the timeline shows Stories or Coverage Gaps alone. Marking a row read there,
+	/// by Mark All as Read, by opening it or by its being shown, also marks the other sources’ articles in its story.
+	private var showsOnlyAStoryFeed: Bool {
+		representedObjects?.count == 1 && SmartFeedsController.shared.isStoryFeed(representedObjects?.first)
+	}
+
 	func markAllAsRead(completion: (() -> Void)? = nil) {
 		// Wireloom: in Stories and Coverage Gaps this also marks the other sources’ articles in the listed stories.
-		let showsOnlyAStoryFeed = representedObjects?.count == 1 && SmartFeedsController.shared.isStoryFeed(representedObjects?.first)
 		let articlesToMark = StoryReadMarking.articlesForMarkingListRead(articles, isStoryFeed: showsOnlyAStoryFeed)
 		markAllAsReadInTimeline(articlesToMark, completion: completion)
 	}
@@ -1590,10 +1595,16 @@ extension TimelineViewController: NSTableViewDelegate {
 	}
 
 	private func markSingleSelectedArticleReadIfNeeded() {
-		guard markReadBehavior != .manual, selectedArticles.count == 1, let article = selectedArticles.first, !article.status.read else {
+		guard markReadBehavior != .manual, selectedArticles.count == 1, let article = selectedArticles.first else {
 			return
 		}
-		markArticles(Set([article]), statusKey: .read, flag: true)
+		// Wireloom: in Stories and Coverage Gaps every source’s article in the opened story, as Mark All as Read does,
+		// even when the row’s own article is already read.
+		let articlesToMark = StoryReadMarking.articlesForMarkingListRead([article], isStoryFeed: showsOnlyAStoryFeed).filter { !$0.status.read }
+		guard !articlesToMark.isEmpty else {
+			return
+		}
+		markArticles(Set(articlesToMark), statusKey: .read, flag: true)
 	}
 
 	private func selectionDidChange(_ selectedArticles: ArticleArray?) {
@@ -1828,8 +1839,9 @@ private extension TimelineViewController {
 		shownRowTracker.update(shownKeys: Set(shownArticles.keys), now: now)
 		let articlesToMark = shownRowTracker.removeDueKeys(now: now).compactMap { shownArticles[$0] }
 		scheduleShownRowsCheck()
-		// As marking on scroll did: only these rows’ articles, and the rows stay in the list.
-		guard !articlesToMark.isEmpty, let undoManager, let markReadCommand = MarkStatusCommand(initialArticles: articlesToMark, markingRead: true, undoManager: undoManager) else {
+		// As marking on scroll did: the rows stay in the list. In Stories and Coverage Gaps every source’s article
+		// in these rows’ stories is marked too, as Mark All as Read does, in one Undo.
+		guard !articlesToMark.isEmpty, let undoManager, let markReadCommand = MarkStatusCommand(initialArticles: StoryReadMarking.articlesForMarkingListRead(articlesToMark, isStoryFeed: showsOnlyAStoryFeed), markingRead: true, undoManager: undoManager) else {
 			return
 		}
 		runCommand(markReadCommand)

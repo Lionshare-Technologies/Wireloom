@@ -1497,8 +1497,9 @@ private extension MainTimelineViewController {
 		guard !articlesToMark.isEmpty else {
 			return
 		}
-		// As marking on scroll did: only these rows’ articles, and the rows stay in the list.
-		coordinator?.markAllAsRead(articlesToMark)
+		// As marking on scroll did: the rows stay in the list. In Stories and Coverage Gaps every source’s article
+		// in these rows’ stories is marked too, as Mark All as Read does, in one Undo.
+		coordinator?.markAllAsRead(StoryReadMarking.articlesForMarkingListRead(articlesToMark, isStoryFeed: isStoryList))
 	}
 
 	/// The list is out of view or its contents are replaced: every row starts over when it is shown again.

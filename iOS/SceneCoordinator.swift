@@ -1741,8 +1741,9 @@ struct SidebarItemNode: Hashable, Sendable {
 		mainTimelineViewController?.didPushArticleViewController = true
 
 		// Mark article as read before navigating to it, so the read status does not flash unread/read on display
+		// Wireloom: in Stories and Coverage Gaps opening a row marks every source’s article in its story, as Mark All as Read does.
 		if markingRead, AppDefaults.markReadBehavior != .manual, let article {
-			markArticles(Set([article]), statusKey: .read, flag: true)
+			markArticles(Set(StoryReadMarking.articlesForMarkingListRead([article], isStoryFeed: isArticleShownFromStoryList)), statusKey: .read, flag: true)
 		}
 
 		mainTimelineViewController?.updateArticleSelection(animations: animations)

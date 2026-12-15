@@ -31,7 +31,7 @@ struct FeedHealthDetail {
 			title: SubscriptionsStrings.activityTitle,
 			value: SubscriptionsStrings.activityOrErrorText(for: row),
 			note: SubscriptionsStrings.activityNote(for: row),
-			isWarning: row.isStale || row.httpErrorCode != nil,
+			isWarning: row.isActivityWarning,
 			symbolName: nil
 		)
 		feedText = FeedHealthMeasure(

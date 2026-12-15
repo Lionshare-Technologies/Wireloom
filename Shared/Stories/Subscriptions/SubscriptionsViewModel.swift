@@ -11,6 +11,7 @@
 import Foundation
 import os
 import RSCore
+import RSWeb
 import Account
 import StoryKit
 import StoriesDatabase
@@ -64,6 +65,8 @@ struct SubscriptionRow: Identifiable {
 	let activity: FeedActivity
 	/// The feed's last HTTP status, only when it is an error (400 and up).
 	let httpErrorCode: Int?
+	/// Why the last fetch failed, when it was not an HTTP status. Nil when there is an `httpErrorCode`.
+	let fetchFailure: FeedFetchFailure?
 	let feedText: FeedTextMeasurement
 	let readerViewStatus: ReaderViewStatus
 	let health: FeedHealthLevel
@@ -79,6 +82,16 @@ struct SubscriptionRow: Identifiable {
 
 	var isStale: Bool {
 		activity.isStale
+	}
+
+	/// The activity is shown as a warning: stale, no articles, or the last fetch failed.
+	var isActivityWarning: Bool {
+		activity.needsAttention || httpErrorCode != nil || fetchFailure != nil
+	}
+
+	/// When a feed waiting to sync may next be fetched, when known.
+	var nextAttemptDate: Date? {
+		activity.nextAttemptDate
 	}
 
 	var feedTextTier: FeedTextTier {
@@ -303,11 +316,22 @@ private extension SubscriptionsViewModel {
 	}
 
 	func makeRow(feed: Feed, account: Account, accountName: String, newestArticleDate: Date?, measurement: FeedTextMeasurement?, outcome: ReaderViewOutcomeRecord?, now: Date) -> SubscriptionRow {
-		let activity = FeedHealthRules.activity(newestArticleDate: newestArticleDate, now: now)
 		let httpErrorCode = FeedHealthRules.isHTTPError(feed.lastResponseCode) ? feed.lastResponseCode : nil
+		let fetchFailure = httpErrorCode == nil ? feed.lastFetchFailure : nil
+		// Sync services fetch their feeds themselves: what they send is all there is.
+		let fetchesFeedsItself = account.type == .onMyMac || account.type == .cloudKit
+		let isThrottled = fetchesFeedsItself && Self.isHeldBackForItsHost(feed)
+		let activity = FeedHealthRules.activity(
+			newestArticleDate: newestArticleDate,
+			lastFetchFailed: httpErrorCode != nil || fetchFailure != nil,
+			isThrottled: isThrottled,
+			nextAttemptDate: isThrottled ? Self.openRSSOrgNextAttemptDate(now: now) : nil,
+			hasBeenFetched: !fetchesFeedsItself || feed.lastCheckDate != nil,
+			now: now
+		)
 		let feedText = measurement ?? .noRecentArticles
 		let readerViewStatus = ReaderViewStatus(outcome: outcome?.outcome, date: outcome?.date)
-		let health = FeedHealthRules.health(activity: activity, responseCode: httpErrorCode, textTier: feedText.tier, readerViewStatus: readerViewStatus)
+		let health = FeedHealthRules.health(activity: activity, responseCode: httpErrorCode, hasFetchFailure: fetchFailure != nil, textTier: feedText.tier, readerViewStatus: readerViewStatus)
 		return SubscriptionRow(
 			id: account.accountID + "\n" + feed.feedID,
 			feed: feed,
@@ -318,11 +342,25 @@ private extension SubscriptionsViewModel {
 			homePageURL: feed.homePageURL,
 			activity: activity,
 			httpErrorCode: httpErrorCode,
+			fetchFailure: fetchFailure,
 			feedText: feedText,
 			readerViewStatus: readerViewStatus,
 			health: health,
 			leanState: feed.leanState
 		)
+	}
+
+	/// An openrss.org feed never fetched: the refresher lets one such feed through
+	/// per refresh, and the rest wait for the hourly openrss.org limit
+	/// (`LocalAccountRefresher`, `DownloadSession.filteredURLs`).
+	static func isHeldBackForItsHost(_ feed: Feed) -> Bool {
+		feed.lastCheckDate == nil && SpecialCase.urlStringContainSpecialCase(feed.url, [SpecialCase.openRSSOrgHostName])
+	}
+
+	/// When the hourly openrss.org limit next lets a feed through; nil when it is not holding feeds back now.
+	static func openRSSOrgNextAttemptDate(now: Date) -> Date? {
+		let date = DownloadSession.openRSSOrgNextAllowedFetchDate
+		return date > now ? date : nil
 	}
 
 	/// Outcomes of feeds no longer in any account, active or not, are deleted.

@@ -25,6 +25,7 @@ struct FeedHealthRowModel {
 	let activityText: String?
 	/// Stale, no articles, or a feed error. The text says so; the colour only repeats it.
 	let isActivityWarning: Bool
+	/// Both nil for a feed with no articles, as well as when the health isn’t known: the row then has no capsules.
 	let feedTextName: String?
 	let readerViewName: String?
 	let leanPosition: LeanScalePosition?
@@ -47,9 +48,11 @@ struct FeedHealthRowModel {
 		}
 		self.activityText = SubscriptionsStrings.activityOrErrorText(for: row)
 		self.isActivityWarning = row.isActivityWarning
-		self.feedTextName = SubscriptionsStrings.feedTextName(row.feedTextTier)
-		self.readerViewName = SubscriptionsStrings.readerViewName(row.readerViewStatus)
-		self.accessibilityLabel = SubscriptionsStrings.accessibilitySummary(for: row, includesAccount: false)
+		// A feed with no articles has nothing to measure: no capsules, and VoiceOver leaves them out too.
+		let showsMeasures = !row.hasNoArticles
+		self.feedTextName = showsMeasures ? SubscriptionsStrings.feedTextName(row.feedTextTier) : nil
+		self.readerViewName = showsMeasures ? SubscriptionsStrings.readerViewName(row.readerViewStatus) : nil
+		self.accessibilityLabel = SubscriptionsStrings.accessibilitySummary(for: row, includesAccount: false, includesMeasures: showsMeasures)
 	}
 }
 
@@ -104,6 +107,10 @@ struct FeedHealthRowView: View {
 	@ViewBuilder private var measuresLine: some View {
 		if let feedTextName = model.feedTextName, let readerViewName = model.readerViewName {
 			FeedHealthMeasures(feedTextName: feedTextName, readerViewName: readerViewName, leanPosition: model.leanPosition)
+				.padding(.top, 2)
+		} else if let leanPosition = model.leanPosition {
+			// No capsules (a feed with no articles): the lean dot alone, where they would start.
+			SummaryLeanDot(position: leanPosition)
 				.padding(.top, 2)
 		}
 	}

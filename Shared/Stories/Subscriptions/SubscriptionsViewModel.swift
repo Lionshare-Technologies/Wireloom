@@ -84,6 +84,11 @@ struct SubscriptionRow: Identifiable {
 		activity.isStale
 	}
 
+	/// The feed has no articles at all (whatever the reason), so its feed text and Reader View have nothing to measure.
+	var hasNoArticles: Bool {
+		activity.newestArticleDate == nil
+	}
+
 	/// The activity is shown as a warning: stale, no articles, or the last fetch failed.
 	var isActivityWarning: Bool {
 		activity.needsAttention || httpErrorCode != nil || fetchFailure != nil

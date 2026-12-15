@@ -513,7 +513,8 @@ enum SubscriptionsStrings {
 
 	/// The whole row as one sentence, such as "The Daily Example, Needs Attention: Stale, last article 40 days ago,
 	/// Short excerpts, About 35 words per article, Reader View Blocked, Lean Left."
-	static func accessibilitySummary(for row: SubscriptionRow, includesAccount: Bool, now: Date = Date()) -> String {
+	/// `includesMeasures` is false where the row doesn’t show feed text and Reader View (iOS, a feed with no articles).
+	static func accessibilitySummary(for row: SubscriptionRow, includesAccount: Bool, includesMeasures: Bool = true, now: Date = Date()) -> String {
 		var name = row.feedName
 		if includesAccount {
 			name += " (\(row.accountName))"
@@ -526,11 +527,13 @@ enum SubscriptionsStrings {
 		if let fetchErrorText = fetchErrorText(for: row) {
 			details.append(fetchErrorText)
 		}
-		details.append(feedTextName(row.feedTextTier))
-		if let averageWordCount = row.averageWordCount {
-			details.append(averageWords(averageWordCount))
+		if includesMeasures {
+			details.append(feedTextName(row.feedTextTier))
+			if let averageWordCount = row.averageWordCount {
+				details.append(averageWords(averageWordCount))
+			}
+			details.append(readerViewWithStatus(row.readerViewStatus))
 		}
-		details.append(readerViewWithStatus(row.readerViewStatus))
 		details.append(row.leanState.summaryText)
 
 		let format = NSLocalizedString("%1$@, %2$@: %3$@.", comment: "Subscriptions, VoiceOver: a feed’s row as one sentence: the feed’s name, its health, then the details separated by commas")

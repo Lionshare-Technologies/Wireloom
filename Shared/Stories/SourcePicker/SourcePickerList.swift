@@ -69,6 +69,11 @@ private extension SourcePickerList {
 				listContent
 			}
 		}
+		.overlay {
+			if showsCenteredEmptyResult {
+				SourcePickerEmptyResult(model: model)
+			}
+		}
 		.disabled(model.isSubscribing)
 		.opacity(model.isSubscribing ? 0.4 : 1.0)
 	}
@@ -88,22 +93,51 @@ private extension SourcePickerList {
 		}
 	}
 
-	/// Nothing matches the search. An empty catalog shows nothing at all.
+	/// The filters and search leave nothing, and what is above the list
+	/// scrolls with it: "No sources match." goes under that, in the list.
+	/// An empty catalog shows nothing at all.
 	@ViewBuilder var emptyContent: some View {
-		if isSearching {
-			ContentUnavailableView.search(text: model.searchText)
-				.frame(maxWidth: .infinity)
+		if model.hasActiveFilters && includesTopContent {
+			SourcePickerEmptyResult(model: model)
 				.padding(.top, 32.0)
 		}
 	}
 
-	var isSearching: Bool {
-		!model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+	/// The filters and search leave nothing, and the list has its area to
+	/// itself: "No sources match." goes in the middle of it.
+	var showsCenteredEmptyResult: Bool {
+		model.hasActiveFilters && !includesTopContent && visibleSections.isEmpty
 	}
 
 	/// The sections the model's filters and search leave.
 	var visibleSections: [SourceSelectionModel.CategorySection] {
 		model.categories
+	}
+}
+
+// MARK: - Empty result
+
+/// "No sources match." and Clear Filters, which resets the category, side,
+/// feed text and search.
+private struct SourcePickerEmptyResult: View {
+
+	let model: SourceSelectionModel
+
+	var body: some View {
+		VStack(spacing: 12.0) {
+			Text(verbatim: SourceCatalogStrings.noSourcesMatch)
+				.foregroundStyle(.secondary)
+				.multilineTextAlignment(.center)
+				.fixedSize(horizontal: false, vertical: true)
+			Button {
+				model.clearFilters()
+			} label: {
+				Text(verbatim: SourceCatalogStrings.clearFiltersTitle)
+			}
+			.buttonStyle(.bordered)
+		}
+		.frame(maxWidth: .infinity)
+		.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
 	}
 }
 

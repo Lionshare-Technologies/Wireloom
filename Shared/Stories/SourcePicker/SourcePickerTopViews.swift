@@ -3,8 +3,9 @@
 //  Wireloom
 //
 //  What sits above the source picker's list (Technotes/PrePublishDesign.md
-//  3.1, items 1 to 4): the onboarding header with its question mark, the
-//  search field, the balance strip, and the category chips.
+//  3.1, items 1 to 4, and 6.4): the onboarding header with its question
+//  mark, the search field, the balance strip with its status symbol, the
+//  Side and Feed Text filters, and the category chips.
 //
 
 import SwiftUI
@@ -15,7 +16,7 @@ import UIKit
 #endif
 import StoryKit
 
-/// The header (onboarding only), search, the balance strip and the chips.
+/// The header (onboarding only), search, the balance strip, the filters and the chips.
 struct SourcePickerTopContent: View {
 
 	let mode: SourcePickerMode
@@ -31,6 +32,9 @@ struct SourcePickerTopContent: View {
 			SourcePickerBalanceStrip(model: model)
 				.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
 				.padding(.bottom, SourcePickerMetrics.blockSpacing)
+			SourcePickerFilterRow(model: model)
+				.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
+				.padding(.bottom, SourcePickerMetrics.filterSpacing)
 			SourcePickerCategoryChips(model: model)
 				.padding(.bottom, SourcePickerMetrics.chipsBottomPadding)
 		}
@@ -218,18 +222,73 @@ private struct SourcePickerSearchField: View {
 // MARK: - Balance strip
 
 /// The coverage bar of the selection plus the feeds already followed, the
-/// counts by side, and what Coverage Gaps still needs.
+/// counts by side, what the selection is enough for in words, and the same
+/// as a symbol at the trailing edge. VoiceOver reads it as one element; the
+/// sentence comes from the symbol's label.
 private struct SourcePickerBalanceStrip: View {
 
 	let model: SourceSelectionModel
 
 	var body: some View {
-		SourcePickerBalanceSummary(mix: model.coverageOfSelection, statusText: model.statusText)
-			.frame(maxWidth: .infinity, alignment: .leading)
+		HStack(alignment: .center, spacing: SourcePickerMetrics.statusSymbolSpacing) {
+			SourcePickerBalanceSummary(mix: model.coverageOfSelection, statusText: model.statusText)
+				.frame(maxWidth: .infinity, alignment: .leading)
+			SourcePickerStatusSymbol(readiness: model.readiness, label: model.statusText)
+		}
+		.accessibilityElement(children: .combine)
 	}
 }
 
-/// The bar, "3 Left · 1 Center · 0 Right", and the Coverage Gaps line.
+/// What the selection plus the feeds already followed is enough for: a red
+/// cross, a yellow warning triangle or a green checkmark. The shape differs
+/// with the colour, and the line under the strip says the same in words.
+private struct SourcePickerStatusSymbol: View {
+
+	let readiness: SourceSelectionReadiness
+	let label: String
+
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
+	@ScaledMetric(relativeTo: .body) private var size: CGFloat = SourcePickerMetrics.statusSymbolSize
+
+	var body: some View {
+		ZStack {
+			Image(systemName: symbolName)
+				.resizable()
+				.scaledToFit()
+				.foregroundStyle(color)
+				.id(readiness)
+				.transition(.opacity)
+		}
+		.frame(width: size, height: size)
+		.animation(reduceMotion ? nil : Animation.default, value: readiness)
+		.accessibilityElement(children: .ignore)
+		.accessibilityLabel(Text(verbatim: label))
+	}
+
+	private var symbolName: String {
+		switch readiness {
+		case .notEnoughForStories:
+			"xmark.circle.fill"
+		case .storiesOnly:
+			"exclamationmark.triangle.fill"
+		case .storiesAndCoverageGaps:
+			"checkmark.circle.fill"
+		}
+	}
+
+	private var color: Color {
+		switch readiness {
+		case .notEnoughForStories:
+			Color.red
+		case .storiesOnly:
+			Color.yellow
+		case .storiesAndCoverageGaps:
+			Color.green
+		}
+	}
+}
+
+/// The bar, "3 Left · 1 Center · 0 Right", and what the selection is enough for.
 private struct SourcePickerBalanceSummary: View {
 
 	let mix: CoverageGapFeedMix
@@ -240,12 +299,14 @@ private struct SourcePickerBalanceSummary: View {
 			bar
 			VStack(alignment: .leading, spacing: 1.0) {
 				Text(verbatim: countsLine)
-				statusLine
+					.fixedSize(horizontal: false, vertical: true)
+				Text(verbatim: statusText)
+					.fixedSize(horizontal: false, vertical: true)
+					.accessibilityHidden(true)
 			}
 			.font(SourcePickerMetrics.balanceFont)
 			.foregroundStyle(.secondary)
 		}
-		.accessibilityElement(children: .combine)
 	}
 
 	@ViewBuilder private var bar: some View {
@@ -261,20 +322,6 @@ private struct SourcePickerBalanceSummary: View {
 				.frame(maxWidth: .infinity)
 				.frame(height: SourcePickerMetrics.balanceBarHeight)
 				.accessibilityHidden(true)
-		}
-	}
-
-	@ViewBuilder private var statusLine: some View {
-		if mix.isUnlocked {
-			HStack(alignment: .firstTextBaseline, spacing: 3.0) {
-				Image(systemName: "checkmark.circle.fill")
-					.foregroundStyle(Color.green)
-					.accessibilityHidden(true)
-				Text(verbatim: statusText)
-			}
-		} else {
-			Text(verbatim: statusText)
-				.fixedSize(horizontal: false, vertical: true)
 		}
 	}
 
@@ -327,6 +374,171 @@ private struct SourcePickerCoverageBar: UIViewRepresentable {
 
 	func updateUIView(_ uiView: CoverageBarView, context: Context) {
 		uiView.segments = segments
+	}
+}
+#endif
+
+// MARK: - Filters
+
+/// The Side and Feed Text menus, side by side at the leading edge. On
+/// iPhone and iPad they go one above the other at the accessibility text
+/// sizes, and whenever the two do not fit the width, so neither title is cut short.
+private struct SourcePickerFilterRow: View {
+
+	@Bindable var model: SourceSelectionModel
+
+	#if os(iOS)
+	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
+	#endif
+
+	var body: some View {
+		layout
+			.frame(maxWidth: .infinity, alignment: .leading)
+	}
+
+	#if os(macOS)
+	private var layout: some View {
+		sideBySide
+	}
+	#else
+	@ViewBuilder private var layout: some View {
+		if dynamicTypeSize.isAccessibilitySize {
+			stacked
+		} else {
+			ViewThatFits(in: .horizontal) {
+				sideBySide
+				stacked
+			}
+		}
+	}
+
+	private var stacked: some View {
+		VStack(alignment: .leading, spacing: SourcePickerMetrics.filterSpacing) {
+			sideMenu
+			textLevelMenu
+		}
+	}
+	#endif
+
+	private var sideBySide: some View {
+		HStack(spacing: SourcePickerMetrics.filterSpacing) {
+			sideMenu
+			textLevelMenu
+		}
+	}
+
+	private var sideMenu: some View {
+		SourcePickerFilterMenu(title: SourceCatalogStrings.sideFilterButtonTitle(model.sideFilter), isActive: model.sideFilter != .all) {
+			sidePicker
+		}
+	}
+
+	private var textLevelMenu: some View {
+		SourcePickerFilterMenu(title: SourceCatalogStrings.textLevelFilterButtonTitle(model.textLevelFilter), isActive: model.textLevelFilter != .any) {
+			textLevelPicker
+		}
+	}
+
+	private var sidePicker: some View {
+		Picker(selection: $model.sideFilter) {
+			ForEach(SourceSideFilter.allCases, id: \.self) { filter in
+				Text(verbatim: filter.name)
+					.tag(filter)
+			}
+		} label: {
+			Text(verbatim: SourceCatalogStrings.sideFilterTitle)
+		}
+		.pickerStyle(.inline)
+		.labelsHidden()
+	}
+
+	private var textLevelPicker: some View {
+		Picker(selection: $model.textLevelFilter) {
+			ForEach(SourceTextLevelFilter.allCases, id: \.self) { filter in
+				Text(verbatim: filter.name)
+					.tag(filter)
+			}
+		} label: {
+			Text(verbatim: SourceCatalogStrings.textLevelFilterTitle)
+		}
+		.pickerStyle(.inline)
+		.labelsHidden()
+	}
+}
+
+/// A menu button titled with its current choice ("Side: Left"), whose menu
+/// has a checkmark on that choice. With a choice other than the default it
+/// is filled with the accent colour, like a chosen chip. On iPhone and iPad
+/// it is a capsule like the chips, with a small chevron; on Mac, a small
+/// pull-down button.
+private struct SourcePickerFilterMenu<Choices: View>: View {
+
+	let title: String
+	let isActive: Bool
+	let choices: Choices
+
+	init(title: String, isActive: Bool, @ViewBuilder choices: () -> Choices) {
+		self.title = title
+		self.isActive = isActive
+		self.choices = choices()
+	}
+
+	var body: some View {
+		#if os(macOS)
+		Menu {
+			choices
+		} label: {
+			Text(verbatim: title)
+		}
+		.menuStyle(.button)
+		.modifier(SourcePickerFilterMenuProminence(isActive: isActive))
+		.controlSize(.small)
+		.fixedSize()
+		#else
+		Menu {
+			choices
+		} label: {
+			capsuleLabel
+		}
+		#endif
+	}
+
+	#if os(iOS)
+	private var capsuleLabel: some View {
+		HStack(spacing: 4.0) {
+			Text(verbatim: title)
+			Image(systemName: "chevron.down")
+				.imageScale(.small)
+				.accessibilityHidden(true)
+		}
+		.font(SourcePickerMetrics.chipFont)
+		.foregroundStyle(isActive ? Color.white : Color.primary)
+		.padding(.horizontal, SourcePickerMetrics.chipHorizontalPadding)
+		.frame(minHeight: SourcePickerMetrics.chipHeight)
+		.background(Capsule(style: .continuous).fill(fillStyle))
+		.contentShape(Capsule(style: .continuous))
+	}
+
+	private var fillStyle: AnyShapeStyle {
+		isActive ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(SourcePickerColors.fill)
+	}
+	#endif
+}
+
+#if os(macOS)
+/// The accent fill for a filter with a choice other than its default.
+private struct SourcePickerFilterMenuProminence: ViewModifier {
+
+	let isActive: Bool
+
+	func body(content: Content) -> some View {
+		if isActive {
+			content
+				.buttonStyle(.borderedProminent)
+		} else {
+			content
+				.buttonStyle(.bordered)
+		}
 	}
 }
 #endif

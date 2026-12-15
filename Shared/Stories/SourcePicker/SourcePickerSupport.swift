@@ -126,8 +126,11 @@ enum SourcePickerMetrics {
 	static let rowMinimumHeight: CGFloat = 60.0
 	static let balanceBarHeight: CGFloat = 8.0
 	static let headerHorizontalPadding: CGFloat = 20.0
-	/// Below this height the header, search, balance strip and chips scroll with the list.
+	/// Below this height the header, search, balance strip, filters and chips scroll with the list.
 	static let minimumHeightForFixedTop: CGFloat = 560.0
+	static let statusSymbolSpacing: CGFloat = 12.0
+	/// Between the Side and Feed Text menus, and between them and the chips.
+	static let filterSpacing: CGFloat = 8.0
 
 	#if os(macOS)
 	static let horizontalMargin: CGFloat = 20.0
@@ -154,6 +157,7 @@ enum SourcePickerMetrics {
 	static let listCornerRadius: CGFloat = 10.0
 	static let bottomBarVerticalPadding: CGFloat = 14.0
 	static let progressMaximumWidth: CGFloat = 260.0
+	static let statusSymbolSize: CGFloat = 18.0
 
 	static var titleFont: Font {
 		Font.system(size: 20.0, weight: .bold)
@@ -206,6 +210,7 @@ enum SourcePickerMetrics {
 	static let sectionHeaderBottomPadding: CGFloat = 4.0
 	static let searchFieldHeight: CGFloat = 38.0
 	static let helpButtonSize: CGFloat = 28.0
+	static let statusSymbolSize: CGFloat = 24.0
 	static let bottomBarVerticalPadding: CGFloat = 12.0
 
 	static var titleFont: Font {

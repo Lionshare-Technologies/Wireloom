@@ -51,7 +51,7 @@ enum AppDefaults {
 			Key.currentThemeName: defaultThemeName,
 			Key.articleContentJavascriptEnabled: true,
 			Key.badgeCount: BadgeCount.stories.rawValue, // Wireloom
-			Key.markReadBehavior: MarkReadBehavior.selectionAndScrolledPast.rawValue, // Wireloom: NetNewsWire’s default is selection
+			Key.markReadBehavior: MarkReadBehavior.selectionAndShown.rawValue, // Wireloom: NetNewsWire’s default is selection
 			Key.timelineThumbnailsDisplay: TimelineThumbnailsDisplay.small.rawValue, // Wireloom: NetNewsWire’s default is none
 			Key.timelineFeedIconsDisplay: TimelineFeedIconsDisplay.automatic.rawValue,
 			Key.userInterfaceColorPalette: UserInterfaceColorPalette.automatic.rawValue,

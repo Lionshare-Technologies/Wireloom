@@ -8,7 +8,6 @@
 import UIKit
 
 /// After the last row of the timeline: a button that goes to the next feed or folder with unread articles.
-/// When marking read on scroll, the footer is also the empty space that lets every row scroll under the navigation bar.
 final class MainTimelineNextUnreadFooterView: UICollectionReusableView {
 
 	var action: (() -> Void)?
@@ -26,18 +25,7 @@ final class MainTimelineNextUnreadFooterView: UICollectionReusableView {
 		button.frame
 	}
 
-	/// The footer is always tall enough for the button, and at least this tall.
-	var minimumHeight: CGFloat {
-		get {
-			minimumHeightConstraint.constant
-		}
-		set {
-			minimumHeightConstraint.constant = newValue
-		}
-	}
-
 	private let button = UIButton()
-	private lazy var minimumHeightConstraint = heightAnchor.constraint(greaterThanOrEqualToConstant: 0)
 	private static let placeholderText = " "
 	private static let verticalPadding: CGFloat = 24.0
 	private static let horizontalPadding: CGFloat = 20.0
@@ -96,6 +84,5 @@ private extension MainTimelineNextUnreadFooterView {
 			button.topAnchor.constraint(equalTo: topAnchor, constant: Self.verticalPadding),
 			button.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -Self.verticalPadding)
 		])
-		minimumHeightConstraint.isActive = true
 	}
 }

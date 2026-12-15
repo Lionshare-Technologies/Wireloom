@@ -15,6 +15,9 @@ final class MainTimelineCell: UICollectionViewListCell {
 
 	static let reuseIdentifier = "MainTimelineCell"
 	private static let readArticleAlpha: CGFloat = 0.6
+	/// Wireloom: how long the unread dot takes to fade out when the row’s article becomes read while it is on screen.
+	private static let unreadIndicatorFadeDuration: CFTimeInterval = 0.3
+	private static let unreadIndicatorFadeKey = "unreadIndicatorFade"
 
 	var isPreview = false
 
@@ -33,6 +36,9 @@ final class MainTimelineCell: UICollectionViewListCell {
 
 	var cellData: MainTimelineCellData! {
 		didSet {
+			if let oldValue, shouldFadeUnreadIndicator(from: oldValue) {
+				fadeOutUnreadIndicator()
+			}
 			updateSubviews()
 		}
 	}
@@ -59,6 +65,7 @@ final class MainTimelineCell: UICollectionViewListCell {
 
 	override func prepareForReuse() {
 		super.prepareForReuse()
+		stopUnreadIndicatorFade()
 		indicatorView.isHidden = true
 		setThumbnailImage(nil)
 	}
@@ -334,15 +341,52 @@ private extension MainTimelineCell {
 			return
 		}
 		if cellData.starred {
+			stopUnreadIndicatorFade()
 			indicatorView.iconImage = Assets.Images.starredFeed
 			indicatorView.tintColor = active ? .white : Assets.Colors.star
 			indicatorView.isHidden = false
 		} else if !cellData.read {
+			stopUnreadIndicatorFade()
 			indicatorView.iconImage = Assets.Images.unreadCellIndicator
 			indicatorView.tintColor = active ? .white : Assets.Colors.secondaryAccent
 			indicatorView.isHidden = false
-		} else {
+		} else if !isUnreadIndicatorFading {
 			indicatorView.isHidden = true
+		}
+	}
+
+	var isUnreadIndicatorFading: Bool {
+		indicatorView.layer.animation(forKey: Self.unreadIndicatorFadeKey) != nil
+	}
+
+	/// Wireloom: true when the same article, shown in this cell on screen with its unread dot, has just become read.
+	/// A cell reused for another article, or configured for the first time, changes at once.
+	func shouldFadeUnreadIndicator(from oldCellData: MainTimelineCellData) -> Bool {
+		guard let cellData, window != nil, !isPreview, !indicatorView.isHidden, !UIAccessibility.isReduceMotionEnabled else {
+			return false
+		}
+		guard oldCellData.articleID == cellData.articleID, oldCellData.accountID == cellData.accountID else {
+			return false
+		}
+		return !oldCellData.read && !oldCellData.starred && cellData.read && !cellData.starred
+	}
+
+	/// The dot stays in place, transparent, until the cell is next configured, so nothing moves.
+	/// An explicit animation, since the cell is reconfigured where UIKit animations are turned off.
+	func fadeOutUnreadIndicator() {
+		let fade = CABasicAnimation(keyPath: "opacity")
+		fade.fromValue = indicatorView.layer.presentation()?.opacity ?? Float(indicatorView.alpha)
+		fade.toValue = Float(0)
+		fade.duration = Self.unreadIndicatorFadeDuration
+		indicatorView.alpha = 0
+		indicatorView.layer.add(fade, forKey: Self.unreadIndicatorFadeKey)
+	}
+
+	/// The indicator shows again: a star, or the article is unread again.
+	func stopUnreadIndicatorFade() {
+		indicatorView.layer.removeAnimation(forKey: Self.unreadIndicatorFadeKey)
+		if indicatorView.alpha != 1 {
+			indicatorView.alpha = 1
 		}
 	}
 

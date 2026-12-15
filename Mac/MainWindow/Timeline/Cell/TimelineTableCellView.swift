@@ -8,6 +8,7 @@
 
 import AppKit
 import RSCore
+import Articles
 
 final class TimelineTableCellView: NSTableCellView {
 
@@ -26,6 +27,12 @@ final class TimelineTableCellView: NSTableCellView {
 	private let coverageLineView = TimelineCoverageLineView() // Wireloom
 
 	private var starView = TimelineTableCellView.imageView(with: Assets.Images.timelineStar, scaling: .scaleNone)
+
+	/// Wireloom: the article the cell was last configured for, so a change to the same article’s status can be told from reuse.
+	private var configuredArticleKey: ArticleIdentityKey?
+	/// Wireloom: how long the unread dot takes to fade out when the row’s article becomes read while it is on screen.
+	private static let unreadIndicatorFadeDuration: CFTimeInterval = 0.3
+	private static let unreadIndicatorFadeKey = "unreadIndicatorFade"
 
 	private lazy var textFields = {
 		return [self.dateView, self.feedNameView, self.titleView, self.summaryView, self.textView]
@@ -46,6 +53,12 @@ final class TimelineTableCellView: NSTableCellView {
 
 	var cellData: TimelineCellData! {
 		didSet {
+			// The timeline sets `objectValue` to the article before `cellData`.
+			let articleKey = (objectValue as? Article).map { ArticleIdentityKey($0) }
+			if articleKey != nil, articleKey == configuredArticleKey, shouldFadeUnreadIndicator(from: oldValue) {
+				fadeOutUnreadIndicator()
+			}
+			configuredArticleKey = articleKey
 			updateSubviews()
 		}
 	}
@@ -210,6 +223,7 @@ private extension TimelineTableCellView {
 		addSubviewAtInit(summaryView, hidden: true)
 		addSubviewAtInit(textView, hidden: true)
 		addSubviewAtInit(unreadIndicatorView, hidden: true)
+		unreadIndicatorView.wantsLayer = true // Wireloom: its layer fades (see fadeOutUnreadIndicator)
 		addSubviewAtInit(dateView, hidden: false)
 		addSubviewAtInit(feedNameView, hidden: true)
 		addSubviewAtInit(iconView, hidden: true)
@@ -282,7 +296,49 @@ private extension TimelineTableCellView {
 	}
 
 	func updateUnreadIndicator() {
-		showOrHideView(unreadIndicatorView, cellData.read || cellData.starred)
+		let hidesIndicator = cellData.read || cellData.starred
+		if !hidesIndicator {
+			stopUnreadIndicatorFade()
+		}
+		// While the dot fades, it stays in place; it is hidden the next time the cell is configured.
+		if hidesIndicator && isUnreadIndicatorFading {
+			return
+		}
+		showOrHideView(unreadIndicatorView, hidesIndicator)
+	}
+
+	var isUnreadIndicatorFading: Bool {
+		unreadIndicatorView.layer?.animation(forKey: Self.unreadIndicatorFadeKey) != nil
+	}
+
+	/// Wireloom: true when the same article, shown in this cell in a window with its unread dot, has just become read.
+	/// A cell configured for another article, or for the first time, changes at once.
+	func shouldFadeUnreadIndicator(from oldCellData: TimelineCellData?) -> Bool {
+		guard let oldCellData, let cellData, window != nil, !unreadIndicatorView.isHidden, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+			return false
+		}
+		return !oldCellData.read && !oldCellData.starred && cellData.read && !cellData.starred
+	}
+
+	/// An explicit animation of the dot’s layer, so nothing else in the cell moves or animates.
+	func fadeOutUnreadIndicator() {
+		guard let layer = unreadIndicatorView.layer else {
+			return
+		}
+		let fade = CABasicAnimation(keyPath: "opacity")
+		fade.fromValue = Float(1)
+		fade.toValue = Float(0)
+		fade.duration = Self.unreadIndicatorFadeDuration
+		unreadIndicatorView.alphaValue = 0
+		layer.add(fade, forKey: Self.unreadIndicatorFadeKey)
+	}
+
+	/// The dot shows again: the article is unread again.
+	func stopUnreadIndicatorFade() {
+		unreadIndicatorView.layer?.removeAnimation(forKey: Self.unreadIndicatorFadeKey)
+		if unreadIndicatorView.alphaValue != 1 {
+			unreadIndicatorView.alphaValue = 1
+		}
 	}
 
 	func updateStarView() {

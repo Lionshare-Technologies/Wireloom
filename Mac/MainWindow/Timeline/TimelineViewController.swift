@@ -74,6 +74,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			if !representedObjectArraysAreEqual(oldValue, representedObjects) {
 				seedReadFilterForFolders()
 				unreadCount = 0
+				shownRowTracker.removeAll() // Wireloom: another list, so every shown row starts over
 				if isViewLoaded {
 					updateShowFeedNames() // Wireloom: a story list and another list can hold the same articles, which skips the update below
 				}
@@ -134,7 +135,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			defer {
 				updateUnreadCount()
 				updateCoverageGapsOverlay() // Wireloom: see TimelineViewController+CoverageGaps.swift
-				noteRowsScrolledPast()
+				updateRowsShown()
 			}
 
 			if articles == oldValue {
@@ -304,26 +305,18 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	private static let readArticleAlphaValue: CGFloat = 0.6
 	private var markReadBehavior = AppDefaults.markReadBehavior {
 		didSet {
-			tableView.scrollsPastLastRow = markReadOnScroll
 			if markReadBehavior != oldValue {
-				noteRowsScrolledPast()
+				updateRowsShown()
 			}
 		}
 	}
-	private var markReadOnScroll: Bool {
-		markReadBehavior == .selectionAndScrolledPast
-	}
-	private var isLiveScrolling = false
-	/// Rows wholly above the visible area at the last check. Rows past this count are newly scrolled past.
-	private var rowCountScrolledPast = 0
-	private var articlesPendingMarkReadOnScroll = [Article]()
-	/// Marking waits for a pause in scrolling, so one Undo restores what one stretch of scrolling marked.
-	private static let markReadOnScrollDelay: TimeInterval = 0.5
+	/// Wireloom: when each unread row shown now started being shown (Mark as Read “When opened or shown in the list”).
+	private var shownRowTracker = ShownRowTracker<ArticleIdentityKey>()
+	/// When the one pending check of the shown rows is due. Nil when none is scheduled.
+	private var shownRowsCheckTime: TimeInterval?
 	private let nextUnreadFooterView = TimelineNextUnreadFooterView()
 	/// Shown in the footer after the last row. Nil hides the footer.
 	private var nextSidebarItemWithUnreadArticles: SidebarItem?
-	/// How much of a row must be under the toolbar or above it to count as scrolled past.
-	private static let scrolledPastFraction: CGFloat = 0.75
 
 	/// A changed article is a new instance, so `article` tells whether the height is still current.
 	private struct TimelineRowHeight {
@@ -410,9 +403,10 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 			if let scrollView = tableView.enclosingScrollView {
 				NotificationCenter.default.addObserver(self, selector: #selector(handleBoundsDidChange(_:)), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
-				NotificationCenter.default.addObserver(self, selector: #selector(handleWillStartLiveScroll(_:)), name: NSScrollView.willStartLiveScrollNotification, object: scrollView)
-				NotificationCenter.default.addObserver(self, selector: #selector(handleDidEndLiveScroll(_:)), name: NSScrollView.didEndLiveScrollNotification, object: scrollView)
 			}
+			NotificationCenter.default.addObserver(self, selector: #selector(handleApplicationActiveDidChange(_:)), name: NSApplication.didBecomeActiveNotification, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleApplicationActiveDidChange(_:)), name: NSApplication.didResignActiveNotification, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleWindowOcclusionStateDidChange(_:)), name: NSWindow.didChangeOcclusionStateNotification, object: nil)
 			didRegisterForNotifications = true
 		}
 
@@ -422,6 +416,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	override func viewDidAppear() {
 		sharingServiceDelegate = SharingServiceDelegate(self.view.window)
 		updateCoverageGapsOverlay() // Wireloom: put back what viewDidDisappear took away
+		updateRowsShown()
 	}
 
 	override func viewDidDisappear() {
@@ -429,6 +424,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		// Wireloom: the tip and the overlay sit beside the list in its container, so they
 		// would stay behind, over the search results, when the list is swapped out.
 		removeCoverageGapsOverlayAndTip()
+		stopTrackingRowsShown()
 	}
 
 	override func viewDidLayout() {
@@ -842,7 +838,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 				removeUnstarredArticles(articleIDs, accountID: account.accountID, keepingSelectedArticles: isFromSyncService)
 			}
 		}
-		reloadVisibleCells(for: articleIDs)
+		updateVisibleCellsForStatusChange(articleIDs)
 		updateUnreadCount()
 	}
 
@@ -986,22 +982,20 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	@objc func handleBoundsDidChange(_ notification: Notification) {
-		guard markReadOnScroll else {
+		updateRowsShown()
+	}
+
+	/// Rows are shown only while the app is active.
+	@objc func handleApplicationActiveDidChange(_ notification: Notification) {
+		updateRowsShown()
+	}
+
+	/// The window was miniaturized, hidden, covered, or moved to another space, or back.
+	@objc func handleWindowOcclusionStateDidChange(_ notification: Notification) {
+		guard isViewLoaded, (notification.object as? NSWindow) === view.window else {
 			return
 		}
-		if isUserScrolling {
-			markRowsScrolledPastAsRead()
-		} else {
-			noteRowsScrolledPast()
-		}
-	}
-
-	@objc func handleWillStartLiveScroll(_ notification: Notification) {
-		isLiveScrolling = true
-	}
-
-	@objc func handleDidEndLiveScroll(_ notification: Notification) {
-		isLiveScrolling = false
+		updateRowsShown()
 	}
 
 	@objc func handleTimelineIconSizeDidChange(_ notification: Notification) {
@@ -1110,6 +1104,28 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		if let indexesToReload = indexesToReload {
 			reloadCells(for: indexesToReload)
 		}
+	}
+
+	/// Wireloom: a status change doesn’t change a row’s height, so a visible row’s cell is updated in place,
+	/// which lets its unread dot fade out (see TimelineTableCellView). Column layout reloads as before.
+	private func updateVisibleCellsForStatusChange(_ articleIDs: Set<String>) {
+		guard layout == .standard else {
+			reloadVisibleCells(for: articleIDs)
+			return
+		}
+		var indexesToReload = IndexSet()
+		tableView.enumerateAvailableRowViews { rowView, row in
+			guard let article = articles.articleAtRow(row), articleIDs.contains(article.articleID) else {
+				return
+			}
+			if let cell = rowView.view(atColumn: 0) as? TimelineTableCellView {
+				configureTimelineCell(cell, article: article)
+				applyReadFading(to: cell, row: row)
+			} else {
+				indexesToReload.insert(row)
+			}
+		}
+		reloadCells(for: indexesToReload)
 	}
 
 	private func reloadCells(for indexes: IndexSet) {
@@ -1771,85 +1787,77 @@ private extension TimelineViewController {
 		tableView.sizeLastColumnToFit()
 	}
 
-	// MARK: - Mark Read on Scroll
+	// MARK: - Mark Read When Shown
 
-	/// Live scrolling covers trackpad gestures and the scroller. A mouse wheel scrolls without live scrolling.
-	/// Trackpad, scroller, mouse wheel, or keys the table handles, such as Page Down.
-	/// The keyboard delegate’s shortcuts are excluded — Next Unread, for instance, can load another timeline and scroll it.
-	var isUserScrolling: Bool {
-		isLiveScrolling || NSApp.currentEvent?.type == .scrollWheel || tableView.isHandlingKeyDown
+	/// True while the reader can see the list: the app is active, and the list is in a visible,
+	/// unminiaturized window and not hidden.
+	var isListInView: Bool {
+		guard isViewLoaded, NSApp.isActive, let window = view.window, window.isVisible, !window.isMiniaturized,
+			  window.occlusionState.contains(.visible), !view.isHiddenOrHasHiddenAncestor else {
+			return false
+		}
+		return true
 	}
 
-	/// Rows at least `scrolledPastFraction` under the toolbar or above it.
-	func numberOfRowsScrolledPast() -> Int {
-		let visibleTop = tableView.unobscuredTop
-		guard visibleTop > 0 else {
-			return 0
-		}
-		let rowsAbove = tableView.rows(in: NSRect(x: 0, y: 0, width: tableView.bounds.width, height: visibleTop))
-		var rowCount = NSMaxRange(rowsAbove)
-		if rowCount > 0 {
-			let lastRowRect = tableView.rect(ofRow: rowCount - 1)
-			if lastRowRect.minY + lastRowRect.height * Self.scrolledPastFraction > visibleTop {
-				rowCount -= 1
-			}
-		}
-		return rowCount
+	/// The part of the list not under the toolbar, in the table view’s coordinates.
+	var visibleListRect: NSRect {
+		let visibleRect = tableView.visibleRect
+		let visibleTop = max(visibleRect.minY, tableView.unobscuredTop)
+		return NSRect(x: visibleRect.minX, y: visibleTop, width: visibleRect.width, height: max(0, visibleRect.maxY - visibleTop))
 	}
 
-	/// Records where the timeline is without marking anything — after a programmatic scroll or a change to the articles.
-	func noteRowsScrolledPast() {
-		guard markReadOnScroll else {
+	/// Starts the clock for unread rows newly shown, drops it for rows no longer shown, and marks the rows
+	/// shown for `MarkReadWhenShown.interval`. Called on scrolling, when the articles change, and when the
+	/// list comes into view; one scheduled check covers a list that stays still.
+	func updateRowsShown() {
+		guard markReadBehavior == .selectionAndShown, isListInView else {
+			stopTrackingRowsShown()
 			return
 		}
-		rowCountScrolledPast = numberOfRowsScrolledPast()
-	}
-
-	/// Marks rows scrolled past since the last check. Scrolling up marks nothing.
-	func markRowsScrolledPastAsRead() {
-		let rowCount = numberOfRowsScrolledPast()
-		defer {
-			rowCountScrolledPast = rowCount
-		}
-		guard rowCount != rowCountScrolledPast else {
-			return
-		}
-		guard rowCount > rowCountScrolledPast else {
-			// Rows scrolled back into view before marking stay unread.
-			for row in rowCount..<rowCountScrolledPast {
-				if let article = articles.articleAtRow(row) {
-					articlesPendingMarkReadOnScroll.removeAll { $0 == article }
-				}
-			}
-			return
-		}
-		for row in rowCountScrolledPast..<rowCount {
-			guard let article = articles.articleAtRow(row), !article.status.read else {
+		let visibleRect = visibleListRect
+		let visibleRows = tableView.rows(in: visibleRect)
+		var shownArticles = [ArticleIdentityKey: Article]()
+		for row in visibleRows.location..<NSMaxRange(visibleRows) {
+			guard let article = articles.articleAtRow(row), !article.status.read,
+				  MarkReadWhenShown.isShown(rowFrame: tableView.rect(ofRow: row), visibleRect: visibleRect) else {
 				continue
 			}
-			if !articlesPendingMarkReadOnScroll.contains(article) {
-				articlesPendingMarkReadOnScroll.append(article)
-			}
+			shownArticles[ArticleIdentityKey(article)] = article
 		}
-		guard !articlesPendingMarkReadOnScroll.isEmpty else {
-			return
-		}
-		NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(markPendingArticlesReadOnScroll), object: nil)
-		perform(#selector(markPendingArticlesReadOnScroll), with: nil, afterDelay: Self.markReadOnScrollDelay)
-	}
-
-	@objc func markPendingArticlesReadOnScroll() {
-		// During a trackpad gesture or a scroller drag, rows scrolled past can still come back into view.
-		if isLiveScrolling {
-			perform(#selector(markPendingArticlesReadOnScroll), with: nil, afterDelay: Self.markReadOnScrollDelay)
-			return
-		}
-		let articlesToMark = articlesPendingMarkReadOnScroll
-		articlesPendingMarkReadOnScroll.removeAll()
-		guard let undoManager, let markReadCommand = MarkStatusCommand(initialArticles: articlesToMark, markingRead: true, undoManager: undoManager) else {
+		let now = ProcessInfo.processInfo.systemUptime
+		shownRowTracker.update(shownKeys: Set(shownArticles.keys), now: now)
+		let articlesToMark = shownRowTracker.removeDueKeys(now: now).compactMap { shownArticles[$0] }
+		scheduleShownRowsCheck()
+		// As marking on scroll did: only these rows’ articles, and the rows stay in the list.
+		guard !articlesToMark.isEmpty, let undoManager, let markReadCommand = MarkStatusCommand(initialArticles: articlesToMark, markingRead: true, undoManager: undoManager) else {
 			return
 		}
 		runCommand(markReadCommand)
+	}
+
+	/// The list is out of view or its contents are replaced: every row starts over when it is shown again.
+	func stopTrackingRowsShown() {
+		shownRowTracker.removeAll()
+		scheduleShownRowsCheck()
+	}
+
+	/// One pending check, at the time the row shown longest is due. Moved only when that time changes.
+	func scheduleShownRowsCheck() {
+		let checkTime = shownRowTracker.nextDueTime
+		guard checkTime != shownRowsCheckTime else {
+			return
+		}
+		NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(checkRowsShown), object: nil)
+		shownRowsCheckTime = checkTime
+		guard let checkTime else {
+			return
+		}
+		perform(#selector(checkRowsShown), with: nil, afterDelay: max(0, checkTime - ProcessInfo.processInfo.systemUptime))
+	}
+
+	@objc func checkRowsShown() {
+		shownRowsCheckTime = nil
+		updateRowsShown()
 	}
 
 	/// Returns true if it scrolled. Callers should skip further scrolling then,

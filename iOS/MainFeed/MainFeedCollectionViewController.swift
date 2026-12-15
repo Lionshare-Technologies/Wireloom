@@ -252,6 +252,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		super.viewDidAppear(animated)
 		self.deselectIfNeccessary()
 		startShowingFeedHealth()
+		coordinator?.updateTabBarVisibility() // Wireloom: design 6.5, back on the tab’s first screen
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {

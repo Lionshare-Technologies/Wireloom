@@ -2471,7 +2471,11 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 		}
 		// A column’s own navigation controller, pushed inside the stack’s, doesn’t know what the stack shows.
 		let shownViewController = navigationController === stackNavigationController ? viewController : stackNavigationController?.topViewController
-		setTabBarHidden(shouldHideTabBar(showing: shownViewController), animated: animated)
+		// Hiding happens alongside the push. Showing waits for the transition to end: asked for during a pop,
+		// UIKit can record the bar as shown and still leave it off screen, and then nothing brings it back.
+		if shouldHideTabBar(showing: shownViewController) {
+			setTabBarHidden(true, animated: animated)
+		}
 		navigationController.transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] _ in
 			self?.updateTabBarVisibility()
 		}
@@ -2480,8 +2484,12 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
 		updateTabBarVisibility()
 		if router != nil {
-			// Again once UIKit has finished its own work at the end of the transition.
+			// Again once UIKit has finished its own work at the end of the transition, and once more after the
+			// feeds list has cleared its selection, which follows a pop back to it.
 			DispatchQueue.main.async { [weak self] in
+				self?.updateTabBarVisibility()
+			}
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
 				self?.updateTabBarVisibility()
 			}
 		}
@@ -2653,11 +2661,35 @@ extension SceneCoordinator {
 			return
 		}
 		let isChange = tabBarController.isTabBarHidden != hidden
-		guard isChange || hidden else {
+		if !hidden && !isChange {
+			// UIKit says the bar is shown. If it isn’t actually on screen, a transition left the two out of
+			// step, and showing it again would do nothing: so it is hidden first, then shown.
+			guard tabBarIsOffScreen(tabBarController) else {
+				return
+			}
+			Self.logger.debug("SceneCoordinator: tab bar shown again after falling out of step")
+			tabBarController.setTabBarHidden(true, animated: false)
+			tabBarController.setTabBarHidden(false, animated: false)
 			return
 		}
 		Self.logger.debug("SceneCoordinator: tab bar hidden: \(hidden)")
 		tabBarController.setTabBarHidden(hidden, animated: animated && isChange)
+	}
+
+	/// True when the bottom tab bar of a compact, collapsed layout is not actually visible. Never true at
+	/// regular width, where the tabs are at the top or in the sidebar and the bottom bar is not used.
+	private func tabBarIsOffScreen(_ tabBarController: UITabBarController) -> Bool {
+		guard rootSplitViewController.isCollapsed, tabBarController.traitCollection.horizontalSizeClass == .compact else {
+			return false
+		}
+		let tabBar = tabBarController.tabBar
+		if tabBar.isHidden || tabBar.alpha < 0.01 {
+			return true
+		}
+		guard let containerView = tabBarController.viewIfLoaded else {
+			return false
+		}
+		return tabBar.convert(tabBar.bounds, to: containerView).minY >= containerView.bounds.maxY
 	}
 }
 

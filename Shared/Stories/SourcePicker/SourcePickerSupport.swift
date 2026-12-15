@@ -126,9 +126,11 @@ enum SourcePickerMetrics {
 	static let rowMinimumHeight: CGFloat = 60.0
 	static let balanceBarHeight: CGFloat = 8.0
 	static let headerHorizontalPadding: CGFloat = 20.0
-	/// Below this height the header, search, balance strip and chips scroll with the list.
+	/// Below this height the header, search, balance strip, filters and chips scroll with the list.
 	static let minimumHeightForFixedTop: CGFloat = 560.0
 	static let statusSymbolSpacing: CGFloat = 12.0
+	/// Between the Side and Feed Text menus, and between them and the chips.
+	static let filterSpacing: CGFloat = 8.0
 
 	#if os(macOS)
 	static let horizontalMargin: CGFloat = 20.0

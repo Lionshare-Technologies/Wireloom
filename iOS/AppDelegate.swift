@@ -75,10 +75,8 @@ import Images
 			AppDefaults.articleSwipeNavigationEnabled = false
 		}
 
-		if isFirstRun && !AccountManager.shared.anyAccountHasAtLeastOneFeed() {
-			let localAccount = AccountManager.shared.defaultAccount
-			DefaultFeedsImporter.importDefaultFeeds(account: localAccount)
-		}
+		// Wireloom: no feeds are added at first run. The introduction’s Choose Your Sources page is where
+		// a new reader picks feeds, and its iCloud page turns off an empty local account by default.
 
 		registerBackgroundTasks()
 		CacheCleaner.purgeIfNecessary()

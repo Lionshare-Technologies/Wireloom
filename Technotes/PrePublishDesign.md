@@ -227,6 +227,7 @@ Shown only when the device has no iCloud account in Wireloom yet. Skipped (and m
   - `lock.fill`: how Apple protects the data.
   - `person.crop.circle.badge.checkmark`: whose account it is in, and that Wireloom's developer cannot read it.
   - `exclamationmark.circle`: that iCloud is Apple's service, under Apple's terms, which Apple can change.
+  - `iphone` (`laptopcomputer` on the Mac): what is not synced and stays on the device (lean labels, the AI summary choice, the API key).
 - 20 pt gap, then a grouped card with one switch: **Turn Off “On My iPhone”** ("On My Mac" on the Mac; the account's real name), with the footer "Your feeds will be kept in iCloud only. You can turn the account back on in Settings." Default **on** when that account has no feeds. When it has feeds, default **off**, and the footer reads "“On My iPhone” has 12 feeds. They stay on this device and are not moved to iCloud."
 - Bottom, pinned: prominent **Use iCloud**, and under it a plain button **Not Now**.
 - States: while the account is being added, the button shows a spinner and both buttons are disabled. If it fails, an inline message in the card area in the system red with the reason, and the buttons work again. If iCloud is not available on the device (not signed in, or iCloud Drive off), the card and switch are replaced by one line, "Sign in to iCloud in Settings to sync with iCloud.", with a bordered **Open Settings** button, and the bottom button is **Continue**.
@@ -246,6 +247,13 @@ Shown only when the device has no iCloud account in Wireloom yet. Skipped (and m
   Each button shows its current choice ("Side: Left"); a button with a choice other than the default is filled with the accent colour like a selected chip. The filters combine with each other, with the category chip and with search (search no longer hides the chips row's filters). No result: "No sources match." centred, with a **Clear Filters** button.
 - Filters never change what is selected. The count on the Subscribe button is always the whole selection.
 
-### 6.5 Tab bar while reading (open)
+### 6.5 Tab bar while reading
 
-The owner wants the tab bar reduced to its small round button as soon as an article, a story, or a feed's article list is open, not only after scrolling. Whether the system allows forcing that state is being checked; see `iOSTabBarWiring.md` when decided.
+The owner wants the tab bar reduced to a small round button as soon as an article, a story, or a feed's article list is open, not only after scrolling. UIKit has no way to put the system tab bar into its minimised state from code (only minimise-on-scroll, never, or hidden), so the same result is built from standard parts, on iPhone and compact width only:
+
+- The full tab bar shows on each tab's first screen: the Stories list, the Coverage Gaps list, the feeds list, Search.
+- On any screen opened from there (a feed's or folder's article list, an article, a story) the tab bar is hidden, and the bottom toolbar's first item, at the leading edge and set apart from the others, is a round button with the current tab's symbol. On iOS 26 and later the system draws it as its own glass circle; on iOS 18 it is an ordinary toolbar button.
+- Tapping it opens a menu of the tabs (Stories, Coverage Gaps, Feeds, Search, each with its symbol; the current one ticked). Choosing one switches to that tab. Back still returns to the tab's first screen and its full tab bar.
+- VoiceOver: "Tabs", with the current tab as its value.
+- In an article the button sits before the existing toolbar buttons, which are otherwise unchanged. In an article list, which has no bottom toolbar in the tab layout, the toolbar is shown with this button only.
+- First launch also has no feeds added for the reader any more: sources are chosen on the Choose Your Sources page.

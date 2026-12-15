@@ -50,6 +50,7 @@ private extension CloudIntroductionPage {
 				.font(.headline)
 			Text(verbatim: CloudIntroductionStrings.protectionText)
 			Text(verbatim: CloudIntroductionStrings.ownershipText)
+			Text(verbatim: CloudIntroductionStrings.staysOnDeviceText)
 			Text(verbatim: CloudIntroductionStrings.termsText)
 			if model.showsLocalAccountSwitch {
 				Toggle(isOn: $model.turnsOffLocalAccount) {

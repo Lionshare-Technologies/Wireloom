@@ -27,17 +27,22 @@ import Foundation
 
 	/// How Apple protects the data. Shown with `lock.fill`.
 	static var protectionText: String {
-		NSLocalizedString("Apple encrypts iCloud data in transit and on its servers.", comment: "Introduction, iCloud page: how Apple protects the data")
+		NSLocalizedString("Apple encrypts your iCloud data in transit and on its servers. Apple holds the keys for this data, so it is not end-to-end encrypted.", comment: "Introduction, iCloud page: how Apple protects the data")
 	}
 
 	/// Whose account the data is in. Shown with `person.crop.circle.badge.checkmark`.
 	static var ownershipText: String {
-		NSLocalizedString("Your feeds are stored in your own iCloud account.", comment: "Introduction, iCloud page: whose account the data is stored in")
+		NSLocalizedString("Your feed list, your read and starred status, and your starred articles are stored in your own iCloud account, not on any Wireloom server.", comment: "Introduction, iCloud page: whose account the data is stored in")
 	}
 
 	/// That iCloud is Apple's service. Shown with `exclamationmark.circle`.
 	static var termsText: String {
-		NSLocalizedString("iCloud is Apple’s service and is governed by Apple’s terms, which Apple can change.", comment: "Introduction, iCloud page: that iCloud is Apple’s service under Apple’s terms")
+		NSLocalizedString("iCloud is Apple’s service. Apple controls it and its terms, and can change either at any time.", comment: "Introduction, iCloud page: that iCloud is Apple’s service under Apple’s terms")
+	}
+
+	/// What does not go to iCloud. Shown with `iphone` (`laptopcomputer` on the Mac).
+	static var staysOnDeviceText: String {
+		NSLocalizedString("Lean labels, your AI summary choice and your API key are not synced. They stay on this device.", comment: "Introduction, iCloud page: what is not stored in iCloud")
 	}
 
 	// MARK: - The local account

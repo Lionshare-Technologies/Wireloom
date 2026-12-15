@@ -1,14 +1,32 @@
 # Wireloom user guide
 
-Wireloom is a feed reader for Mac, iPhone and iPad. It is built on NetNewsWire and works the same way: you subscribe to feeds, and it shows you their articles. For subscribing to feeds, reading, accounts, themes and everything else the two apps share, see [NetNewsWire's help](https://netnewswire.com/help/).
+Wireloom is a news reader for Mac, iPhone and iPad. It is built on NetNewsWire and works the same way: you subscribe to feeds, and it shows you their articles. For subscribing to feeds, reading, accounts, themes and everything else the two apps share, see [NetNewsWire's help](https://netnewswire.com/help/).
 
 This guide covers what Wireloom adds:
 
 - **Stories**: articles from different feeds about the same event are grouped together.
 - **Lean labels**: each feed can carry a label on a five-point scale from Left to Right.
 - **Coverage Gaps**: stories that your sources on one side covered much less than the rest of your sources did.
+- **Choosing sources**: a list of well-known news outlets to subscribe to, in the introduction and in Add Feed.
+- **Feed health**: how each of your feeds is doing, and whether it carries enough text for AI summaries.
 
-All three work on your device, from the feeds you chose. Wireloom does not add feeds for you and does not rate articles.
+All of these work on your device, from the feeds you chose. Wireloom does not add feeds for you and does not rate articles.
+
+## Getting around on iPhone and iPad
+
+On iPhone and iPad, Wireloom has five tabs:
+
+- **Stories**: the Stories list. The tab shows the list's unread count, the same way the sidebar would.
+- **Coverage Gaps**: the Coverage Gaps list, with its unread count.
+- **Feeds**: your accounts, folders and feeds, with Starred (and Today and All Unread, when you show them) at the top. **+** has **Browse Sources**, **Add Feed by Address** and **Add Folder**. The filter button beside it shows feeds by health: see Subscriptions and feed health.
+- **Settings**: all of Wireloom's settings.
+- **Search**: searches every article.
+
+The app opens on Stories, and each tab remembers where you were. Pull down a list to refresh it. Opening an article hides the tab bar; go back to the list to see it again. If you turn off Show Stories or Show Coverage Gaps in Settings > Tabs and Smart Feeds, that tab is hidden.
+
+On iPad the tabs are at the top of the screen. You can show them as a sidebar with the system's sidebar button. In the sidebar, a **Feeds** section lists Starred (and Today and All Unread, when you show them), then each account with its folders, so you can open one directly.
+
+With a keyboard, Command-1 to Command-5 open Stories, Coverage Gaps, Starred, Today and All Unread, and Command-6 opens the Feeds tab.
 
 ## Stories
 
@@ -30,9 +48,11 @@ The first time Wireloom runs, it groups the articles you already have from insid
 
 ### The Stories list
 
-In the sidebar, **Stories** lists one article for each multi-source story: the story's most recent article. Sorted by date, a story that is still growing stays near the top, and it shows as unread again when a new source covers it. Select it to read it; the other sources are in its Coverage section (see below).
+**Stories** lists one article for each multi-source story: the story's most recent article. On the Mac it is in the sidebar; on iPhone and iPad it is a tab. Sorted by date, a story that is still growing stays near the top, and it shows as unread again when a new source covers it. Select it to read it; the other sources are in its Coverage section (see below).
 
-Stories comes first among the smart feeds, then Coverage Gaps, Starred, Today and All Unread. On a new install Today and All Unread are hidden. To show them, use Settings > Appearance on the Mac, or Settings > Sidebar on iPhone and iPad.
+On the Mac, Stories comes first among the smart feeds in the sidebar, then Coverage Gaps, Starred, Today, All Unread and Subscriptions. On iPhone and iPad, Stories and Coverage Gaps are tabs, and Starred, Today and All Unread are at the top of the Feeds tab. On a new install Today and All Unread are hidden. To show them, use Settings > Appearance on the Mac, or Settings > Tabs and Smart Feeds on iPhone and iPad.
+
+On the Mac, the Go menu has **Stories** (Command-1), **Coverage Gaps** (Command-2), **Starred** (Command-3), **Today** (Command-4), **All Unread** (Command-5) and **Subscriptions** (Command-6). On iPhone and iPad with a keyboard, Command-1 to Command-5 go to the same five lists, and Command-6 opens the Feeds tab.
 
 A row in Stories, and in Coverage Gaps, stands for the whole story, so it names no source and shows no source's icon. It shows the coverage line and the date together on one line (the coverage where a feed name would be, the date at the other end), the headline and the story's image:
 
@@ -92,7 +112,7 @@ If you quit while reading another source, the story's row is selected when you c
 
 ### Settings
 
-On the Mac, open Settings from the Wireloom menu (Command-comma) and choose Stories. On iPhone and iPad, open Settings > Stories.
+On the Mac, open Settings from the Wireloom menu (Command-comma) and choose Stories. On iPhone and iPad, open the Settings tab and choose Stories.
 
 - **Group articles published within**: 1 day, 2 days, 3 days (the default), 5 days or 1 week. A longer window joins follow-up articles to the original story, but also joins more unrelated ones. Changing it regroups recent articles.
 - **Coverage gap sensitivity** and **Include Closed Gaps**: see Coverage Gaps below.
@@ -143,7 +163,7 @@ A Coverage Gap says something about **the feeds you follow**, not about the news
 
 Coverage Gaps compares sides, so it needs **2 labelled feeds on each of at least 2 sides**. Until then its list is replaced by an explanation with a chart of your feeds by side, what is missing, and **Label Feeds…** and **Add Feed…**. While it is locked there is no count, no gap marks anywhere in the app, and no badge. If you later drop below the bar (unsubscribing, relabelling), it locks again at once. Suggested labels count.
 
-**Your Feeds by Side** shows the same chart when Coverage Gaps is unlocked. Open it from the Coverage Gap panel, or from the Coverage Gaps item's context menu in the sidebar.
+**Your Feeds by Side** shows the same chart when Coverage Gaps is unlocked. Open it from the Coverage Gap panel, on the Mac from the Coverage Gaps item's context menu in the sidebar, or on iPhone and iPad from the button at the top left of the Coverage Gaps tab.
 
 ### Finding out more about a gap
 
@@ -160,6 +180,58 @@ With AI summaries on, **What the Coverage Emphasises** compares the coverage in 
 
 **Include Closed Gaps** (on by default) keeps a story in Coverage Gaps for a day after the thin side covers it, marked "later". Closed gaps never get the badge in other lists.
 
+## Choosing sources
+
+Wireloom comes with a list of about 150 well-known news outlets and their feeds, so you can subscribe without typing addresses. The list is part of the app: showing it sends no request to anyone. It has only feeds that the publishers offer on their own sites. Being listed says nothing about an outlet's quality or accuracy.
+
+You see the list in two places:
+
+- **Choose Your Sources**, a step in the introduction after the AI Summaries screen. Everyone sees it once, including people who used an earlier version. **Skip for Now** leaves it without subscribing.
+- **Add Feed**, which has two parts at the top: **Browse Sources** shows the list, and **Enter Address** is for a feed's address. Add Feed opens on Enter Address when you have copied a web address, and on Browse Sources otherwise. On iPhone and iPad, **+** in the Feeds tab also has **Browse Sources**.
+
+### Using the list
+
+- Type in the search field, or choose a category: All, National, World, Politics, Business, Technology, Science & Health, Local & Regional, or Opinion & Analysis.
+- Each source shows its lean label (or "Unlabelled") and how much text its feed carries: **Full text**, **Partial text** or **Short excerpts**. Sources you already follow say **Subscribed**.
+- Some sources have more than one feed, such as World or Politics. Use the arrow beside the source to see them and choose.
+- Select as many sources as you like, then press **Subscribe to 8 Sources** (the number is how many you chose). If some cannot be added, Wireloom lists them with the reason when it finishes; the others are kept.
+
+### The balance strip and Balanced Start
+
+Above the list, a coverage bar shows the sources you have chosen and the ones you already follow, by lean, with a line such as "3 Left · 1 Center · 0 Right". Until you have enough labelled sources for Coverage Gaps, it says what is missing, such as "Add 2 more sources on the Right to unlock Coverage Gaps." Then it says "Enough for Coverage Gaps."
+
+**Balanced Start** selects about ten general news sources from across the lean scale. It only adds to your selection; it never removes a source you chose. You can change the selection before you subscribe.
+
+The lean labels in the list are the suggestions from Wireloom's starter list (see Suggested labels), not ratings. A feed you subscribe to gets its suggestion as a suggested label, which you can confirm, change or clear. The **?** button explains lean labels.
+
+## Subscriptions and feed health
+
+Wireloom shows how each of your feeds is doing: when it last published, how much text it carries, and how Reader View went the last time it ran for that feed. It works this out from what it already has. Wireloom never loads pages just to test a feed.
+
+### On the Mac
+
+**Subscriptions** is the last of the smart feeds in the sidebar, with no unread count (also Go > Subscriptions, Command-6). Select it to see a table of your feeds in place of the article list, with the columns **Feed**, **Health**, **Last Article**, **Feed Text**, **Reader View**, **Lean** and, when you have more than one account, **Account**. Sort by any column; it starts with the worst health first. Choose **All**, **Needs Attention**, **Limited** or **Healthy** at the top to show only those feeds; the **?** button explains the levels.
+
+Select one or more feeds and use the context menu for **Get Info**, **Open Home Page**, **Copy Feed URL**, **Show in Sidebar** and **Unsubscribe…**.
+
+### On iPhone and iPad
+
+Health is shown in the Feeds tab:
+
+- A feed that is not Healthy shows a symbol before its unread count: an orange triangle for Needs Attention, a yellow circle with a minus for Limited. Healthy feeds show nothing extra. A collapsed folder shows the worst symbol among its feeds.
+- The filter button, to the left of **+**, has **All Feeds**, **Needs Attention** and **Limited**, each with its count. With a filter on, the list shows only those feeds, by name, each with its activity, feed text and Reader View status. **Show All** goes back to the full list. Tap a feed to read it; the info button opens Get Info.
+- **Get Info** starts with a **Health** section: the level, a sentence saying why when it is not Healthy, then **Activity**, **Feed Text** and **Reader View**, each with a note.
+
+### What the levels mean
+
+- **Needs Attention**: the feed has published nothing for 30 days (shown as Stale), its address returns an error (such as "Feed error (404)"), or it has no articles. A feed with no articles says why: "No articles", "Waiting to sync", "Could not be fetched" or "Not fetched yet".
+- **Limited**: the feed is publishing, but carries only short excerpts, and Reader View is blocked on its site or has not been tried yet. AI summaries and Coverage Gap analysis then have little text to work from.
+- **Healthy**: everything else.
+
+**Feed Text** is the average length of the feed's recent articles (those from the last 48 hours, or the ten newest when there are fewer than three): **Full text** (1,500 characters or more), **Partial text** (600 or more), **Short excerpts** (less than 600), or **No recent articles**. It is shown with a rough word count, such as "About 250 words per article".
+
+**Reader View** is the result of the last time Reader View ran for one of the feed's articles: **Works**, **Blocked** (the site refused, or gave less than 600 characters, as a paywall teaser does) or **Not tried yet**. It is recorded only when Reader View runs anyway: when you use Reader View, or when an AI summary or Coverage Gap analysis reads pages because Use Reader View Text is on. A network failure records nothing. Many feeds will say Not tried yet.
+
 ## AI summaries (optional)
 
 Wireloom can summarize the article you are reading, or a whole story across its sources. A **Summarize** button sits in the article toolbar directly after Reader View, on the Mac, iPhone and iPad. It opens the **AI Summary** panel: a sheet on iPhone, a popover on iPad and the Mac.
@@ -168,8 +240,8 @@ Wireloom can summarize the article you are reading, or a whole story across its 
 
 You choose in the Stories settings (on the Mac, Wireloom > Settings > Stories; on iPhone and iPad, Settings > Stories), and the introduction asks you the first time:
 
-- **Local** (on this device). Wireloom loads each article's page from its own website, reads it in Reader View, and writes the summary on your device with Apple's on-device model. The text is not sent to any AI service, and there is no key and no cost. It needs a device that supports Apple Intelligence, running iOS 26, iPadOS 26 or macOS 26 or later; elsewhere the choice is dimmed, with the reason. Its summaries are plainer, and it reads at most 6 sources of a story.
-- **Claude** (your own Anthropic API key). When you press Summarize, Wireloom loads each article's page from its own website, reads it in Reader View, and sends that full text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize.
+- **Local** (on this device). Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and writes the summary on your device with Apple's on-device model. The text is not sent to any AI service, and there is no key and no cost. It needs a device that supports Apple Intelligence, running iOS 26, iPadOS 26 or macOS 26 or later; elsewhere the choice is dimmed, with the reason. Its summaries are plainer, and it reads at most 6 sources of a story.
+- **Claude** (your own Anthropic API key). When you press Summarize, Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and sends that text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize.
 - **Disabled.** No summaries. The Summarize button is hidden on iPhone and iPad and dimmed on the Mac, and the Coverage section has no summary link.
 
 Until you choose, Wireloom uses Local where the on-device model is ready and Claude elsewhere. Claude does nothing without a key.
@@ -183,7 +255,7 @@ With Claude, the settings also show:
 ### Pressing Summarize
 
 - From **Stories** or **Coverage Gaps**, the panel opens on the **story** summary. From any other list (Today, All Unread, Starred, a feed, a folder, search results) it opens on the **article** summary.
-- If no summary is stored for that scope, writing starts at once. The panel first reads the page or pages, then shows the text as it is written. **Stop** cancels; while pages are still being read, nothing has been sent.
+- If no summary is stored for that scope, writing starts at once. The panel shows the text as it is written. **Stop** cancels. With Use Reader View Text on, the panel first reads the page or pages; while pages are still being read, nothing has been sent.
 - If a summary is stored, it is shown and nothing is sent. The Summarize button takes the accent colour when a summary exists for the article or its story.
 - When the article's story has two or more sources, the panel has an **Article | Story** switch. Switching only shows the other side; it never starts a summary. The other side has its own Summarize Article or Summarize Story button.
 - The setting **“Start Summarizing Immediately when the AI Summary button is pressed.”** (on unless you turn it off) decides whether the toolbar button starts writing. With it off, the panel opens and waits for you to press Summarize Article or Summarize Story. Opening an article never starts a summary.
@@ -199,10 +271,38 @@ Other ways in, which name their scope and always start it when nothing is stored
 - An **article summary**: one lead sentence, then **Key Points**.
 - A **story summary**: what happened, **Sources Agree**, **How Coverage Differs** with a row for each of Left, Center and Right that was read, and **Sources**, a list of the sources with their lean labels. Choosing a source opens its article.
 - The last lines say that AI wrote it, with which model, from what text, and when. AI summaries can contain mistakes.
-- Notices appear above a summary when it is out of date (a source joined the story, or the article was updated) with an **Update** button, and when some pages could not be read in full: a source then says **Excerpt only** (its feed excerpt was used) or **Not read** (it was left out).
+- Notices appear above a summary when it is out of date (a source joined the story, or the article was updated) with an **Update** button. With Use Reader View Text off, each source says **Feed text**, and the Limited source text warning (see Source text, below) tells you when that text is short. With it on, a notice appears when some pages could not be read in full: a source then says **Excerpt only** (its feed excerpt was used) or **Not read** (it was left out).
 - The More menu has **Summarize Again**, **Copy Summary**, **Share Summary…** and **Stories Settings…**.
 
-Summaries are kept on your device. People who chose Claude in an earlier version are told once, before the first request, that summaries now send the full article text.
+Summaries are kept on your device. People who chose Claude in an earlier version are told once, before the first request, that summaries now send each article's text.
+
+### Source text
+
+By default, AI summaries and Coverage Gap analysis use only the text in each feed. Wireloom loads no web pages for them. Your own Reader View button is separate and works as before.
+
+Many feeds carry only a few sentences per article. When the feed text is short (under 600 characters of text for an article), the panel shows a warning, before anything is written and again with the result:
+
+> **Limited source text.** Wireloom is working only from the text in the feed, which is short for 3 of 5 sources. This summary may be incomplete.
+
+For one article it says "…which is short for this article." The Coverage Gap panel's AI section shows the same warning, ending "This analysis may be incomplete." When a feed has no text at all for an article, the panel says **No Text in the Feed** and offers **Open in Browser**.
+
+To hide the warning, press its close button. **Just This One** hides it for that article or story. **For All Articles and Stories** turns off **Warn About Limited Source Text** in Settings > Stories; turn that switch on to see the warning again.
+
+### Use Reader View Text
+
+The warning's **Use Reader View Text…** button, and the **Use Reader View Text** switch in Settings > Stories, let AI summaries and Coverage Gap analysis use each article's full text from its web page. Before it is turned on, Wireloom asks:
+
+> **Use Reader View Text for AI Summaries?**
+>
+> Wireloom will load each article’s web page on this device and use its full text to write AI Summaries and Coverage Gap analysis, instead of only the text in the feed.
+>
+> Some publishers’ terms of service do not allow their pages to be read or processed by automated tools or AI. Turning this on could violate the terms of service of some of your feeds. You are responsible for checking the terms of the sources you subscribe to.
+>
+> You can turn this off at any time in Settings > Stories.
+
+With Claude chosen, the first paragraph ends "That text is sent to Anthropic with your API key." **Cancel** leaves the setting off. **I Understand, Turn On** turns it on. Turning it off in Settings > Stories needs no confirmation.
+
+Nothing is rewritten by itself. A summary written from feed text stays as it is; once Use Reader View Text is on, it shows "This summary was written only from the text in the feed." with an **Update** button, which writes it again from the full text.
 
 ## Reader view
 

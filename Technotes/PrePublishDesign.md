@@ -194,3 +194,58 @@ There is no Subscriptions tab on iOS. The tabs are **Stories, Coverage Gaps, Fee
 - iPad: the same four tabs. In sidebar form a **Feeds** section under them lists Starred (and Today and All Unread when on), then each account with its folders; choosing one opens it in the Feeds tab (owner, 15 December 2026).
 - Keyboard: ⌘1 Stories, ⌘2 Coverage Gaps, ⌘3 Starred, ⌘4 Today, ⌘5 All Unread, as in the Mac's Go menu; ⌘6 is Subscriptions on the Mac and the Feeds tab on iOS.
 - Empty Feeds list: `ContentUnavailableView` with `list.bullet`, "No Feeds Yet", "Add sources to see their articles here.", button **Browse Sources**.
+
+---
+
+## 6. Onboarding round (owner, 15 December 2026)
+
+After the first device build. Order of the introduction is now: **1 Welcome**, **2 AI Summaries**, **3 iCloud**, **4 Choose Your Sources**. Each page keeps its own "was shown" flag, so someone who has seen the earlier pages is shown only the new ones, once.
+
+### 6.1 Welcome to Wireloom
+
+One page, no lean-label topic (labels are explained where they are used: the source picker's "?" and Settings > Stories).
+
+- Top: the app icon at 72 pt (Mac 64 pt), centred, 28 pt below the top safe area.
+- Title, centred, `.largeTitle` bold: **Welcome to Wireloom**. Under it, centred, `.title3` secondary: "Your news, woven together."
+- 28 pt gap, then three rows, leading-aligned, 22 pt apart, in this order. Each row: a 36 pt symbol column (symbol in the accent colour, `.title2`, top-aligned), then a title in `.headline` and a text in `.subheadline` secondary that wraps freely.
+  1. `square.stack.3d.up.fill` **Stories**: "When several of your sources report the same event, Wireloom groups their articles into one story, so you can see who is covering it and how."
+  2. `circle.lefthalf.filled` **Coverage Gaps**: "A coverage gap is a story that sources on one side are covering and sources on the other are not. Wireloom points them out, so you can see what you might be missing."
+  3. `list.bullet` **Feeds**: "Feeds are the sources you follow. You choose them, and Wireloom shows how each one is doing."
+- Bottom, pinned, full width within the margins: prominent **Continue**.
+- The rows are a single scroll view so large text scrolls under the pinned button. VoiceOver reads each row as one element. Max content width 520 pt on iPad and Mac, centred.
+
+### 6.2 AI Summaries page and Settings
+
+Unchanged except the first choice's name: **Apple Intelligence (Local)**, subtitle still "On this device". Everywhere that choice is named (introduction, Settings > Stories on both platforms, panel attributions that name the choice stay as they are if they name the model rather than the choice).
+
+### 6.3 iCloud page (new, third)
+
+Shown only when the device has no iCloud account in Wireloom yet. Skipped (and marked shown) when one exists.
+
+- Top: `icloud.fill` at 56 pt in the accent colour, centred. Title, `.largeTitle` bold, centred: **Sync with iCloud**. Under it, `.body` secondary, centred: "Keep your feeds and what you have read the same on your iPhone, iPad and Mac."
+- 24 pt gap, then a grouped card titled **What to know** with short rows, each a symbol and one sentence (final sentences are in `Shared/Stories/CloudIntroductionStrings`; they must stay factual and are the owner's to approve):
+  - `lock.fill`: how Apple protects the data.
+  - `person.crop.circle.badge.checkmark`: whose account it is in, and that Wireloom's developer cannot read it.
+  - `exclamationmark.circle`: that iCloud is Apple's service, under Apple's terms, which Apple can change.
+- 20 pt gap, then a grouped card with one switch: **Turn Off “On My iPhone”** ("On My Mac" on the Mac; the account's real name), with the footer "Your feeds will be kept in iCloud only. You can turn the account back on in Settings." Default **on** when that account has no feeds. When it has feeds, default **off**, and the footer reads "“On My iPhone” has 12 feeds. They stay on this device and are not moved to iCloud."
+- Bottom, pinned: prominent **Use iCloud**, and under it a plain button **Not Now**.
+- States: while the account is being added, the button shows a spinner and both buttons are disabled. If it fails, an inline message in the card area in the system red with the reason, and the buttons work again. If iCloud is not available on the device (not signed in, or iCloud Drive off), the card and switch are replaced by one line, "Sign in to iCloud in Settings to sync with iCloud.", with a bordered **Open Settings** button, and the bottom button is **Continue**.
+- Nothing is turned on by showing the page. iCloud is added only by pressing **Use iCloud**.
+
+### 6.4 Choose Your Sources
+
+- **Balanced Start is removed**, so the app does not appear to recommend particular sources.
+- In its place, at the trailing edge of the balance strip's row, a status symbol, 24 pt (Mac 18 pt), counting the selection plus feeds already followed:
+  - `xmark.circle.fill`, system red: fewer than two sources, so no stories can form.
+  - `exclamationmark.triangle.fill`, system yellow: enough for Stories, not yet for Coverage Gaps.
+  - `checkmark.circle.fill`, system green: enough for both.
+  The line under the strip says the same in words, so colour and shape are never the only sign: "Add 2 sources to start seeing Stories." / the existing "Add 2 more sources on the Right to unlock Coverage Gaps." / "Enough for Stories and Coverage Gaps." The symbol's VoiceOver label is that sentence.
+- **Two more filters**, as a row of two menu buttons between the search field and the category chips, leading-aligned, 8 pt apart, capsule style matching the chips (Mac: two small pop-up buttons):
+  - **Side**: All Sides (default), Left, Center, Right, Unlabelled. Left includes Lean Left; Right includes Lean Right.
+  - **Feed Text**: Any Length (default), Full text, Partial text, Short excerpts.
+  Each button shows its current choice ("Side: Left"); a button with a choice other than the default is filled with the accent colour like a selected chip. The filters combine with each other, with the category chip and with search (search no longer hides the chips row's filters). No result: "No sources match." centred, with a **Clear Filters** button.
+- Filters never change what is selected. The count on the Subscribe button is always the whole selection.
+
+### 6.5 Tab bar while reading (open)
+
+The owner wants the tab bar reduced to its small round button as soon as an article, a story, or a feed's article list is open, not only after scrolling. Whether the system allows forcing that state is being checked; see `iOSTabBarWiring.md` when decided.

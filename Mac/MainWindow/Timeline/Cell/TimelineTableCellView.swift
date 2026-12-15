@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import QuartzCore
 import RSCore
 import Articles
 

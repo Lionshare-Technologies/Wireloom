@@ -48,6 +48,10 @@ private extension StoryIntroductionSheet {
 	/// default text size.
 	static let welcomeSheetSize = NSSize(width: 480.0, height: 520.0)
 
+	/// Tall enough for the iCloud page when iCloud can be used, with the
+	/// switch showing, at the default text size.
+	static let cloudSheetSize = NSSize(width: 480.0, height: 640.0)
+
 	static func makeSheetWindow(for page: StoryIntroduction.Page, on window: NSWindow) -> NSWindow {
 		let done = { [weak window] in
 			endSheet(of: window)
@@ -58,7 +62,7 @@ private extension StoryIntroductionSheet {
 		case .summaries:
 			return makeSheetWindow(rootView: StorySummaryIntroductionSheetView(model: StorySummaryChoiceModel(), done: done))
 		case .cloud:
-			return makeSheetWindow(rootView: CloudIntroductionPage(model: CloudIntroductionModel(), done: done).frame(width: 480.0, height: 480.0))
+			return makeSheetWindow(rootView: CloudIntroductionPage(model: CloudIntroductionModel(), done: done).frame(width: cloudSheetSize.width, height: cloudSheetSize.height))
 		case .sources:
 			return SourcePickerSheet.makeSheetWindow(close: done)
 		}

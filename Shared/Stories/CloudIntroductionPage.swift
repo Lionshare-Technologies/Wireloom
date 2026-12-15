@@ -2,11 +2,14 @@
 //  CloudIntroductionPage.swift
 //  Wireloom
 //
-//  The introduction's iCloud page (design 6.3), for both platforms. This is
-//  a plain stand-in that shows everything `CloudIntroductionModel` offers;
-//  the designed page replaces this view and keeps its initializer. The flow
-//  creates it in one line on each platform (StoryIntroductionScreen.swift,
-//  StoryIntroductionSheet.swift) and moves on when `done` is called.
+//  The introduction's iCloud page (design 6.3), for both platforms: the
+//  header, then what `CloudIntroductionModel` says to show. While iCloud is
+//  being checked, a progress view. When it can be used, the What to know
+//  card, the switch for the account on this device, and Use iCloud over Not
+//  Now. When it cannot, one line with a button that opens Settings, and
+//  Continue. The flow creates the page in one line on each platform
+//  (StoryIntroductionScreen.swift, StoryIntroductionSheet.swift) and moves
+//  on when `done` is called.
 //
 
 import SwiftUI
@@ -18,16 +21,17 @@ struct CloudIntroductionPage: View {
 	let done: () -> Void
 
 	var body: some View {
-		ScrollView {
-			VStack(alignment: .leading, spacing: 16.0) {
-				Text(verbatim: CloudIntroductionStrings.title)
-					.font(.title2)
-					.bold()
-				Text(verbatim: CloudIntroductionStrings.subtitle)
+		StoryIntroductionPageLayout {
+			VStack(spacing: CloudIntroductionPage.sectionSpacing) {
+				CloudIntroductionHeader()
 				content
 			}
-			.padding(20.0)
+		} buttons: {
+			buttons
 		}
+		#if os(iOS)
+		.navigationBarTitleDisplayMode(.inline)
+		#endif
 		.task {
 			await model.refreshAvailability()
 		}
@@ -41,55 +45,235 @@ struct CloudIntroductionPage: View {
 
 private extension CloudIntroductionPage {
 
+	static let sectionSpacing: CGFloat = 24.0
+	static let cardSpacing: CGFloat = 20.0
+	static let unavailableSpacing: CGFloat = 16.0
+
+	// MARK: Content
+
 	@ViewBuilder var content: some View {
 		switch model.availability {
 		case .checking:
 			ProgressView()
+				.frame(maxWidth: .infinity)
 		case .available:
-			Text(verbatim: CloudIntroductionStrings.cardTitle)
-				.font(.headline)
-			Text(verbatim: CloudIntroductionStrings.protectionText)
-			Text(verbatim: CloudIntroductionStrings.ownershipText)
-			Text(verbatim: CloudIntroductionStrings.staysOnDeviceText)
-			Text(verbatim: CloudIntroductionStrings.termsText)
+			availableContent
+		case .unavailable:
+			unavailableContent
+		}
+	}
+
+	var availableContent: some View {
+		VStack(alignment: .leading, spacing: CloudIntroductionPage.cardSpacing) {
+			CloudIntroductionFactsCard()
 			if model.showsLocalAccountSwitch {
-				Toggle(isOn: $model.turnsOffLocalAccount) {
-					Text(verbatim: model.localAccountSwitchLabel)
-				}
-				.disabled(model.isWorking)
-				Text(verbatim: model.localAccountFooter)
-					.foregroundStyle(.secondary)
+				CloudIntroductionLocalAccountCard(model: model)
 			}
 			if let errorMessage = model.errorMessage {
-				Text(verbatim: errorMessage)
-					.foregroundStyle(.red)
-			}
-			Button {
-				Task {
-					await model.useICloud()
-				}
-			} label: {
-				Text(verbatim: CloudIntroductionStrings.useICloudButton)
-			}
-			.disabled(model.isWorking)
-			Button {
-				model.notNow()
-			} label: {
-				Text(verbatim: CloudIntroductionStrings.notNowButton)
-			}
-			.disabled(model.isWorking)
-		case .unavailable:
-			Text(verbatim: CloudIntroductionStrings.unavailableText)
-			Button {
-				model.openSystemSettings()
-			} label: {
-				Text(verbatim: CloudIntroductionStrings.openSettingsButton)
-			}
-			Button {
-				model.notNow()
-			} label: {
-				Text(verbatim: CloudIntroductionStrings.continueButton)
+				errorText(errorMessage)
 			}
 		}
+	}
+
+	/// The one line, or in its place the reason Use iCloud failed, over the
+	/// button that opens Settings.
+	var unavailableContent: some View {
+		VStack(spacing: CloudIntroductionPage.unavailableSpacing) {
+			if let errorMessage = model.errorMessage {
+				errorText(errorMessage)
+			} else {
+				unavailableText
+			}
+			openSettingsButton
+		}
+		.frame(maxWidth: .infinity)
+	}
+
+	var unavailableText: some View {
+		Text(verbatim: CloudIntroductionStrings.unavailableText)
+			.multilineTextAlignment(.center)
+			.fixedSize(horizontal: false, vertical: true)
+	}
+
+	var openSettingsButton: some View {
+		Button {
+			model.openSystemSettings()
+		} label: {
+			Text(verbatim: CloudIntroductionStrings.openSettingsButton)
+		}
+		.buttonStyle(.bordered)
+	}
+
+	func errorText(_ message: String) -> some View {
+		Text(verbatim: message)
+			.font(.subheadline)
+			.foregroundStyle(Color.red)
+			.multilineTextAlignment(.center)
+			.fixedSize(horizontal: false, vertical: true)
+			.frame(maxWidth: .infinity)
+	}
+
+	// MARK: Buttons
+
+	@ViewBuilder var buttons: some View {
+		if model.availability == .unavailable {
+			StoryIntroductionPrimaryButton(title: CloudIntroductionStrings.continueButton) {
+				model.notNow()
+			}
+		} else {
+			useICloudButton
+			notNowButton
+		}
+	}
+
+	/// Not enabled until it is known that iCloud can be used.
+	var useICloudButton: some View {
+		StoryIntroductionPrimaryButton(title: CloudIntroductionStrings.useICloudButton, isWorking: model.isWorking) {
+			Task {
+				await model.useICloud()
+			}
+		}
+		.disabled(model.isWorking || model.availability != .available)
+	}
+
+	var notNowButton: some View {
+		StoryIntroductionPlainButton(title: CloudIntroductionStrings.notNowButton) {
+			model.notNow()
+		}
+		.disabled(model.isWorking)
+	}
+}
+
+// MARK: - Header
+
+/// The iCloud symbol, the title and the line under it, centred.
+private struct CloudIntroductionHeader: View {
+
+	var body: some View {
+		VStack(spacing: 12.0) {
+			Image(systemName: "icloud.fill")
+				.font(.system(size: 56.0))
+				.foregroundStyle(.tint)
+				.accessibilityHidden(true)
+			titles
+		}
+		.frame(maxWidth: .infinity)
+	}
+
+	private var titles: some View {
+		VStack(spacing: 6.0) {
+			Text(verbatim: CloudIntroductionStrings.title)
+				.font(.largeTitle)
+				.bold()
+				.accessibilityAddTraits(.isHeader)
+			Text(verbatim: CloudIntroductionStrings.subtitle)
+				.font(.body)
+				.foregroundStyle(.secondary)
+		}
+		.multilineTextAlignment(.center)
+		.fixedSize(horizontal: false, vertical: true)
+	}
+}
+
+// MARK: - What to know
+
+/// The card titled What to know: four short rows.
+private struct CloudIntroductionFactsCard: View {
+
+	#if os(macOS)
+	private static let deviceSymbolName = "laptopcomputer"
+	private static let contentPadding: CGFloat = 6.0
+	#else
+	private static let deviceSymbolName = "iphone"
+	private static let contentPadding: CGFloat = 0.0
+	#endif
+
+	var body: some View {
+		GroupBox {
+			rows
+				.padding(CloudIntroductionFactsCard.contentPadding)
+		} label: {
+			Text(verbatim: CloudIntroductionStrings.cardTitle)
+				.accessibilityAddTraits(.isHeader)
+		}
+	}
+
+	private var rows: some View {
+		VStack(alignment: .leading, spacing: 12.0) {
+			CloudIntroductionFactRow(symbolName: "lock.fill", text: CloudIntroductionStrings.protectionText)
+			CloudIntroductionFactRow(symbolName: "person.crop.circle.badge.checkmark", text: CloudIntroductionStrings.ownershipText)
+			CloudIntroductionFactRow(symbolName: CloudIntroductionFactsCard.deviceSymbolName, text: CloudIntroductionStrings.staysOnDeviceText)
+			CloudIntroductionFactRow(symbolName: "exclamationmark.circle", symbolColor: .orange, text: CloudIntroductionStrings.termsText)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+	}
+}
+
+/// One row of the card: a symbol and one sentence. VoiceOver reads the row
+/// as one element.
+private struct CloudIntroductionFactRow: View {
+
+	let symbolName: String
+	var symbolColor = Color.secondary
+	let text: String
+
+	@ScaledMetric(relativeTo: .subheadline) private var symbolWidth: CGFloat = 24.0
+
+	var body: some View {
+		HStack(alignment: .firstTextBaseline, spacing: 10.0) {
+			Image(systemName: symbolName)
+				.font(.subheadline)
+				.foregroundStyle(symbolColor)
+				.frame(width: symbolWidth)
+				.accessibilityHidden(true)
+			Text(verbatim: text)
+				.font(.subheadline)
+				.foregroundStyle(.primary)
+				.fixedSize(horizontal: false, vertical: true)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+		.accessibilityElement(children: .combine)
+	}
+}
+
+// MARK: - The local account
+
+/// The card with the switch that turns off the account on this device, and
+/// the line under it that says what the switch's position means.
+private struct CloudIntroductionLocalAccountCard: View {
+
+	@Bindable var model: CloudIntroductionModel
+
+	#if os(macOS)
+	private static let contentPadding: CGFloat = 6.0
+	#else
+	private static let contentPadding: CGFloat = 0.0
+	#endif
+
+	var body: some View {
+		VStack(alignment: .leading, spacing: 6.0) {
+			GroupBox {
+				toggle
+					.padding(CloudIntroductionLocalAccountCard.contentPadding)
+			}
+			footer
+		}
+	}
+
+	private var toggle: some View {
+		Toggle(isOn: $model.turnsOffLocalAccount) {
+			Text(verbatim: model.localAccountSwitchLabel)
+				.frame(maxWidth: .infinity, alignment: .leading)
+		}
+		.toggleStyle(.switch)
+		.disabled(model.isWorking)
+	}
+
+	private var footer: some View {
+		Text(verbatim: model.localAccountFooter)
+			.font(.footnote)
+			.foregroundStyle(.secondary)
+			.fixedSize(horizontal: false, vertical: true)
+			.padding(.horizontal, 4.0)
 	}
 }

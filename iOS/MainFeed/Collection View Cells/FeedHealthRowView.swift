@@ -23,7 +23,7 @@ struct FeedHealthRowModel {
 	let showsIcon: Bool
 	let health: FeedHealthLevel?
 	let activityText: String?
-	/// Stale, or a feed error. The text says so; the colour only repeats it.
+	/// Stale, no articles, or a feed error. The text says so; the colour only repeats it.
 	let isActivityWarning: Bool
 	let feedTextName: String?
 	let readerViewName: String?
@@ -46,7 +46,7 @@ struct FeedHealthRowModel {
 			return
 		}
 		self.activityText = SubscriptionsStrings.activityOrErrorText(for: row)
-		self.isActivityWarning = row.isStale || row.httpErrorCode != nil
+		self.isActivityWarning = row.isActivityWarning
 		self.feedTextName = SubscriptionsStrings.feedTextName(row.feedTextTier)
 		self.readerViewName = SubscriptionsStrings.readerViewName(row.readerViewStatus)
 		self.accessibilityLabel = SubscriptionsStrings.accessibilitySummary(for: row, includesAccount: false)

@@ -10,6 +10,7 @@
 //
 
 import Foundation
+import Account
 import StoryKit
 
 enum SubscriptionsStrings {
@@ -101,13 +102,34 @@ enum SubscriptionsStrings {
 		NSLocalizedString("Unsubscribe…", comment: "Subscriptions: command that removes the selected feeds, after a confirmation")
 	}
 
+	/// "Unsubscribe from “The Daily Example”?"
+	static func unsubscribeConfirmationTitle(feedName: String) -> String {
+		let format = NSLocalizedString("Unsubscribe from “%@”?", comment: "Subscriptions: title of the confirmation before unsubscribing from one feed; the placeholder is the feed’s name")
+		return String.localizedStringWithFormat(format, feedName)
+	}
+
+	/// "Unsubscribe from 3 Feeds?"
+	static func unsubscribeConfirmationTitle(feedCount: Int) -> String {
+		let format = NSLocalizedString("Unsubscribe from %lld Feeds?", comment: "Subscriptions: title of the confirmation before unsubscribing from several feeds, such as “Unsubscribe from 3 Feeds?”")
+		return String.localizedStringWithFormat(format, feedCount)
+	}
+
+	static var unsubscribeConfirmationMessage: String {
+		NSLocalizedString("Its articles will be removed. You can undo this.", comment: "Subscriptions: text of the confirmation before unsubscribing")
+	}
+
+	/// The confirmation’s button, and the name of the action in Edit > Undo.
+	static var unsubscribeButton: String {
+		NSLocalizedString("Unsubscribe", comment: "Subscriptions: the confirmation’s button that unsubscribes, and the name of the action in Edit > Undo")
+	}
+
 	// MARK: - Health
 
 	/// "Needs Attention", "Limited" or "Healthy".
 	static func healthName(_ level: FeedHealthLevel) -> String {
 		switch level {
 		case .needsAttention:
-			NSLocalizedString("Needs Attention", comment: "Subscriptions: health of a feed that has stopped publishing or returns an error")
+			NSLocalizedString("Needs Attention", comment: "Subscriptions: health of a feed that has no articles, has stopped publishing or cannot be fetched")
 		case .limited:
 			NSLocalizedString("Limited", comment: "Subscriptions: health of a feed that carries only short excerpts, with no working Reader View")
 		case .healthy:
@@ -119,7 +141,7 @@ enum SubscriptionsStrings {
 	static func healthExplanation(_ level: FeedHealthLevel) -> String {
 		switch level {
 		case .needsAttention:
-			NSLocalizedString("The feed has published nothing for 30 days, or its address returns an error.", comment: "Subscriptions help: what Needs Attention means")
+			NSLocalizedString("The feed has no articles, has published nothing for 30 days, or cannot be fetched.", comment: "Subscriptions help: what Needs Attention means")
 		case .limited:
 			NSLocalizedString("The feed carries only short excerpts, and Reader View is blocked on its site or has not been tried yet.", comment: "Subscriptions help: what Limited means")
 		case .healthy:
@@ -155,8 +177,20 @@ enum SubscriptionsStrings {
 		NSLocalizedString("Stale", comment: "Subscriptions: a feed whose newest article is more than 30 days old")
 	}
 
-	static var noArticlesYet: String {
-		NSLocalizedString("No articles yet", comment: "Subscriptions: a feed with no articles")
+	static var couldNotBeFetched: String {
+		NSLocalizedString("Could not be fetched", comment: "Subscriptions: a feed whose last download failed, other than with an HTTP error")
+	}
+
+	static var waitingToSync: String {
+		NSLocalizedString("Waiting to sync", comment: "Subscriptions: a feed with no articles that Wireloom holds back to space out requests to its host")
+	}
+
+	static var noArticles: String {
+		NSLocalizedString("No articles", comment: "Subscriptions: a feed that was fetched successfully but has no articles")
+	}
+
+	static var notFetchedYet: String {
+		NSLocalizedString("Not fetched yet", comment: "Subscriptions: a feed with no articles that has not been fetched yet, such as one just added")
 	}
 
 	/// "Last article 3 days ago".
@@ -177,15 +211,22 @@ enum SubscriptionsStrings {
 		return String.localizedStringWithFormat(format, relativeDate(date, now: now))
 	}
 
-	/// "Last article 3 days ago", "Stale, last article 40 days ago" or "No articles yet".
+	/// "Last article 3 days ago", "Stale, last article 40 days ago", or for a feed
+	/// with no articles "Could not be fetched", "Waiting to sync", "No articles" or "Not fetched yet".
 	static func activityText(_ activity: FeedActivity, now: Date = Date()) -> String {
 		switch activity {
 		case .active(let date):
 			lastArticle(date, now: now)
 		case .stale(let date):
 			staleLastArticle(date, now: now)
-		case .noArticlesYet:
-			noArticlesYet
+		case .couldNotBeFetched:
+			couldNotBeFetched
+		case .waitingToSync:
+			waitingToSync
+		case .noArticles:
+			noArticles
+		case .notFetchedYet:
+			notFetchedYet
 		}
 	}
 
@@ -201,6 +242,32 @@ enum SubscriptionsStrings {
 	static func feedError(_ statusCode: Int) -> String {
 		let format = NSLocalizedString("Feed error (%lld)", comment: "Subscriptions: the feed’s address returned an HTTP error, such as “Feed error (404)”")
 		return String.localizedStringWithFormat(format, statusCode)
+	}
+
+	/// "Feed error (404)" or "Could not be fetched" when the last fetch failed; nil when it did not.
+	static func fetchErrorText(for row: SubscriptionRow) -> String? {
+		if let httpErrorCode = row.httpErrorCode {
+			return feedError(httpErrorCode)
+		}
+		return row.fetchFailure == nil ? nil : couldNotBeFetched
+	}
+
+	/// Why a download failed, to end a sentence: "the connection timed out".
+	static func fetchFailureDescription(_ failure: FeedFetchFailure) -> String {
+		switch failure {
+		case .hostNotFound:
+			NSLocalizedString("the server could not be found", comment: "Subscriptions: why a feed could not be fetched; ends the sentence “Wireloom could not fetch this feed: …”")
+		case .timedOut:
+			NSLocalizedString("the connection timed out", comment: "Subscriptions: why a feed could not be fetched; ends the sentence “Wireloom could not fetch this feed: …”")
+		case .cannotConnect:
+			NSLocalizedString("the server could not be reached", comment: "Subscriptions: why a feed could not be fetched; ends the sentence “Wireloom could not fetch this feed: …”")
+		case .secureConnectionFailed:
+			NSLocalizedString("a secure connection could not be made", comment: "Subscriptions: why a feed could not be fetched; ends the sentence “Wireloom could not fetch this feed: …”")
+		case .unreadable:
+			NSLocalizedString("the feed could not be read", comment: "Subscriptions: why a feed could not be fetched; ends the sentence “Wireloom could not fetch this feed: …”")
+		case .other:
+			NSLocalizedString("the download failed", comment: "Subscriptions: why a feed could not be fetched; ends the sentence “Wireloom could not fetch this feed: …”")
+		}
 	}
 
 	// MARK: - Feed text
@@ -331,10 +398,7 @@ enum SubscriptionsStrings {
 
 	/// The activity, or the feed error when there is one: what the row’s second line says.
 	static func activityOrErrorText(for row: SubscriptionRow, now: Date = Date()) -> String {
-		if let httpErrorCode = row.httpErrorCode {
-			return feedError(httpErrorCode)
-		}
-		return activityText(row.activity, now: now)
+		fetchErrorText(for: row) ?? activityText(row.activity, now: now)
 	}
 
 	/// One plain sentence saying why a feed is not Healthy. Nil for a Healthy feed.
@@ -347,7 +411,11 @@ enum SubscriptionsStrings {
 				let format = NSLocalizedString("This feed’s address returned an error (%lld) the last time Wireloom checked it.", comment: "Feed inspector, Health section: why a feed needs attention; the number is an HTTP status such as 404")
 				return String.localizedStringWithFormat(format, httpErrorCode)
 			}
-			return NSLocalizedString("This feed has published nothing for more than 30 days.", comment: "Feed inspector, Health section: why a feed needs attention")
+			if let fetchFailure = row.fetchFailure {
+				let format = NSLocalizedString("Wireloom could not fetch this feed: %@.", comment: "Feed inspector, Health section: why a feed needs attention; the placeholder says why, such as “the connection timed out”")
+				return String.localizedStringWithFormat(format, fetchFailureDescription(fetchFailure))
+			}
+			return activityReason(row.activity)
 		case .limited:
 			if case .blocked = row.readerViewStatus {
 				return NSLocalizedString("This feed carries only short excerpts and its site blocks Reader View, so AI Summaries and Coverage Gap analysis have little text to work from.", comment: "Feed inspector, Health section: why a feed is Limited")
@@ -356,19 +424,61 @@ enum SubscriptionsStrings {
 		}
 	}
 
+	/// Why a feed that needs attention for its activity does: stale, or no articles and why.
+	private static func activityReason(_ activity: FeedActivity) -> String {
+		switch activity {
+		case .active, .stale:
+			return NSLocalizedString("This feed has published nothing for more than 30 days.", comment: "Feed inspector, Health section: why a feed needs attention")
+		case .couldNotBeFetched:
+			return NSLocalizedString("Wireloom could not fetch this feed.", comment: "Feed inspector, Health section: why a feed with no articles needs attention, when the reason for the failure is not known")
+		case .waitingToSync(let nextAttemptDate):
+			let reason = NSLocalizedString("Wireloom is spacing out requests to this feed’s host, so it has not been fetched yet.", comment: "Feed inspector, Health section: why a feed with no articles needs attention: Wireloom holds it back so as not to overload its host")
+			guard let nextAttemptDate else {
+				return reason
+			}
+			let format = NSLocalizedString("Next attempt after %@.", comment: "Feed inspector, Health section: when a feed held back for its host may next be fetched; the placeholder is a time, or a date and time")
+			return reason + " " + String.localizedStringWithFormat(format, nextAttemptText(nextAttemptDate))
+		case .noArticles:
+			return NSLocalizedString("This feed was fetched successfully but contains no articles.", comment: "Feed inspector, Health section: why a feed with no articles needs attention")
+		case .notFetchedYet:
+			return NSLocalizedString("This feed has not been fetched yet.", comment: "Feed inspector, Health section: why a feed with no articles needs attention, when it has not been fetched yet for no known reason")
+		}
+	}
+
+	/// A time today, else a date and time, in the user’s format.
+	private static func nextAttemptText(_ date: Date) -> String {
+		if Calendar.current.isDateInToday(date) {
+			return date.formatted(date: .omitted, time: .shortened)
+		}
+		return date.formatted(date: .abbreviated, time: .shortened)
+	}
+
 	/// One line under the Activity row.
 	static func activityNote(for row: SubscriptionRow) -> String {
 		if row.httpErrorCode != nil {
 			return NSLocalizedString("The feed’s address returned an error the last time it was checked.", comment: "Feed inspector, Health section: note under Activity for a feed whose address returns an error")
+		}
+		if row.fetchFailure != nil {
+			return couldNotBeFetchedNote
 		}
 		switch row.activity {
 		case .active:
 			return NSLocalizedString("The feed is publishing.", comment: "Feed inspector, Health section: note under Activity for a feed with recent articles")
 		case .stale:
 			return NSLocalizedString("The feed has published nothing for more than 30 days.", comment: "Feed inspector, Health section: note under Activity for a stale feed")
-		case .noArticlesYet:
-			return NSLocalizedString("The feed has not published anything yet.", comment: "Feed inspector, Health section: note under Activity for a feed with no articles")
+		case .couldNotBeFetched:
+			return couldNotBeFetchedNote
+		case .waitingToSync:
+			return NSLocalizedString("The feed is waiting its turn to be fetched.", comment: "Feed inspector, Health section: note under Activity for a feed Wireloom holds back to space out requests to its host")
+		case .noArticles:
+			return NSLocalizedString("The feed was fetched but has no articles.", comment: "Feed inspector, Health section: note under Activity for a feed fetched successfully with no articles")
+		case .notFetchedYet:
+			return NSLocalizedString("The feed has not been fetched yet.", comment: "Feed inspector, Health section: note under Activity for a feed not fetched yet")
 		}
+	}
+
+	private static var couldNotBeFetchedNote: String {
+		NSLocalizedString("The feed could not be fetched the last time Wireloom tried.", comment: "Feed inspector, Health section: note under Activity for a feed whose last download failed")
 	}
 
 	/// One line under the Feed Text row.
@@ -409,9 +519,12 @@ enum SubscriptionsStrings {
 			name += " (\(row.accountName))"
 		}
 		var details = [String]()
-		details.append(activityText(row.activity, now: now))
-		if let httpErrorCode = row.httpErrorCode {
-			details.append(feedError(httpErrorCode))
+		// A feed with no articles that could not be fetched is described by its error alone.
+		if row.activity != .couldNotBeFetched {
+			details.append(activityText(row.activity, now: now))
+		}
+		if let fetchErrorText = fetchErrorText(for: row) {
+			details.append(fetchErrorText)
 		}
 		details.append(feedTextName(row.feedTextTier))
 		if let averageWordCount = row.averageWordCount {

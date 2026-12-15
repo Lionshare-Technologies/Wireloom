@@ -143,7 +143,7 @@ struct SubscriptionHealthCell: View {
 
 // MARK: - Last article
 
-/// When the feed last published. A stale feed and a feed error are orange, and say so in words.
+/// When the feed last published. A stale feed, a feed with no articles and a feed error are orange, and say so in words.
 struct SubscriptionLastArticleCell: View {
 
 	let row: SubscriptionRow
@@ -158,26 +158,30 @@ struct SubscriptionLastArticleCell: View {
 	}
 
 	private var text: String {
-		if let httpErrorCode = row.httpErrorCode {
-			return SubscriptionsStrings.feedError(httpErrorCode)
+		if let fetchErrorText = SubscriptionsStrings.fetchErrorText(for: row) {
+			return fetchErrorText
 		}
 		switch row.activity {
 		case .active(let date):
 			return SubscriptionsMacStyle.capitalizingFirstLetter(SubscriptionsStrings.relativeDate(date))
 		case .stale(let date):
 			return SubscriptionsStrings.staleSince(date)
-		case .noArticlesYet:
-			return SubscriptionsStrings.noArticlesYet
+		case .couldNotBeFetched, .waitingToSync, .noArticles, .notFetchedYet:
+			return SubscriptionsStrings.activityText(row.activity)
 		}
 	}
 
-	/// The tooltip gives the activity in full, which a feed error otherwise hides.
+	/// The tooltip gives the activity in full, which a feed error otherwise hides;
+	/// for a feed with no articles, why it has none.
 	private var helpText: String {
-		SubscriptionsStrings.activityText(row.activity)
+		if row.newestArticleDate == nil, let reason = SubscriptionsStrings.healthReason(for: row) {
+			return reason
+		}
+		return SubscriptionsStrings.activityText(row.activity)
 	}
 
 	private var isWarning: Bool {
-		row.httpErrorCode != nil || row.isStale
+		row.isActivityWarning
 	}
 
 	private var textColor: Color {

@@ -82,6 +82,8 @@ Written on 15 December 2026 on top of build 6; not compiled when written. Design
 3. **A new install** has no feeds until you choose some.
 4. **Mark as read.** Rest on a list: unread dots fade after about a second. Flick quickly: those rows stay unread. Settings > General > Mark as Read reads "When opened or shown in the Timeline".
 5. **iPhone, tab bar while reading.** Open a story, or a feed in the Feeds tab: the tab bar should be gone at once, with no button in its place. Back brings the tab bar back.
+6. **Stories with fewer than two feeds.** With no feeds, or one, Stories shows "Stories Needs at Least Two Sources" and Browse Sources opens the source picker; adding a second feed takes the screen away.
+7. **Stories with no stories.** With two or more feeds and no shared event, Stories shows "No Stories", the way Coverage Gaps shows "No Coverage Gaps".
 
 Worth exact steps:
 

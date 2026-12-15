@@ -18,14 +18,28 @@ On iPhone and iPad, Wireloom has four tabs:
 
 - **Stories**: the Stories list. The tab shows the list's unread count, the same way the sidebar would.
 - **Coverage Gaps**: the Coverage Gaps list, with its unread count.
-- **Feeds**: your accounts, folders and feeds, with Starred (and Today and All Unread, when you show them) at the top. **+** has **Browse Sources**, **Add Feed by Address** and **Add Folder**. The filter button beside it shows feeds by health: see Subscriptions and feed health. The gear button at the top left opens Settings.
+- **Feeds**: your accounts, folders and feeds, with Starred (and Today and All Unread, when you show them) at the top. **+** has **Browse Sources**, **Add Feed by Address** and **Add Folder**. The filter button beside it shows feeds by health: see Subscriptions and feed health.
 - **Search**: searches every article.
 
-The app opens on Stories, and each tab remembers where you were. Pull down a list to refresh it. Opening an article hides the tab bar; go back to the list to see it again. If you turn off Show Stories or Show Coverage Gaps in Settings > Tabs and Smart Feeds, that tab is hidden.
+Settings is not a tab. Open it with the gear button at the top left of the Feeds tab.
+
+The app opens on Stories, and each tab remembers where you were. Pull down a list to refresh it. If you turn off Show Stories or Show Coverage Gaps in Settings > Tabs and Smart Feeds, that tab is hidden.
+
+On iPhone, the tab bar shows only on each tab's first screen: the Stories, Coverage Gaps and Search lists, and the list of your feeds. When you open a feed's article list, an article or a story, the tab bar is hidden. The back button at the top left returns to the tab's first screen, where the tab bar shows again. iPad works the same way when Wireloom is narrow, such as in Slide Over; at full width the tab bar stays.
 
 On iPad the tabs are at the top of the screen. You can show them as a sidebar with the system's sidebar button. In the sidebar, a **Feeds** section lists Starred (and Today and All Unread, when you show them), then each account with its folders, so you can open one directly.
 
 With a keyboard, Command-1 to Command-5 open Stories, Coverage Gaps, Starred, Today and All Unread, and Command-6 opens the Feeds tab.
+
+## Marking as read
+
+The **Mark as Read** setting decides when articles are marked as read without you marking them. It is in Settings > General, on the Mac and on iPhone and iPad.
+
+- **When opened or shown in the Timeline** (the default). An article is marked as read when you open it. An unread row is also marked as read once at least half of it has been visible in the Timeline for one second, and its unread dot fades out. The row stays in the Timeline. A row that leaves the screen before the second is up starts again when it comes back.
+- **When selected.** An article is marked as read when you open it.
+- **Manually only.** Articles are marked as read only when you mark them.
+
+In Stories and Coverage Gaps, a story marked as read by being shown, or by being opened, has every source's article in that story marked as read. In other lists only the row's own article is marked. **Mark All as Read** in Stories and Coverage Gaps also marks every source's article in the stories it lists.
 
 ## Stories
 
@@ -179,27 +193,52 @@ With AI summaries on, **What the Coverage Emphasises** compares the coverage in 
 
 **Include Closed Gaps** (on by default) keeps a story in Coverage Gaps for a day after the thin side covers it, marked "later". Closed gaps never get the badge in other lists.
 
+## Sync with iCloud
+
+The introduction has four pages, each shown once: Welcome to Wireloom, AI Summaries, Sync with iCloud and Choose Your Sources. **Sync with iCloud** keeps your feeds and what you have read the same on your iPhone, iPad and Mac. It is shown only when Wireloom has no iCloud account yet.
+
+Showing the page turns nothing on. Under **What to know** it says:
+
+- Apple encrypts your iCloud data in transit and on its servers. Apple holds the keys for this data, so it is not end-to-end encrypted.
+- Your feed list, your read and starred status, and your starred articles are stored in your own iCloud account, not on any Wireloom server.
+- iCloud is Apple’s service. Apple controls it and its terms, and can change either at any time.
+- Lean labels, your AI summary choice and your API key are not synced. They stay on this device.
+
+Below that, while the account on your device is on, is a switch, **Turn Off “On My iPhone”** (“On My Mac” on the Mac). With it on, once the iCloud account is added, the account on your device is turned off and new feeds go to iCloud. It is on to begin with when that account has no feeds. When it has feeds, the switch is off to begin with, and the page says those feeds stay on the device and are not moved to iCloud. You can turn the account back on in Settings.
+
+**Use iCloud** adds the iCloud account. **Not Now** goes on without it. If iCloud cannot be used on the device, the page says "Sign in to iCloud in Settings to sync with iCloud." (System Settings on the Mac), with a button that opens Settings, and **Continue** goes on.
+
+You can also add an iCloud account later in Settings, as in NetNewsWire.
+
 ## Choosing sources
 
 Wireloom comes with a list of about 150 well-known news outlets and their feeds, so you can subscribe without typing addresses. The list is part of the app: showing it sends no request to anyone. It has only feeds that the publishers offer on their own sites. Being listed says nothing about an outlet's quality or accuracy.
 
 You see the list in two places:
 
-- **Choose Your Sources**, a step in the introduction after the AI Summaries screen. Everyone sees it once, including people who used an earlier version. **Skip for Now** leaves it without subscribing.
+- **Choose Your Sources**, the last page of the introduction, after AI Summaries and Sync with iCloud. Everyone sees it once, including people who used an earlier version. **Skip for Now** leaves it without subscribing. Wireloom adds no feeds by itself when you first open it: the sources you choose here are your first feeds.
 - **Add Feed**, which has two parts at the top: **Browse Sources** shows the list, and **Enter Address** is for a feed's address. Add Feed opens on Enter Address when you have copied a web address, and on Browse Sources otherwise. On iPhone and iPad, **+** in the Feeds tab also has **Browse Sources**.
 
 ### Using the list
 
-- Type in the search field, or choose a category: All, National, World, Politics, Business, Technology, Science & Health, Local & Regional, or Opinion & Analysis.
+- Choose a category: All, National, World, Politics, Business, Technology, Science & Health, Local & Regional, or Opinion & Analysis.
+- Narrow the list with the two buttons above the categories. **Side** has All Sides, Left, Center, Right and Unlabelled; Left includes Lean Left, and Right includes Lean Right. **Feed Text** has Any Length, Full text, Partial text and Short excerpts. Each button shows its current choice, such as "Side: Left".
+- Type in the search field to find a source by name or web address. The search, the category and the filters all apply together.
+- When nothing matches, the list says "No sources match." **Clear Filters** goes back to All, All Sides and Any Length, and empties the search field.
+- Filters only change what is shown. They never change what you have selected.
 - Each source shows its lean label (or "Unlabelled") and how much text its feed carries: **Full text**, **Partial text** or **Short excerpts**. Sources you already follow say **Subscribed**.
 - Some sources have more than one feed, such as World or Politics. Use the arrow beside the source to see them and choose.
 - Select as many sources as you like, then press **Subscribe to 8 Sources** (the number is how many you chose). If some cannot be added, Wireloom lists them with the reason when it finishes; the others are kept.
 
-### The balance strip and Balanced Start
+### The balance strip
 
-Above the list, a coverage bar shows the sources you have chosen and the ones you already follow, by lean, with a line such as "3 Left · 1 Center · 0 Right". Until you have enough labelled sources for Coverage Gaps, it says what is missing, such as "Add 2 more sources on the Right to unlock Coverage Gaps." Then it says "Enough for Coverage Gaps."
+Above the list, a coverage bar shows the sources you have chosen and the ones you already follow, by lean, with a line such as "3 Left · 1 Center · 0 Right".
 
-**Balanced Start** selects about ten general news sources from across the lean scale. It only adds to your selection; it never removes a source you chose. You can change the selection before you subscribe.
+A second line, and a symbol at the end of the strip, say what those sources are enough for:
+
+- A red cross: fewer than two sources, so no stories can form. The line says how many to add, such as "Add 2 sources to start seeing Stories."
+- A yellow warning triangle: enough for Stories, not yet for Coverage Gaps. The line says what is missing, such as "Add 2 more sources on the Right to unlock Coverage Gaps."
+- A green checkmark: "Enough for Stories and Coverage Gaps."
 
 The lean labels in the list are the suggestions from Wireloom's starter list (see Suggested labels), not ratings. A feed you subscribe to gets its suggestion as a suggested label, which you can confirm, change or clear. The **?** button explains lean labels.
 
@@ -239,11 +278,11 @@ Wireloom can summarize the article you are reading, or a whole story across its 
 
 You choose in the Stories settings (on the Mac, Wireloom > Settings > Stories; on iPhone and iPad, Settings > Stories), and the introduction asks you the first time:
 
-- **Local** (on this device). Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and writes the summary on your device with Apple's on-device model. The text is not sent to any AI service, and there is no key and no cost. It needs a device that supports Apple Intelligence, running iOS 26, iPadOS 26 or macOS 26 or later; elsewhere the choice is dimmed, with the reason. Its summaries are plainer, and it reads at most 6 sources of a story.
+- **Apple Intelligence (Local)** (on this device). Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and writes the summary on your device with Apple's on-device model. The text is not sent to any AI service, and there is no key and no cost. It needs a device that supports Apple Intelligence, running iOS 26, iPadOS 26 or macOS 26 or later; elsewhere the choice is dimmed, with the reason. Its summaries are plainer, and it reads at most 6 sources of a story.
 - **Claude** (your own Anthropic API key). When you press Summarize, Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and sends that text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize.
 - **Disabled.** No summaries. The Summarize button is hidden on iPhone and iPad and dimmed on the Mac, and the Coverage section has no summary link.
 
-Until you choose, Wireloom uses Local where the on-device model is ready and Claude elsewhere. Claude does nothing without a key.
+Until you choose, Wireloom uses Apple Intelligence (Local) where the on-device model is ready and Claude elsewhere. Claude does nothing without a key.
 
 With Claude, the settings also show:
 

@@ -25,7 +25,7 @@ import StorySummarizer
 	static func name(for choice: SummaryProviderChoice) -> String {
 		switch choice {
 		case .local:
-			NSLocalizedString("Local", comment: "AI summaries: the choice that writes summaries on this device")
+			NSLocalizedString("Apple Intelligence (Local)", comment: "AI summaries: the choice that writes summaries on this device with Apple’s on-device model (Apple Intelligence is Apple’s name, not translated)")
 		case .privateCloudCompute:
 			NSLocalizedString("Private Cloud Compute", comment: "AI summaries: the choice that writes summaries with Apple’s model on Private Cloud Compute (Apple’s name, not translated)")
 		case .claude:
@@ -95,9 +95,9 @@ import StorySummarizer
 			return NSLocalizedString("This device does not support Apple Intelligence.", comment: "AI summaries: why Local is unavailable: the device is not supported")
 		case .systemTooOld:
 			#if os(macOS)
-			return NSLocalizedString("Local summaries need macOS 26 or later.", comment: "AI summaries: why Local is unavailable: the Mac’s system is too old")
+			return NSLocalizedString("Apple Intelligence (Local) needs macOS 26 or later.", comment: "AI summaries: why Local is unavailable: the Mac’s system is too old")
 			#else
-			return NSLocalizedString("Local summaries need iOS 26 or later.", comment: "AI summaries: why Local is unavailable: the device’s system is too old")
+			return NSLocalizedString("Apple Intelligence (Local) needs iOS 26 or later.", comment: "AI summaries: why Local is unavailable: the device’s system is too old")
 			#endif
 		case .appleIntelligenceOff:
 			#if os(macOS)
@@ -981,19 +981,19 @@ private extension StorySummaryStrings {
 		let isStory = failure.scope == .story
 		switch failure.error {
 		case .onDeviceModelUnavailable(.deviceNotSupported):
-			return FailureContent(symbolName: "exclamationmark.triangle", title: notAvailableOnThisDeviceTitle, message: NSLocalizedString("This device does not support Apple Intelligence, which Local summaries need. You can choose another option in Stories settings.", comment: "AI Summary error: Local, device not supported"), actions: [.openSettings])
+			return FailureContent(symbolName: "exclamationmark.triangle", title: notAvailableOnThisDeviceTitle, message: NSLocalizedString("This device does not support Apple Intelligence (Local). You can choose another option in Stories settings.", comment: "AI Summary error: Local, device not supported"), actions: [.openSettings])
 		case .onDeviceModelUnavailable(.systemTooOld):
 			#if os(macOS)
-			let message = NSLocalizedString("Local summaries need macOS 26 or later. You can choose another option in Stories settings.", comment: "AI Summary error on Mac: Local, system too old")
+			let message = NSLocalizedString("Apple Intelligence (Local) needs macOS 26 or later. You can choose another option in Stories settings.", comment: "AI Summary error on Mac: Local, system too old")
 			#else
-			let message = NSLocalizedString("Local summaries need iOS 26 or later. You can choose another option in Stories settings.", comment: "AI Summary error: Local, system too old")
+			let message = NSLocalizedString("Apple Intelligence (Local) needs iOS 26 or later. You can choose another option in Stories settings.", comment: "AI Summary error: Local, system too old")
 			#endif
 			return FailureContent(symbolName: "exclamationmark.triangle", title: needsNewerSystemTitle, message: message, actions: [.openSettings])
 		case .onDeviceModelUnavailable(.appleIntelligenceOff):
 			#if os(macOS)
-			let message = NSLocalizedString("Local summaries use Apple’s on-device model. Turn on Apple Intelligence in System Settings, then try again.", comment: "AI Summary error on Mac: Local, Apple Intelligence off")
+			let message = NSLocalizedString("Apple Intelligence (Local) uses Apple’s on-device model. Turn on Apple Intelligence in System Settings, then try again.", comment: "AI Summary error on Mac: Local, Apple Intelligence off")
 			#else
-			let message = NSLocalizedString("Local summaries use Apple’s on-device model. Turn on Apple Intelligence in Settings, then try again.", comment: "AI Summary error: Local, Apple Intelligence off")
+			let message = NSLocalizedString("Apple Intelligence (Local) uses Apple’s on-device model. Turn on Apple Intelligence in Settings, then try again.", comment: "AI Summary error: Local, Apple Intelligence off")
 			#endif
 			return FailureContent(symbolName: "switch.2", title: NSLocalizedString("Apple Intelligence Is Off", comment: "AI Summary error title"), message: message, actions: [.tryAgain])
 		case .onDeviceModelUnavailable(.modelNotReady):

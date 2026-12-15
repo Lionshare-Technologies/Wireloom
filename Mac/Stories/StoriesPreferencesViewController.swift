@@ -612,7 +612,6 @@ private extension StoriesPreferencesViewController {
 // MARK: - FeedLeanLabelsSheetView
 
 /// The shared Feed Lean Labels list, with a title and a Done button for the sheet.
-/// Also shown from the introduction. See StoryIntroductionSheet.swift.
 struct FeedLeanLabelsSheetView: View {
 
 	/// Coverage Gaps' Label Feeds… shows only the feeds with no label, while there are any.

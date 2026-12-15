@@ -97,7 +97,7 @@ private extension StoriesSettingsView {
 				Text("How Stories Work", comment: "Stories settings: button that shows the introduction again")
 			}
 			.sheet(isPresented: $isShowingIntroduction) {
-				StoryIntroductionScreen()
+				StoryIntroductionScreen(pages: StoryIntroduction.allPages)
 			}
 		}
 	}

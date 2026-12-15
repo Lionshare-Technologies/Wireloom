@@ -6,10 +6,8 @@
 //  sheet that lists the choices this build offers with their subtitles,
 //  what the selected one means, and the API key field when Claude is
 //  chosen. The two Claude models and the Reading Limits keep their
-//  defaults here; they are in Settings > Stories. The sheet follows the
-//  introduction's first sheet, and is shown once by itself to people who
-//  saw the introduction before it had this screen. See
-//  StoryIntroductionSheet.swift for how it is presented.
+//  defaults here; they are in Settings > Stories. It is the introduction's
+//  second page. See StoryIntroductionSheet.swift for how it is presented.
 //
 
 import SwiftUI

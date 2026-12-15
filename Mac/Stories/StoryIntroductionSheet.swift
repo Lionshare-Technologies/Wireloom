@@ -2,15 +2,14 @@
 //  StoryIntroductionSheet.swift
 //  Wireloom
 //
-//  The introduction on Mac: a sheet on the main window with the three
-//  topics, a button that opens the Feed Lean Labels list, and Continue,
-//  followed by a second sheet where the user chooses how AI summaries are
-//  written (StorySummaryIntroductionSheet.swift), and a third, Choose Your
-//  Sources (SourcePickerSheet.swift). It is shown once, at the first launch
-//  with stories, and can be opened again from the Debug menu. People who
-//  saw the introduction before it had the summary sheet are shown that
-//  sheet once, by itself; people who saw it before it had Choose Your
-//  Sources are shown that once, by itself.
+//  The introduction on Mac: the pages it is given (see
+//  `StoryIntroduction.Page`), one sheet after another on the main window,
+//  in order: Welcome, AI Summaries (StorySummaryIntroductionSheet.swift),
+//  iCloud (CloudIntroductionPage) and Choose Your Sources
+//  (SourcePickerSheet.swift). Each sheet begins only once the one before it
+//  has ended. At launch it shows the pages not shown yet, once; the Debug
+//  menu's Show Introduction shows them all. Each page is recorded as shown
+//  when its sheet begins.
 //
 
 import AppKit
@@ -19,54 +18,23 @@ import RSCore
 
 @MainActor enum StoryIntroductionSheet {
 
-	/// Shows the introduction as a sheet on `window`, then the summary sheet,
-	/// then Choose Your Sources. Returns false, and shows nothing, when the
-	/// window already has a sheet.
-	@discardableResult static func present(on window: NSWindow) -> Bool {
-		guard window.attachedSheet == nil else {
+	/// Shows `pages` as sheets on `window`, one after another. Returns false,
+	/// and shows nothing, when there are no pages or the window already has a
+	/// sheet. The flow stops if something else takes the window between two
+	/// sheets.
+	@discardableResult static func present(_ pages: [StoryIntroduction.Page], on window: NSWindow) -> Bool {
+		guard !pages.isEmpty, window.attachedSheet == nil else {
 			return false
 		}
 
-		let sheetView = StoryIntroductionSheetView(showFeedLeanLabels: { [weak window] in
-			endSheet(of: window, returnCode: .continue)
-		}, done: { [weak window] in
-			endSheet(of: window, returnCode: .OK)
-		})
-		let sheetWindow = makeSheetWindow(rootView: sheetView)
-
 		Task { @MainActor in
-			let response = await window.beginSheet(sheetWindow)
-			// The introduction is gone by now, so the list can take its place.
-			if response == .continue, window.attachedSheet == nil {
-				let labelsView = FeedLeanLabelsSheetView(done: { [weak window] in
-					endSheet(of: window, returnCode: .OK)
-				})
-				_ = await window.beginSheet(makeSheetWindow(rootView: labelsView))
-			}
-			// Then how summaries are written, and last the sources.
-			presentSummaryChoice(on: window, followedBySources: true)
-		}
-		return true
-	}
-
-	/// Shows the sheet where the user chooses how AI summaries are written,
-	/// and records that it was shown. With `followedBySources`, Choose Your
-	/// Sources is shown when that sheet closes. Returns false, and shows
-	/// nothing, when the window already has a sheet.
-	@discardableResult static func presentSummaryChoice(on window: NSWindow, followedBySources: Bool = false) -> Bool {
-		guard window.attachedSheet == nil else {
-			return false
-		}
-		let model = StorySummaryChoiceModel()
-		let sheetView = StorySummaryIntroductionSheetView(model: model, done: { [weak window] in
-			endSheet(of: window, returnCode: .OK)
-		})
-		let sheetWindow = makeSheetWindow(rootView: sheetView)
-		StorySummaryIntroduction.wasShown = true
-		Task { @MainActor in
-			_ = await window.beginSheet(sheetWindow)
-			if followedBySources {
-				SourcePickerSheet.present(on: window)
+			for page in pages {
+				guard window.attachedSheet == nil else {
+					return
+				}
+				let sheetWindow = makeSheetWindow(for: page, on: window)
+				StoryIntroduction.markPageShown(page)
+				_ = await window.beginSheet(sheetWindow)
 			}
 		}
 		return true
@@ -74,6 +42,22 @@ import RSCore
 }
 
 private extension StoryIntroductionSheet {
+
+	static func makeSheetWindow(for page: StoryIntroduction.Page, on window: NSWindow) -> NSWindow {
+		let done = { [weak window] in
+			endSheet(of: window)
+		}
+		switch page {
+		case .welcome:
+			return makeSheetWindow(rootView: StoryIntroductionSheetView(done: done))
+		case .summaries:
+			return makeSheetWindow(rootView: StorySummaryIntroductionSheetView(model: StorySummaryChoiceModel(), done: done))
+		case .cloud:
+			return makeSheetWindow(rootView: CloudIntroductionPage(model: CloudIntroductionModel(), done: done).frame(width: 480.0, height: 480.0))
+		case .sources:
+			return SourcePickerSheet.makeSheetWindow(close: done)
+		}
+	}
 
 	static func makeSheetWindow<Content: View>(rootView: Content) -> NSWindow {
 		let hostingController = NSHostingController(rootView: rootView)
@@ -84,11 +68,11 @@ private extension StoryIntroductionSheet {
 		return sheetWindow
 	}
 
-	static func endSheet(of window: NSWindow?, returnCode: NSApplication.ModalResponse) {
+	static func endSheet(of window: NSWindow?) {
 		guard let window, let sheetWindow = window.attachedSheet else {
 			return
 		}
-		window.endSheet(sheetWindow, returnCode: returnCode)
+		window.endSheet(sheetWindow, returnCode: .OK)
 	}
 }
 
@@ -96,7 +80,6 @@ private extension StoryIntroductionSheet {
 
 struct StoryIntroductionSheetView: View {
 
-	let showFeedLeanLabels: () -> Void
 	let done: () -> Void
 
 	var body: some View {
@@ -113,11 +96,6 @@ struct StoryIntroductionSheetView: View {
 			.padding(20.0)
 			Divider()
 			HStack {
-				Button {
-					showFeedLeanLabels()
-				} label: {
-					Text("Label Feeds…", comment: "Stories preferences: button that opens the list of feed lean labels")
-				}
 				Spacer()
 				Button {
 					done()
@@ -139,11 +117,8 @@ struct StoryIntroductionSheetView: View {
 
 extension AppDelegate {
 
-	/// Adds Show Introduction to the end of the Debug menu, and shows the
-	/// introduction on `window` if it has never been shown. If it has, but
-	/// from before it had the summary sheet, shows that sheet by itself. If
-	/// both have, but from before there was Choose Your Sources, shows that
-	/// by itself.
+	/// Adds Show Introduction to the end of the Debug menu, and shows on
+	/// `window` the pages of the introduction that have not been shown.
 	func prepareStoryIntroduction(window: NSWindow?) {
 		if let debugMenu = debugMenuItem?.submenu {
 			let item = NSMenuItem(title: "Show Introduction", action: #selector(showStoryIntroduction(_:)), keyEquivalent: "")
@@ -154,24 +129,9 @@ extension AppDelegate {
 		guard !Platform.isRunningUnitTests, let window else {
 			return
 		}
-		let needsIntroduction = !StoryIntroduction.wasShown
-		let needsSummaryChoice = !StorySummaryIntroduction.wasShown
-		// Not asked while the whole introduction is still to come: it ends with the sources.
-		let needsSources = !needsIntroduction && !SourcePickerIntroduction.wasShown
-		guard needsIntroduction || needsSummaryChoice || needsSources else {
-			return
-		}
 		// After launch has finished, when the main window is on screen.
 		Task { @MainActor in
-			if needsIntroduction {
-				if StoryIntroductionSheet.present(on: window) {
-					StoryIntroduction.wasShown = true
-				}
-			} else if needsSummaryChoice {
-				StoryIntroductionSheet.presentSummaryChoice(on: window, followedBySources: needsSources)
-			} else {
-				SourcePickerSheet.present(on: window)
-			}
+			StoryIntroductionSheet.present(StoryIntroduction.pagesForLaunch(), on: window)
 		}
 	}
 
@@ -180,6 +140,6 @@ extension AppDelegate {
 		guard let mainWindow else {
 			return
 		}
-		StoryIntroductionSheet.present(on: mainWindow)
+		StoryIntroductionSheet.present(StoryIntroduction.allPages, on: mainWindow)
 	}
 }

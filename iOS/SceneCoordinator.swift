@@ -689,9 +689,9 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	/// Opens Settings on the Stories screen.
 	func showStoriesSettings() {
-		// Wireloom: in the tab layout Settings is a tab.
-		if let router {
-			router.showSettings(opensStories: true)
+		// Wireloom: in the tab layout the coordinator of the tab on screen presents it.
+		if let router, router.presentingCoordinator !== self {
+			router.presentingCoordinator.showStoriesSettings()
 			return
 		}
 		let settingsView = SettingsView(presentingParentController: rootSplitViewController, opensStories: true)
@@ -2171,9 +2171,9 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func showSettings() {
-		// Wireloom: in the tab layout Settings is a tab.
-		if let router {
-			router.showSettings(opensStories: false)
+		// Wireloom: in the tab layout the coordinator of the tab on screen presents it.
+		if let router, router.presentingCoordinator !== self {
+			router.presentingCoordinator.showSettings()
 			return
 		}
 		let settingsView = SettingsView(presentingParentController: rootSplitViewController)

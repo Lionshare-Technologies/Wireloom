@@ -17,10 +17,6 @@ struct SettingsView: View {
 	let presentingParentController: RootSplitViewController?
 	/// Wireloom: true when Settings opens on the Stories screen, from the AI Summary panel.
 	var opensStories = false
-	/// Wireloom: set when Settings is the tab layout’s Settings tab: no Done button, nothing to dismiss.
-	var tabHost: SettingsTabHost?
-	/// Wireloom: the Settings tab goes to the Stories screen each time this changes.
-	var storiesRequestCount = 0
 
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.openURL) private var openURL
@@ -101,10 +97,8 @@ struct SettingsView: View {
 			}
 			.navigationTitle(NSLocalizedString("Settings", comment: "Settings"))
 			.toolbar {
-				if tabHost == nil {
-					ToolbarItem(placement: .confirmationAction) {
-						doneButton
-					}
+				ToolbarItem(placement: .confirmationAction) {
+					doneButton
 				}
 			}
 			.navigationDestination(for: SettingsDestination.self) { destination in
@@ -117,9 +111,6 @@ struct SettingsView: View {
 				didOpenStories = true
 				path = [.stories]
 			}
-		}
-		.onChange(of: storiesRequestCount) {
-			path = [.stories]
 		}
 		.fileImporter(isPresented: $isShowingOPMLImporter, allowedContentTypes: Self.opmlContentTypes) { result in
 			if case .success(let url) = result, let opmlAccount {
@@ -252,7 +243,7 @@ private extension SettingsView {
 				AccountInspectorView(account: account, isModal: false)
 			}
 		case .addAccount:
-			AddAccountView(presentationAnchor: presentingParentController?.view.window ?? tabHost?.hostingController?.view.window) {
+			AddAccountView(presentationAnchor: presentingParentController?.view.window) {
 				var transaction = Transaction()
 				transaction.disablesAnimations = true
 				withTransaction(transaction) {
@@ -271,7 +262,7 @@ private extension SettingsView {
 				.navigationTitle(NSLocalizedString("Timeline", comment: "Timeline"))
 		case .articles:
 			ArticlesSettingsView(importTheme: { url in
-				guard let settingsController = presentingParentController?.presentedViewController ?? tabHost?.hostingController else {
+				guard let settingsController = presentingParentController?.presentedViewController else {
 					return
 				}
 				try ArticleThemeImporter.importTheme(controller: settingsController, url: url)
@@ -284,13 +275,6 @@ private extension SettingsView {
 			AccountStatsView()
 		case .dinosaurs:
 			DinosaursView(dismissAndPresent: { dinosaur in
-				// Wireloom: the Settings tab isn’t dismissed; the feed opens in the Feeds tab.
-				if let tabHost {
-					tabHost.router?.show(.feeds) { coordinator in
-						coordinator.discloseFeed(dinosaur.feed, animations: [.scroll, .navigation])
-					}
-					return
-				}
 				presentingParentController?.dismiss(animated: true) {
 					presentingParentController?.coordinator.discloseFeed(dinosaur.feed, animations: [.scroll, .navigation])
 				}
@@ -371,17 +355,13 @@ private extension SettingsView {
 	}
 
 	func addNetNewsWireNewsFeed() {
+		presentingParentController?.dismiss(animated: true)
+
 		let addFeedView = AddFeedView(initialFeed: AccountManager.netNewsWireNewsURL, initialFeedName: NSLocalizedString("NetNewsWire News", comment: "NetNewsWire News"))
 		let hostingController = UIHostingController(rootView: addFeedView)
 		hostingController.modalPresentationStyle = .formSheet
 		hostingController.preferredContentSize = UIViewController.formSheetSize
 
-		// Wireloom: the Settings tab stays, and the sheet goes over it.
-		if let tabHost {
-			tabHost.hostingController?.present(hostingController, animated: true)
-			return
-		}
-		presentingParentController?.dismiss(animated: true)
 		presentingParentController?.present(hostingController, animated: true)
 	}
 

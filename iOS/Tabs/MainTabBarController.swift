@@ -21,7 +21,7 @@ final class MainTabBarController: UITabBarController {
 	/// As the Mac’s Go menu: ⌘1 Stories, ⌘2 Coverage Gaps, ⌘3 Starred, ⌘4 Today, ⌘5 All Unread, ⌘6 Feeds.
 	/// Stories, Coverage Gaps and Feeds select their tab; Starred, Today and All Unread open in the Feeds tab.
 	/// Each is left out while its tab or smart feed is hidden in Settings. Here, not in KeyboardManager, so
-	/// they work in every tab, Settings included. Settings keeps ⌘, and Search ⌥⌘F (KeyboardManager).
+	/// they work in every tab. Settings keeps ⌘, and Search ⌥⌘F (KeyboardManager).
 	override var keyCommands: [UIKeyCommand]? {
 		let smartFeeds = SmartFeedsController.shared
 		var keyCommands = [UIKeyCommand]()

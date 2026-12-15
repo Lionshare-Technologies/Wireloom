@@ -961,6 +961,28 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		}
 	}
 
+	/// Wireloom: an account row of the iPad tab sidebar’s Feeds group. Expands the account’s section, as
+	/// tapping its header does, and scrolls the header into view.
+	func expandAndRevealAccount(_ account: Account) {
+		guard let containerID = account.containerID else {
+			return
+		}
+		if !coordinator.isExpanded(containerID) {
+			findHeaderViewForAccount(account)?.setDisclosure(isExpanded: true, animated: true)
+			coordinator.expand(containerID)
+		}
+		DispatchQueue.main.async { [weak self] in
+			guard let self, let sectionIndex = self.dataSource.snapshot().sectionIdentifiers.firstIndex(of: account.accountID) else {
+				return
+			}
+			let headerIndexPath = IndexPath(item: 0, section: sectionIndex)
+			guard let attributes = self.collectionView.layoutAttributesForSupplementaryElement(ofKind: UICollectionView.elementKindSectionHeader, at: headerIndexPath) else {
+				return
+			}
+			self.collectionView.scrollRectToVisible(attributes.frame, animated: true)
+		}
+	}
+
 	private func findHeaderViewForAccount(_ account: Account) -> MainFeedCollectionHeaderReusableView? {
 		guard let sectionIndex = dataSource.snapshot().sectionIdentifiers.firstIndex(of: account.accountID) else {
 			return nil

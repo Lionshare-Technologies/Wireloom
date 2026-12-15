@@ -60,4 +60,9 @@ extension MainTabBarController: UITabBarControllerDelegate {
 	func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
 		router?.userDidSelect(selectedTab)
 	}
+
+	/// The iPad sidebar’s Feeds group owns no view controllers: the router opens its rows in the Feeds tab.
+	func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+		router?.shouldSelect(tab) ?? true
+	}
 }

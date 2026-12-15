@@ -1635,6 +1635,56 @@ struct SidebarItemNode: Hashable, Sendable {
 		selectSmartFeed(SmartFeedsController.shared.storiesFeed, completion: completion)
 	}
 
+	/// Wireloom: a row of the Feeds group in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
+	/// once the Feeds tab is on screen. A smart feed or folder is selected as a tap in the feeds list selects
+	/// it; an account, which has no timeline on iOS, is expanded and scrolled to. The feeds list stays shown.
+	func openFromTabSidebar(_ target: FeedsSidebarTarget) {
+		guard role.isFeeds else {
+			return
+		}
+		if isSearching {
+			mainTimelineViewController?.hideSearch()
+		}
+		let showsFeedsList = { [weak self] in
+			guard let self, !self.rootSplitViewController.isCollapsed else {
+				return
+			}
+			self.rootSplitViewController.showColumn(.primary, bypassDisplayModeRestriction: true)
+		}
+		switch target {
+		case .smartFeed(let sidebarItemID):
+			guard let smartFeed = SmartFeedsController.shared.find(by: sidebarItemID) else {
+				return
+			}
+			selectSmartFeed(smartFeed, completion: showsFeedsList)
+		case .folder(let accountID, let folderID):
+			guard let account = AccountManager.shared.existingAccount(accountID: accountID),
+				  let folder = account.existingFolder(withID: folderID) else {
+				return
+			}
+			markExpanded(account)
+			ensureFeedIsAvailableToSelect(folder) {
+				self.selectFeed(folder, animations: [.navigation, .scroll], completion: showsFeedsList)
+			}
+		case .account(let accountID):
+			guard let account = AccountManager.shared.existingAccount(accountID: accountID) else {
+				return
+			}
+			let revealAccount = { [weak self] in
+				guard let self else {
+					return
+				}
+				showsFeedsList()
+				self.mainFeedCollectionViewController.expandAndRevealAccount(account)
+			}
+			if mainFeedCollectionViewController.isHealthFilterActive {
+				mainFeedCollectionViewController.setHealthFilter(nil, completion: revealAccount)
+			} else {
+				revealAccount()
+			}
+		}
+	}
+
 	/// Does nothing when the smart feed is hidden, since it isn’t in the sidebar to select.
 	private func selectSmartFeed(_ smartFeed: SidebarItem, completion: (() -> Void)?) {
 		// Wireloom: a Stories or Coverage Gaps tab shows only its own smart feed; the others are in the Feeds tab.

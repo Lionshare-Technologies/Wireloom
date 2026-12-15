@@ -43,13 +43,18 @@ import RSCore
 
 private extension StoryIntroductionSheet {
 
+	/// The Welcome page scrolls, so its sheet's size is set here: the width of
+	/// the other introduction sheets, and the height its content takes at the
+	/// default text size.
+	static let welcomeSheetSize = NSSize(width: 480.0, height: 520.0)
+
 	static func makeSheetWindow(for page: StoryIntroduction.Page, on window: NSWindow) -> NSWindow {
 		let done = { [weak window] in
 			endSheet(of: window)
 		}
 		switch page {
 		case .welcome:
-			return makeSheetWindow(rootView: StoryIntroductionSheetView(done: done))
+			return makeSheetWindow(rootView: StoryIntroductionSheetView(done: done).frame(width: welcomeSheetSize.width, height: welcomeSheetSize.height))
 		case .summaries:
 			return makeSheetWindow(rootView: StorySummaryIntroductionSheetView(model: StorySummaryChoiceModel(), done: done))
 		case .cloud:
@@ -78,38 +83,17 @@ private extension StoryIntroductionSheet {
 
 // MARK: - StoryIntroductionSheetView
 
+/// The Welcome page in its sheet. Return goes on, and so does Escape: the
+/// page has nothing to cancel.
 struct StoryIntroductionSheetView: View {
 
 	let done: () -> Void
 
 	var body: some View {
-		VStack(alignment: .leading, spacing: 0.0) {
-			VStack(alignment: .leading, spacing: 16.0) {
-				Text(verbatim: StoryIntroduction.title)
-					.font(.title2)
-					.bold()
-					.accessibilityAddTraits(.isHeader)
-				ForEach(StoryIntroduction.topics) { topic in
-					StoryIntroductionTopicView(topic: topic)
-				}
+		StoryWelcomePage(done: done)
+			.onExitCommand {
+				done()
 			}
-			.padding(20.0)
-			Divider()
-			HStack {
-				Spacer()
-				Button {
-					done()
-				} label: {
-					Text("Continue", comment: "Introduction: button that goes on to the next screen")
-				}
-				.keyboardShortcut(.defaultAction)
-			}
-			.padding(12.0)
-		}
-		.frame(width: 480.0)
-		.onExitCommand {
-			done()
-		}
 	}
 }
 

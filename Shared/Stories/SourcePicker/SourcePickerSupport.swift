@@ -62,8 +62,6 @@ enum AddFeedMode: Int, Hashable, Sendable, CaseIterable {
 /// The picker's interface state. The selection itself is in `SourceSelectionModel`.
 @MainActor @Observable final class SourcePickerState {
 
-	/// The chosen category chip. Nil is All.
-	var selectedCategory: SourceCatalogCategory?
 	/// The sources whose other feeds are showing.
 	var expandedSourceIDs = Set<String>()
 	/// The row the keyboard is on (Mac).

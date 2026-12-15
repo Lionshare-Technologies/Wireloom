@@ -167,6 +167,129 @@ import StoryKit
 		#expect(model.categories.flatMap(\.items).map(\.id) == ["center-two"])
 	}
 
+	// MARK: - Filters
+
+	@Test func categoryFilter() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		model.categoryFilter = .world
+		#expect(model.categories.map(\.category) == [.world])
+		#expect(shownIDs(model) == ["left-two", "left-three", "center-two", "lean-right-full", "right-three"])
+	}
+
+	@Test func sideFilter() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		model.sideFilter = .left
+		#expect(shownIDs(model) == ["left-one", "lean-left-one", "left-two", "left-three", "lean-left-business"])
+		model.sideFilter = .center
+		#expect(shownIDs(model) == ["center-one", "center-three", "center-two"])
+		model.sideFilter = .right
+		#expect(shownIDs(model) == ["lean-right-one", "right-one", "right-two", "lean-right-full", "right-three"])
+		model.sideFilter = .unlabelled
+		#expect(shownIDs(model) == ["unlabelled"])
+		model.sideFilter = .all
+		#expect(shownIDs(model).count == model.items.count)
+	}
+
+	@Test func textLevelFilter() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		model.textLevelFilter = .full
+		#expect(shownIDs(model) == ["unlabelled", "lean-right-full", "lean-left-business"])
+		model.textLevelFilter = .partial
+		#expect(shownIDs(model) == ["center-two"])
+		model.textLevelFilter = .excerpt
+		#expect(!shownIDs(model).contains("center-two"))
+		#expect(!shownIDs(model).contains("unlabelled"))
+		#expect(shownIDs(model).contains("left-one"))
+	}
+
+	@Test func filtersCombineWithEachOtherAndSearch() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		model.sideFilter = .left
+		model.textLevelFilter = .full
+		#expect(shownIDs(model) == ["lean-left-business"])
+		model.clearFilters()
+
+		model.categoryFilter = .world
+		model.sideFilter = .right
+		model.textLevelFilter = .full
+		#expect(shownIDs(model) == ["lean-right-full"])
+		model.clearFilters()
+
+		// Search looks in every category only with All; otherwise in the chosen one.
+		model.searchText = "right one"
+		#expect(shownIDs(model) == ["lean-right-one", "right-one"])
+		model.categoryFilter = .world
+		#expect(shownIDs(model).isEmpty)
+		model.categoryFilter = nil
+		model.searchText = "one"
+		model.sideFilter = .right
+		#expect(shownIDs(model) == ["lean-right-one", "right-one"])
+	}
+
+	@Test func hasActiveFiltersAndClearFilters() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		#expect(!model.hasActiveFilters)
+		model.searchText = "  "
+		#expect(!model.hasActiveFilters)
+		model.searchText = "one"
+		#expect(model.hasActiveFilters)
+		model.searchText = ""
+		model.categoryFilter = .business
+		#expect(model.hasActiveFilters)
+		model.categoryFilter = nil
+		model.sideFilter = .unlabelled
+		#expect(model.hasActiveFilters)
+		model.sideFilter = .all
+		model.textLevelFilter = .excerpt
+		#expect(model.hasActiveFilters)
+
+		model.categoryFilter = .world
+		model.sideFilter = .center
+		model.searchText = "center"
+		model.clearFilters()
+		#expect(!model.hasActiveFilters)
+		#expect(model.categoryFilter == nil)
+		#expect(model.sideFilter == .all)
+		#expect(model.textLevelFilter == .any)
+		#expect(model.searchText.isEmpty)
+	}
+
+	@Test func filtersNeverChangeTheSelection() throws {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		let leftOne = try #require(model.item(withID: "left-one"))
+		let world = try #require(leftOne.otherFeeds.first)
+		model.setSelected(true, for: leftOne)
+		model.setSelected(true, feed: world, of: leftOne)
+		let rightOne = try #require(model.item(withID: "right-one"))
+		model.setSelected(true, for: rightOne)
+		let selected = model.selectedFeedURLs
+		let readiness = model.readiness
+
+		// Filters that hide every selected source.
+		model.categoryFilter = .business
+		model.sideFilter = .center
+		model.textLevelFilter = .partial
+		model.searchText = "nothing matches this"
+		#expect(shownIDs(model).isEmpty)
+		#expect(model.selectedFeedURLs == selected)
+		#expect(model.selectedCount == 3)
+		#expect(model.selectedSourceCount == 2)
+		#expect(model.readiness == readiness)
+
+		model.clearFilters()
+		#expect(model.selectedFeedURLs == selected)
+		#expect(model.selectedCount == 3)
+	}
+
+	@Test func filterNames() {
+		#expect(SourceSideFilter.allCases.map(\.name) == ["All Sides", "Left", "Center", "Right", "Unlabelled"])
+		#expect(SourceTextLevelFilter.allCases.map(\.name) == ["Any Length", "Full text", "Partial text", "Short excerpts"])
+		#expect(SourceCatalogStrings.sideFilterButtonTitle(.left) == "Side: Left")
+		#expect(SourceCatalogStrings.sideFilterButtonTitle(.all) == "Side: All Sides")
+		#expect(SourceCatalogStrings.textLevelFilterButtonTitle(.full) == "Feed Text: Full text")
+		#expect(SourceCatalogStrings.textLevelFilterButtonTitle(.any) == "Feed Text: Any Length")
+	}
+
 	// MARK: - Coverage
 
 	@Test func coverageCountsExistingFeedsAndTheSelection() throws {
@@ -253,6 +376,11 @@ import StoryKit
 // MARK: - Fixtures
 
 private extension SourceCatalogTests {
+
+	/// The IDs the list shows, in order.
+	func shownIDs(_ model: SourceSelectionModel) -> [String] {
+		model.categories.flatMap(\.items).map(\.id)
+	}
 
 	func bundledCatalogData() throws -> Data {
 		let url = try #require(Bundle.main.url(forResource: SourceCatalog.resourceName, withExtension: "json"))

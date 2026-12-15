@@ -101,13 +101,9 @@ private extension SourcePickerList {
 		!model.searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 	}
 
-	/// Every category while searching or with All chosen; otherwise the chosen one.
+	/// The sections the model's filters and search leave.
 	var visibleSections: [SourceSelectionModel.CategorySection] {
-		let sections = model.categories
-		guard !isSearching, let selectedCategory = state.selectedCategory else {
-			return sections
-		}
-		return sections.filter { $0.category == selectedCategory }
+		model.categories
 	}
 }
 

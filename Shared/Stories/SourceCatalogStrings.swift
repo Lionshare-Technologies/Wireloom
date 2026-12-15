@@ -181,6 +181,49 @@ enum SourceCatalogStrings {
 		}
 	}
 
+	// MARK: - Filters
+
+	static let sideFilterTitle = NSLocalizedString("Side", comment: "Source picker: the menu button that filters sources by side of the lean scale")
+	static let textLevelFilterTitle = NSLocalizedString("Feed Text", comment: "Source picker: the menu button that filters sources by how much text their feed carries")
+	static let noSourcesMatch = NSLocalizedString("No sources match.", comment: "Source picker: shown when the filters and search leave no sources")
+	static let clearFiltersTitle = NSLocalizedString("Clear Filters", comment: "Source picker: button that resets the category, side, feed text and search filters")
+
+	/// "All Sides", "Left", "Center", "Right" or "Unlabelled".
+	static func sideFilterName(_ filter: SourceSideFilter) -> String {
+		switch filter {
+		case .all:
+			NSLocalizedString("All Sides", comment: "Source picker: the Side filter’s choice that shows sources from every side, and those with no label")
+		case .left:
+			CoverageSide.left.name
+		case .center:
+			CoverageSide.center.name
+		case .right:
+			CoverageSide.right.name
+		case .unlabelled:
+			unlabelledTitle
+		}
+	}
+
+	/// "Any Length", "Full text", "Partial text" or "Short excerpts".
+	static func textLevelFilterName(_ filter: SourceTextLevelFilter) -> String {
+		guard let textLevel = filter.textLevel else {
+			return NSLocalizedString("Any Length", comment: "Source picker: the Feed Text filter’s choice that shows sources whatever their feed carries")
+		}
+		return textLevelName(textLevel)
+	}
+
+	/// The Side menu button's title: "Side: Left", "Side: All Sides".
+	static func sideFilterButtonTitle(_ filter: SourceSideFilter) -> String {
+		let format = NSLocalizedString("Side: %@", comment: "Source picker: the Side menu button; %@ is the current choice, such as “Left” or “All Sides”")
+		return String.localizedStringWithFormat(format, sideFilterName(filter))
+	}
+
+	/// The Feed Text menu button's title: "Feed Text: Full text", "Feed Text: Any Length".
+	static func textLevelFilterButtonTitle(_ filter: SourceTextLevelFilter) -> String {
+		let format = NSLocalizedString("Feed Text: %@", comment: "Source picker: the Feed Text menu button; %@ is the current choice, such as “Full text” or “Any Length”")
+		return String.localizedStringWithFormat(format, textLevelFilterName(filter))
+	}
+
 	// MARK: - Feed names and failures
 
 	/// The name a non-default feed is given when subscribed: "The New York Times: World".

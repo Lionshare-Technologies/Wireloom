@@ -31,10 +31,8 @@ struct SourcePickerTopContent: View {
 			SourcePickerBalanceStrip(model: model)
 				.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
 				.padding(.bottom, SourcePickerMetrics.blockSpacing)
-			if !isSearching {
-				SourcePickerCategoryChips(state: state)
-					.padding(.bottom, SourcePickerMetrics.chipsBottomPadding)
-			}
+			SourcePickerCategoryChips(model: model)
+				.padding(.bottom, SourcePickerMetrics.chipsBottomPadding)
 		}
 	}
 
@@ -338,17 +336,17 @@ private struct SourcePickerCoverageBar: UIViewRepresentable {
 /// All, then each category: one row that scrolls sideways. One is chosen at a time.
 private struct SourcePickerCategoryChips: View {
 
-	let state: SourcePickerState
+	let model: SourceSelectionModel
 
 	var body: some View {
 		ScrollView(.horizontal, showsIndicators: false) {
 			HStack(spacing: SourcePickerMetrics.chipSpacing) {
-				SourcePickerChip(title: SourceCatalogStrings.allCategoriesTitle, isSelected: state.selectedCategory == nil) {
-					state.selectedCategory = nil
+				SourcePickerChip(title: SourceCatalogStrings.allCategoriesTitle, isSelected: model.categoryFilter == nil) {
+					model.categoryFilter = nil
 				}
 				ForEach(SourceCatalogCategory.allCases) { category in
-					SourcePickerChip(title: category.name, isSelected: state.selectedCategory == category) {
-						state.selectedCategory = category
+					SourcePickerChip(title: category.name, isSelected: model.categoryFilter == category) {
+						model.categoryFilter = category
 					}
 				}
 			}

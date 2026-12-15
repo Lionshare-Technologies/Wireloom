@@ -62,7 +62,7 @@ Mac:
 
 iPhone and iPad:
 
-5. **Tabs.** Stories, Coverage Gaps, Feeds, Settings, Search. Open an article (the tab bar should hide and come back), switch tabs and return, use Search, open the app from a widget and from a notification.
+5. **Tabs.** Stories, Coverage Gaps, Feeds, Search. Open Settings from the gear at the top left of the Feeds tab (Done closes it). Open an article (the tab bar should hide and come back), switch tabs and return, use Search, open the app from a widget and from a notification.
 6. **Feeds tab.** Feeds that are not healthy show a symbol by their count; the filter button; Get Info has a Health section; the + menu.
 7. **Choosing sources and the warning.** As items 3 and 4.
 8. **iPad.** Turn the tab bar into a sidebar and use its Feeds section (Starred, a folder, an account); a narrow Slide Over window; ⌘1 to ⌘6 on a keyboard.

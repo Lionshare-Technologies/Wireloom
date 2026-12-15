@@ -175,15 +175,18 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	/// Wireloom: in the tab layout the bottom toolbar would stack above the tab bar, so its items move to the
-	/// navigation bar: Current Activity leading (the only way to see what a refresh is doing, and its errors),
-	/// Add trailing (a menu, see configureContextMenu) with the health filter to its left. Settings is a tab.
+	/// navigation bar: Settings leading, with Current Activity to its right (the only way to see what a refresh is
+	/// doing, and its errors), and Add trailing (a menu, see configureContextMenu) with the health filter to its left.
 	/// The read-feeds filter isn’t in the bar: the health filter of design 5.3 takes its place. The refresh text
 	/// is the navigation bar’s subtitle on iOS 26 (SceneCoordinator.updateNavigationBarSubtitles); on iOS 18 it isn’t shown.
 	func configureNavigationBarForTabLayout() {
 		guard SceneRouter.isTabLayout else {
 			return
 		}
-		navigationItem.leftBarButtonItem = currentActivityButton
+		let settingsButton = UIBarButtonItem(image: UIImage(systemName: "gearshape"), style: .plain, target: self, action: #selector(settings(_:)))
+		settingsButton.accessibilityLabel = NSLocalizedString("Settings", comment: "Settings")
+		// The first item is at the leading edge.
+		navigationItem.leftBarButtonItems = [settingsButton] + [currentActivityButton].compactMap { $0 }
 		// A tap opens the menu, rather than the action sheet.
 		addNewItemButton?.target = nil
 		addNewItemButton?.action = nil

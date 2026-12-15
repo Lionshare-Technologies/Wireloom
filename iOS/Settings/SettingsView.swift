@@ -604,7 +604,7 @@ private enum SettingsSection {
 		case .general:
 			Assets.Images.preferencesToolbarAppearance
 		case .sidebar:
-			UIImage(systemName: "square.stack.3d.up") ?? UIImage() // Wireloom: not the sidebar glyph, since the row is Tabs and Smart Feeds
+			UIImage(systemName: "dock.rectangle") ?? UIImage() // Wireloom: a tab bar glyph, since the row is Tabs and Smart Feeds
 		case .timeline:
 			Assets.Images.settingsTimeline
 		case .articles:

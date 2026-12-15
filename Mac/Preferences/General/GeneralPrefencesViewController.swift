@@ -39,7 +39,7 @@ final class GeneralPreferencesViewController: NSViewController {
 	override func viewDidLoad() {
 		super.viewDidLoad()
 		// Wireloom: the title in the nib is the former “When selected or scrolled past”.
-		markReadOnSelectionOrScrollButton?.title = NSLocalizedString("When opened or shown in the list", comment: "Mark as Read setting: articles are marked read when opened, or once their row has been shown in the article list for a second")
+		markReadOnSelectionOrScrollButton?.title = NSLocalizedString("When opened or shown in the Timeline", comment: "Mark as Read setting: articles are marked read when opened, or once their row has been shown in the article list for a second")
 		view.sizeToFittingSize()
 	}
 

@@ -66,7 +66,7 @@ iPhone and iPad:
 6. **Feeds tab.** Feeds that are not healthy show a symbol by their count; the filter button; Get Info has a Health section; the + menu.
 7. **Choosing sources and the warning.** As items 3 and 4.
 8. **iPad.** Turn the tab bar into a sidebar and use its Feeds section (Starred, a folder, an account); a narrow Slide Over window; ⌘1 to ⌘6 on a keyboard.
-9. **iPhone: tab bar while reading.** Opening an article, a story or a feed hides the tab bar at once, even at the top of the page, and a round tab button sits at the bottom left; its menu switches tabs; Back brings the tab bar back.
+9. **iPhone: tab bar while reading.** Opening an article, a story or a feed hides the tab bar at once, even at the top of the page; Back brings the tab bar back.
 
 Worth exact steps, because ordinary use will not find them:
 
@@ -80,12 +80,11 @@ Written on 15 December 2026 on top of build 6; not compiled when written. Design
 1. **Introduction.** Mac: Debug > Show Introduction. iPhone: Settings > How Stories Work. Four pages in order: Welcome (Stories, Coverage Gaps, Feeds), AI Summaries (the first choice is Apple Intelligence (Local)), Sync with iCloud, Choose Your Sources.
 2. **iCloud page.** On a device with no iCloud account in Wireloom: the four lines under What to know, the Turn Off switch (on when the local account is empty, off when it has feeds), Use iCloud, and that a feed added afterwards goes to iCloud. Signed out of iCloud: it should say so.
 3. **A new install** has no feeds until you choose some.
-4. **Mark as read.** Rest on a list: unread dots fade after about a second. Flick quickly: those rows stay unread. Settings > General > Mark as Read has the new wording.
-5. **iPhone, tab bar while reading.** Open a story, or a feed in the Feeds tab: the tab bar should be gone at once, with a round Tabs button at the bottom left whose menu switches tabs. Back brings the tab bar back.
+4. **Mark as read.** Rest on a list: unread dots fade after about a second. Flick quickly: those rows stay unread. Settings > General > Mark as Read reads "When opened or shown in the Timeline".
+5. **iPhone, tab bar while reading.** Open a story, or a feed in the Feeds tab: the tab bar should be gone at once, with no button in its place. Back brings the tab bar back.
 
 Worth exact steps:
 
-- **The article toolbar on iPhone now has seven buttons.** Check that none is cut off or missing, in portrait, on the smallest phone you have.
 - **Existing install:** at the next launch you should be shown the iCloud page once (only if Wireloom has no iCloud account) and nothing else.
 
 ## Decisions still open

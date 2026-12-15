@@ -193,22 +193,6 @@ import Account
 		coordinator.updateTabBarVisibility()
 	}
 
-	/// Design 6.5: the bottom toolbar’s first item below a tab’s first screen at compact width, where the tab bar
-	/// is hidden. It has the tab’s image, and its menu switches tab. Nil for a coordinator without a tab.
-	func makeTabsBarButtonItem(for coordinator: SceneCoordinator) -> UIBarButtonItem? {
-		guard let currentTab = tab(for: coordinator) else {
-			return nil
-		}
-		let menuElement = UIDeferredMenuElement.uncached { [weak self] completion in
-			completion(self?.tabsMenuActions(currentTab: currentTab) ?? [])
-		}
-		let title = NSLocalizedString("Tabs", comment: "Tabs button: a menu of the tabs, shown in place of the tab bar")
-		let item = UIBarButtonItem(title: title, image: image(for: currentTab), primaryAction: nil, menu: UIMenu(children: [menuElement]))
-		item.accessibilityLabel = title
-		item.accessibilityValue = self.title(for: currentTab)
-		return item
-	}
-
 	/// The Search tab, searching every article for `searchText` when given.
 	func showSearch(for searchText: String?) {
 		show(.search) { coordinator in
@@ -506,58 +490,6 @@ private extension SceneRouter {
 	func setTabBarHidden(for tab: Tab) {
 		let hidden = splitViewController(for: tab)?.coordinator?.prefersTabBarHidden ?? false
 		tabBarController.setTabBarHidden(hidden, animated: false)
-	}
-
-	/// The tab whose split view `coordinator` drives.
-	func tab(for coordinator: SceneCoordinator) -> Tab? {
-		if coordinator === feedsCoordinator {
-			return .feeds
-		}
-		return articleTabs.first(where: { $0.value.coordinator === coordinator })?.key
-	}
-
-	func title(for tab: Tab) -> String {
-		let smartFeeds = SmartFeedsController.shared
-		switch tab {
-		case .stories:
-			return smartFeeds.storiesFeed.nameForDisplay
-		case .coverageGaps:
-			return smartFeeds.coverageGapsFeed.nameForDisplay
-		case .feeds:
-			return NSLocalizedString("Feeds", comment: "Feeds")
-		case .search:
-			return NSLocalizedString("Search", comment: "Search")
-		}
-	}
-
-	/// The tab’s own image. The system draws the Search tab’s.
-	func image(for tab: Tab) -> UIImage? {
-		if tab == .search {
-			return UIImage(systemName: "magnifyingglass")
-		}
-		return tabs[tab]?.image
-	}
-
-	/// The shown tabs in tab order, the current one ticked. Built each time the menu opens, so it follows the
-	/// Show Stories and Show Coverage Gaps settings.
-	func tabsMenuActions(currentTab: Tab) -> [UIMenuElement] {
-		let order: [Tab] = [.stories, .coverageGaps, .feeds, .search]
-		return order.filter { isVisible($0) }.map { tab -> UIMenuElement in
-			let action = UIAction(title: title(for: tab), image: image(for: tab)) { [weak self] _ in
-				self?.selectFromTabsButton(tab)
-			}
-			action.state = tab == currentTab ? .on : .off
-			return action
-		}
-	}
-
-	/// As ⌘1 to ⌘6 do (`MainTabBarController.selectTabFromKeyboard`). The current tab does nothing.
-	func selectFromTabsButton(_ tab: Tab) {
-		guard tab != selectedTab, let uiTab = tabs[tab], tabBarController.tabs.contains(where: { $0 === uiTab }) else {
-			return
-		}
-		tabBarController.selectedTab = uiTab
-		userDidSelect(uiTab)
 	}
 
 	var allCoordinators: [SceneCoordinator] {

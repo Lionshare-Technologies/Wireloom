@@ -2,7 +2,7 @@
 //  ShownRowTracker.swift
 //  Wireloom
 //
-//  Mark as Read “When opened or shown in the list”: an unread row is marked
+//  Mark as Read “When opened or shown in the Timeline”: an unread row is marked
 //  read once it has been shown in the list for `MarkReadWhenShown.interval`
 //  without a break. The timelines say which rows are shown now; this keeps
 //  when each of them started being shown and says which are due.

@@ -310,7 +310,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			}
 		}
 	}
-	/// Wireloom: when each unread row shown now started being shown (Mark as Read “When opened or shown in the list”).
+	/// Wireloom: when each unread row shown now started being shown (Mark as Read “When opened or shown in the Timeline”).
 	private var shownRowTracker = ShownRowTracker<ArticleIdentityKey>()
 	/// When the one pending check of the shown rows is due. Nil when none is scheduled.
 	private var shownRowsCheckTime: TimeInterval?

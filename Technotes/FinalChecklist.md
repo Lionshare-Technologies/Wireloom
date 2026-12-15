@@ -80,7 +80,7 @@ Written on 15 December 2026 on top of build 6; not compiled when written. Design
 1. **Introduction.** Mac: Debug > Show Introduction. iPhone: Settings > How Stories Work. Four pages in order: Welcome (Stories, Coverage Gaps, Feeds), AI Summaries (the first choice is Apple Intelligence (Local)), Sync with iCloud, Choose Your Sources.
 2. **iCloud page.** On a device with no iCloud account in Wireloom: the four lines under What to know, the Turn Off switch (on when the local account is empty, off when it has feeds), Use iCloud, and that a feed added afterwards goes to iCloud. Signed out of iCloud: it should say so.
 3. **A new install** has no feeds until you choose some.
-4. **Mark as read.** Rest on a list: unread dots fade after about a second. Flick quickly: those rows stay unread. Settings > General > Mark as Read has the new wording.
+4. **Mark as read.** Rest on a list: unread dots fade after about a second. Flick quickly: those rows stay unread. Settings > General > Mark as Read reads "When opened or shown in the Timeline".
 5. **iPhone, tab bar while reading.** Open a story, or a feed in the Feeds tab: the tab bar should be gone at once, with no button in its place. Back brings the tab bar back.
 
 Worth exact steps:

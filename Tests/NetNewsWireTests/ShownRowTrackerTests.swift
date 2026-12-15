@@ -2,7 +2,7 @@
 //  ShownRowTrackerTests.swift
 //  NetNewsWireTests
 //
-//  Tests for Mark as Read “When opened or shown in the list”: which rows
+//  Tests for Mark as Read “When opened or shown in the Timeline”: which rows
 //  count as shown, and which are due to be marked read.
 //
 

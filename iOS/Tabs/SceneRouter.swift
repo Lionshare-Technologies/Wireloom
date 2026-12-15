@@ -156,7 +156,7 @@ import Account
 		guard let tab = tab(for: uiTab) else {
 			return
 		}
-		tabBarController.setTabBarHidden(false, animated: false)
+		setTabBarHidden(for: tab)
 		switch tab {
 		case .search:
 			// The search field is ready to type in, unless the tab still shows the last search.
@@ -482,7 +482,14 @@ private extension SceneRouter {
 		if tabBarController.selectedTab !== uiTab {
 			tabBarController.selectedTab = uiTab
 		}
-		tabBarController.setTabBarHidden(false, animated: false)
+		setTabBarHidden(for: tab)
+	}
+
+	/// Design 6.5: shown on a tab’s first screen, hidden below it at compact width, as the tab’s coordinator
+	/// prefers. A tab not yet made opens on its first screen.
+	func setTabBarHidden(for tab: Tab) {
+		let hidden = splitViewController(for: tab)?.coordinator?.prefersTabBarHidden ?? false
+		tabBarController.setTabBarHidden(hidden, animated: false)
 	}
 
 	var allCoordinators: [SceneCoordinator] {

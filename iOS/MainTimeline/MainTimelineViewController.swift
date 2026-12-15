@@ -334,6 +334,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 		super.viewDidAppear(animated)
 		isTimelineViewControllerPending = false
+		coordinator?.updateTabBarVisibility() // Wireloom: design 6.5, once the push or pop has finished
 		if navigationController?.navigationBar.alpha == 0 {
 			UIView.animate(withDuration: 0.5) {
 				self.navigationController?.navigationBar.alpha = 1

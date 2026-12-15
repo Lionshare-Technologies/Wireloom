@@ -2461,24 +2461,29 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 
 extension SceneCoordinator: UINavigationControllerDelegate {
 
-	/// Wireloom: in the tab layout the tab bar is hidden while the article is on screen in a collapsed split view.
-	/// It changes alongside the push or pop. A cancelled back swipe leaves the article on screen, so the
-	/// tab bar is set again for what is then on top.
+	/// Wireloom: in the tab layout the tab bar is hidden below the tab’s first screen in a collapsed split view
+	/// (design 6.5). It changes alongside the push or pop, and is set again when the transition ends, completed
+	/// or cancelled (a back swipe let go), for what is then on top.
 	func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
 		guard router != nil else {
 			return
 		}
-		setTabBarHidden(rootSplitViewController.isCollapsed && isArticleScreen(viewController), animated: animated)
-		navigationController.transitionCoordinator?.animate(alongsideTransition: nil) { [weak self, weak navigationController] context in
-			guard context.isCancelled, let self, let topViewController = navigationController?.topViewController else {
-				return
-			}
-			self.setTabBarHidden(self.rootSplitViewController.isCollapsed && self.isArticleScreen(topViewController), animated: false)
+		// A column’s own navigation controller, pushed inside the stack’s, doesn’t know what the stack shows.
+		let shownViewController = navigationController === stackNavigationController ? viewController : stackNavigationController?.topViewController
+		setTabBarHidden(shouldHideTabBar(showing: shownViewController), animated: animated)
+		navigationController.transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] _ in
+			self?.updateTabBarVisibility()
 		}
 	}
 
 	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
 		updateTabBarVisibility()
+		if router != nil {
+			// Again once UIKit has finished its own work at the end of the transition.
+			DispatchQueue.main.async { [weak self] in
+				self?.updateTabBarVisibility()
+			}
+		}
 
 		guard UIApplication.shared.applicationState != .background else {
 			return
@@ -2600,40 +2605,58 @@ extension SceneCoordinator {
 		return router.presentingCoordinator === self
 	}
 
-	/// Shows the tab bar, or hides it while the article is on screen in a collapsed split view.
-	/// For the router after it selects this coordinator’s tab, and after a push, pop, collapse or expand.
+	/// Design 6.5: the tab bar shows on the tab’s first screen (the feeds list, or the Stories, Coverage Gaps or
+	/// Search list) and is hidden on any screen below it in a collapsed split view. For the router after it
+	/// selects this coordinator’s tab, and after a push, pop, collapse or expand.
 	func updateTabBarVisibility() {
 		guard router != nil else {
 			return
 		}
-		let navigationController = role.isFeeds ? mainFeedCollectionViewController?.navigationController : mainTimelineViewController?.navigationController
-		guard let topViewController = navigationController?.topViewController else {
-			setTabBarHidden(false, animated: false)
-			return
-		}
-		setTabBarHidden(rootSplitViewController.isCollapsed && isArticleScreen(topViewController), animated: false)
+		setTabBarHidden(prefersTabBarHidden, animated: false)
 	}
 
-	/// Collapsed, the article view is pushed on its own navigation controller or inside it.
-	private func isArticleScreen(_ viewController: UIViewController) -> Bool {
-		guard let articleViewController else {
+	/// Whether the tab bar should be hidden for what this coordinator’s stack shows now (`updateTabBarVisibility`).
+	/// The router reads it when it selects this coordinator’s tab, before the tab is on screen.
+	var prefersTabBarHidden: Bool {
+		shouldHideTabBar(showing: stackNavigationController?.topViewController)
+	}
+
+	/// The navigation controller that holds the stack when collapsed: the feeds list’s, or in two columns the timeline’s.
+	private var stackNavigationController: UINavigationController? {
+		role.isFeeds ? mainFeedCollectionViewController?.navigationController : mainTimelineViewController?.navigationController
+	}
+
+	/// True when `viewController`, as the stack’s top, is below the tab’s first screen of a collapsed split view.
+	/// Collapsed, a column’s navigation controller can be pushed inside the stack’s, so the screen is found by
+	/// following nested navigation controllers to their top.
+	private func shouldHideTabBar(showing viewController: UIViewController?) -> Bool {
+		guard router != nil, rootSplitViewController.isViewLoaded, rootSplitViewController.isCollapsed, var screen = viewController else {
 			return false
 		}
-		if viewController === articleViewController {
-			return true
+		while let navigationController = screen as? UINavigationController, let topViewController = navigationController.topViewController {
+			screen = topViewController
 		}
-		if let navigationController = viewController as? UINavigationController {
-			return navigationController.viewControllers.contains { $0 === articleViewController }
+		let firstScreen: UIViewController?
+		if role.isFeeds {
+			firstScreen = mainFeedCollectionViewController
+		} else {
+			firstScreen = mainTimelineViewController
 		}
-		return false
+		return screen !== firstScreen
 	}
 
-	/// Only the tab on screen changes the tab bar.
+	/// Only the tab on screen changes the tab bar. Hiding is applied even when `isTabBarHidden` already says
+	/// hidden: a navigation transition can bring the bar back without that flag changing.
 	private func setTabBarHidden(_ hidden: Bool, animated: Bool) {
-		guard isOnScreen, let tabBarController = rootSplitViewController.tabBarController, tabBarController.isTabBarHidden != hidden else {
+		guard isOnScreen, let tabBarController = router?.tabBarController else {
 			return
 		}
-		tabBarController.setTabBarHidden(hidden, animated: animated)
+		let isChange = tabBarController.isTabBarHidden != hidden
+		guard isChange || hidden else {
+			return
+		}
+		Self.logger.debug("SceneCoordinator: tab bar hidden: \(hidden)")
+		tabBarController.setTabBarHidden(hidden, animated: animated && isChange)
 	}
 }
 

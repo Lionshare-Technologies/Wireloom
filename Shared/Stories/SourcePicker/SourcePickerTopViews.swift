@@ -380,15 +380,45 @@ private struct SourcePickerCoverageBar: UIViewRepresentable {
 
 // MARK: - Filters
 
-/// The Side and Feed Text menus, side by side at the leading edge.
+/// The Side and Feed Text menus, side by side at the leading edge. On
+/// iPhone and iPad they go one above the other at the accessibility text
+/// sizes, and whenever the two do not fit the width, so neither title is cut short.
 private struct SourcePickerFilterRow: View {
 
 	@Bindable var model: SourceSelectionModel
 
+	#if os(iOS)
+	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
+	#endif
+
 	var body: some View {
-		sideBySide
+		layout
 			.frame(maxWidth: .infinity, alignment: .leading)
 	}
+
+	#if os(macOS)
+	private var layout: some View {
+		sideBySide
+	}
+	#else
+	@ViewBuilder private var layout: some View {
+		if dynamicTypeSize.isAccessibilitySize {
+			stacked
+		} else {
+			ViewThatFits(in: .horizontal) {
+				sideBySide
+				stacked
+			}
+		}
+	}
+
+	private var stacked: some View {
+		VStack(alignment: .leading, spacing: SourcePickerMetrics.filterSpacing) {
+			sideMenu
+			textLevelMenu
+		}
+	}
+	#endif
 
 	private var sideBySide: some View {
 		HStack(spacing: SourcePickerMetrics.filterSpacing) {

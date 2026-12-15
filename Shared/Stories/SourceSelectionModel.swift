@@ -373,25 +373,25 @@ struct SourceExistingSubscriptions: Sendable {
 			return
 		}
 
-		await withTaskGroup(of: SubscriptionResult.self) { group in
-			var pending = requests[...]
-			var running = 0
-			while running < Self.maximumConcurrentSubscriptions, let request = pending.popFirst() {
-				group.addTask { @MainActor in
-					await Self.subscribe(to: request, accountID: accountID)
-				}
-				running += 1
+		// A few at a time, as plain tasks on the main actor: each batch finishes before the next starts.
+		var pending = requests[...]
+		while !pending.isEmpty {
+			if Task.isCancelled {
+				wasCancelled = true
+				break
 			}
-			while let result = await group.next() {
-				record(result)
-				if Task.isCancelled {
-					wasCancelled = wasCancelled || !pending.isEmpty
-					pending.removeAll()
-				} else if let request = pending.popFirst() {
-					group.addTask { @MainActor in
-						await Self.subscribe(to: request, accountID: accountID)
-					}
+			let batch = Array(pending.prefix(Self.maximumConcurrentSubscriptions))
+			pending = pending.dropFirst(batch.count)
+			var tasks = [Task<SubscriptionResult, Never>]()
+			for request in batch {
+				let task = Task { @MainActor in
+					await SourceSelectionModel.subscribe(to: request, accountID: accountID)
 				}
+				tasks.append(task)
+			}
+			for task in tasks {
+				let result = await task.value
+				record(result)
 			}
 		}
 

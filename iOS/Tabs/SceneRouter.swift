@@ -602,7 +602,7 @@ private extension SceneRouter {
 	/// The Unread, Today and Starred widgets: their smart feed in the Feeds tab, and the article when
 	/// the link names one. As in the classic layout, Today’s and All Unread’s article opens in its
 	/// own feed when that smart feed is hidden.
-	func openWidgetLink(_ urlString: String, smartFeed: SmartFeed, opensHiddenFeedsArticleInItsFeed: Bool, selectSmartFeed: @escaping (SceneCoordinator, (() -> Void)?) -> Void) {
+	func openWidgetLink(_ urlString: String, smartFeed: SidebarItem, opensHiddenFeedsArticleInItsFeed: Bool, selectSmartFeed: @escaping (SceneCoordinator, (() -> Void)?) -> Void) {
 		let articleID = URLComponents(string: urlString)?.queryItems?.first(where: { $0.name == "id" })?.value
 		if articleID != nil, AccountManager.shared.isSuspended {
 			AccountManager.shared.resumeAll()

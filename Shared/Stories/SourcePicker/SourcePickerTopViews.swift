@@ -218,18 +218,73 @@ private struct SourcePickerSearchField: View {
 // MARK: - Balance strip
 
 /// The coverage bar of the selection plus the feeds already followed, the
-/// counts by side, and what Coverage Gaps still needs.
+/// counts by side, what the selection is enough for in words, and the same
+/// as a symbol at the trailing edge. VoiceOver reads it as one element; the
+/// sentence comes from the symbol's label.
 private struct SourcePickerBalanceStrip: View {
 
 	let model: SourceSelectionModel
 
 	var body: some View {
-		SourcePickerBalanceSummary(mix: model.coverageOfSelection, statusText: model.statusText)
-			.frame(maxWidth: .infinity, alignment: .leading)
+		HStack(alignment: .center, spacing: SourcePickerMetrics.statusSymbolSpacing) {
+			SourcePickerBalanceSummary(mix: model.coverageOfSelection, statusText: model.statusText)
+				.frame(maxWidth: .infinity, alignment: .leading)
+			SourcePickerStatusSymbol(readiness: model.readiness, label: model.statusText)
+		}
+		.accessibilityElement(children: .combine)
 	}
 }
 
-/// The bar, "3 Left · 1 Center · 0 Right", and the Coverage Gaps line.
+/// What the selection plus the feeds already followed is enough for: a red
+/// cross, a yellow warning triangle or a green checkmark. The shape differs
+/// with the colour, and the line under the strip says the same in words.
+private struct SourcePickerStatusSymbol: View {
+
+	let readiness: SourceSelectionReadiness
+	let label: String
+
+	@Environment(\.accessibilityReduceMotion) private var reduceMotion
+	@ScaledMetric(relativeTo: .body) private var size: CGFloat = SourcePickerMetrics.statusSymbolSize
+
+	var body: some View {
+		ZStack {
+			Image(systemName: symbolName)
+				.resizable()
+				.scaledToFit()
+				.foregroundStyle(color)
+				.id(readiness)
+				.transition(.opacity)
+		}
+		.frame(width: size, height: size)
+		.animation(reduceMotion ? nil : Animation.default, value: readiness)
+		.accessibilityElement(children: .ignore)
+		.accessibilityLabel(Text(verbatim: label))
+	}
+
+	private var symbolName: String {
+		switch readiness {
+		case .notEnoughForStories:
+			"xmark.circle.fill"
+		case .storiesOnly:
+			"exclamationmark.triangle.fill"
+		case .storiesAndCoverageGaps:
+			"checkmark.circle.fill"
+		}
+	}
+
+	private var color: Color {
+		switch readiness {
+		case .notEnoughForStories:
+			Color.red
+		case .storiesOnly:
+			Color.yellow
+		case .storiesAndCoverageGaps:
+			Color.green
+		}
+	}
+}
+
+/// The bar, "3 Left · 1 Center · 0 Right", and what the selection is enough for.
 private struct SourcePickerBalanceSummary: View {
 
 	let mix: CoverageGapFeedMix
@@ -240,12 +295,14 @@ private struct SourcePickerBalanceSummary: View {
 			bar
 			VStack(alignment: .leading, spacing: 1.0) {
 				Text(verbatim: countsLine)
-				statusLine
+					.fixedSize(horizontal: false, vertical: true)
+				Text(verbatim: statusText)
+					.fixedSize(horizontal: false, vertical: true)
+					.accessibilityHidden(true)
 			}
 			.font(SourcePickerMetrics.balanceFont)
 			.foregroundStyle(.secondary)
 		}
-		.accessibilityElement(children: .combine)
 	}
 
 	@ViewBuilder private var bar: some View {
@@ -261,20 +318,6 @@ private struct SourcePickerBalanceSummary: View {
 				.frame(maxWidth: .infinity)
 				.frame(height: SourcePickerMetrics.balanceBarHeight)
 				.accessibilityHidden(true)
-		}
-	}
-
-	@ViewBuilder private var statusLine: some View {
-		if mix.isUnlocked {
-			HStack(alignment: .firstTextBaseline, spacing: 3.0) {
-				Image(systemName: "checkmark.circle.fill")
-					.foregroundStyle(Color.green)
-					.accessibilityHidden(true)
-				Text(verbatim: statusText)
-			}
-		} else {
-			Text(verbatim: statusText)
-				.fixedSize(horizontal: false, vertical: true)
 		}
 	}
 

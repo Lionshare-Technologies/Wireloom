@@ -14,12 +14,11 @@ All of these work on your device, from the feeds you chose. Wireloom does not ad
 
 ## Getting around on iPhone and iPad
 
-On iPhone and iPad, Wireloom has five tabs:
+On iPhone and iPad, Wireloom has four tabs:
 
 - **Stories**: the Stories list. The tab shows the list's unread count, the same way the sidebar would.
 - **Coverage Gaps**: the Coverage Gaps list, with its unread count.
-- **Feeds**: your accounts, folders and feeds, with Starred (and Today and All Unread, when you show them) at the top. **+** has **Browse Sources**, **Add Feed by Address** and **Add Folder**. The filter button beside it shows feeds by health: see Subscriptions and feed health.
-- **Settings**: all of Wireloom's settings.
+- **Feeds**: your accounts, folders and feeds, with Starred (and Today and All Unread, when you show them) at the top. **+** has **Browse Sources**, **Add Feed by Address** and **Add Folder**. The filter button beside it shows feeds by health: see Subscriptions and feed health. The gear button at the top left opens Settings.
 - **Search**: searches every article.
 
 The app opens on Stories, and each tab remembers where you were. Pull down a list to refresh it. Opening an article hides the tab bar; go back to the list to see it again. If you turn off Show Stories or Show Coverage Gaps in Settings > Tabs and Smart Feeds, that tab is hidden.
@@ -112,7 +111,7 @@ If you quit while reading another source, the story's row is selected when you c
 
 ### Settings
 
-On the Mac, open Settings from the Wireloom menu (Command-comma) and choose Stories. On iPhone and iPad, open the Settings tab and choose Stories.
+On the Mac, open Settings from the Wireloom menu (Command-comma) and choose Stories. On iPhone and iPad, open Settings from the gear button at the top left of the Feeds tab and choose Stories.
 
 - **Group articles published within**: 1 day, 2 days, 3 days (the default), 5 days or 1 week. A longer window joins follow-up articles to the original story, but also joins more unrelated ones. Changing it regroups recent articles.
 - **Coverage gap sensitivity** and **Include Closed Gaps**: see Coverage Gaps below.

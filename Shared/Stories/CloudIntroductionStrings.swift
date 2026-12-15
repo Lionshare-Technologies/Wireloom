@@ -3,8 +3,9 @@
 //  Wireloom
 //
 //  Every word the introduction's iCloud page shows (design 6.3), for both
-//  platforms. The three sentences under What to know are placeholders until
-//  their final wording is settled.
+//  platforms. The four sentences under What to know describe what the app
+//  stores in iCloud and how Apple describes iCloud's protection; keep them
+//  in step with the code and with Apple's published pages.
 //
 
 import Foundation

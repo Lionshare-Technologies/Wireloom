@@ -249,11 +249,9 @@ Shown only when the device has no iCloud account in Wireloom yet. Skipped (and m
 
 ### 6.5 Tab bar while reading
 
-The owner wants the tab bar reduced to a small round button as soon as an article, a story, or a feed's article list is open, not only after scrolling. UIKit has no way to put the system tab bar into its minimised state from code (only minimise-on-scroll, never, or hidden), so the same result is built from standard parts, on iPhone and compact width only:
+On iPhone and at compact width the tab bar is hidden below a tab's first screen. The owner's decision (15 December 2026): there is no Tabs button in its place, since the navigation bar's back button at the top left already leads back.
 
 - The full tab bar shows on each tab's first screen: the Stories list, the Coverage Gaps list, the feeds list, Search.
-- On any screen opened from there (a feed's or folder's article list, an article, a story) the tab bar is hidden, and the bottom toolbar's first item, at the leading edge and set apart from the others, is a round button with the current tab's symbol. On iOS 26 and later the system draws it as its own glass circle; on iOS 18 it is an ordinary toolbar button.
-- Tapping it opens a menu of the tabs (Stories, Coverage Gaps, Feeds, Search, each with its symbol; the current one ticked). Choosing one switches to that tab. Back still returns to the tab's first screen and its full tab bar.
-- VoiceOver: "Tabs", with the current tab as its value.
-- In an article the button sits before the existing toolbar buttons, which are otherwise unchanged. In an article list, which has no bottom toolbar in the tab layout, the toolbar is shown with this button only.
+- On any screen opened from there (a feed's or folder's article list, an article, a story) the tab bar is hidden. Back returns to the tab's first screen and its tab bar.
+- The article's bottom toolbar is unchanged, and an article list has no bottom toolbar in the tab layout, as before.
 - First launch also has no feeds added for the reader any more: sources are chosen on the Choose Your Sources page.

@@ -59,9 +59,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private var isToolbarProgressViewShowing = false
 	/// Wireloom: the toolbar’s items, put back when the width becomes regular in the tab layout.
 	private var toolbarItemsAtRegularWidth: [UIBarButtonItem]?
-	/// Wireloom (design 6.5): the Tabs button, alone in the toolbar, while the Feeds tab’s timeline is below the feeds list.
-	private var tabsBarButtonItem: UIBarButtonItem?
-	private let tabsToolbarSpace = UIBarButtonItem.flexibleSpace()
 	/// Wireloom: Your Feeds by Side, leading in the Coverage Gaps tab’s navigation bar (design 5.3).
 	private lazy var feedsBySideButton: UIBarButtonItem = {
 		let image = UIImage(systemName: CoverageGapStrings.badgeSymbolName)
@@ -918,12 +915,6 @@ extension MainTimelineViewController {
 		updateToolbarPlacement() // Wireloom: collapsing or expanding follows a change of width
 	}
 
-	/// Wireloom: whether this timeline’s toolbar is hidden: at compact width in the tab layout, unless it holds
-	/// the Tabs button (design 6.5). False in the classic layout.
-	var isToolbarHiddenInTabLayout: Bool {
-		SceneRouter.hidesTimelineToolbar(in: splitViewController) && tabsToolbarItems() == nil
-	}
-
 	/// Showing or hiding the sidebar changes the timeline’s leading inset, so the list layout
 	/// goes back to estimated heights for rows that aren’t on screen. The content offset stays
 	/// the same, so a long timeline jumps. Keep the selected row, or else the top visible row,
@@ -1320,22 +1311,20 @@ private extension MainTimelineViewController {
 
 	/// Wireloom: in the tab layout at compact width the toolbar is hidden and Mark All as Read is in the
 	/// navigation bar; at regular width it is as in the classic layout. A bar button item can be in one bar
-	/// only, so it leaves one bar before joining the other. Below the feeds list of a collapsed Feeds tab,
-	/// where the tab bar is hidden, the toolbar shows with the Tabs button only (design 6.5).
+	/// only, so it leaves one bar before joining the other.
 	func updateToolbarPlacement() {
 		guard SceneRouter.isTabLayout, isViewLoaded else {
 			return
 		}
-		let hidesToolbar = isToolbarHiddenInTabLayout
-		if SceneRouter.hidesTimelineToolbar(in: splitViewController) {
-			let tabsItems = tabsToolbarItems()
-			if toolbarItems?.map({ ObjectIdentifier($0) }) != tabsItems?.map({ ObjectIdentifier($0) }) {
-				setToolbarItems(tabsItems, animated: false)
+		let hidesToolbar = SceneRouter.hidesTimelineToolbar(in: splitViewController)
+		if hidesToolbar {
+			if toolbarItems != nil {
+				setToolbarItems(nil, animated: false)
 			}
 			updateNavigationBarTrailingItems()
 		} else {
 			updateNavigationBarTrailingItems()
-			if toolbarItems == nil || (tabsBarButtonItem != nil && toolbarItems?.first === tabsBarButtonItem) {
+			if toolbarItems == nil {
 				setToolbarItems(toolbarItemsAtRegularWidth, animated: false)
 			}
 			if #unavailable(iOS 26) {
@@ -1345,21 +1334,6 @@ private extension MainTimelineViewController {
 		if let navigationController, navigationController.topViewController === self, navigationController.isToolbarHidden != hidesToolbar {
 			navigationController.setToolbarHidden(hidesToolbar, animated: false)
 		}
-	}
-
-	/// Design 6.5: the Tabs button at the leading edge, in the Feeds tab of a collapsed split view, where the
-	/// timeline is below the feeds list. Nil elsewhere: the other tabs’ timelines are their tab’s first screen.
-	private func tabsToolbarItems() -> [UIBarButtonItem]? {
-		guard let coordinator, coordinator.role.isFeeds, coordinator.showsTabsButton else {
-			return nil
-		}
-		if tabsBarButtonItem == nil {
-			tabsBarButtonItem = coordinator.makeTabsBarButtonItem()
-		}
-		guard let tabsBarButtonItem else {
-			return nil
-		}
-		return [tabsBarButtonItem, tabsToolbarSpace]
 	}
 
 	/// The filter at the trailing end, with Mark All as Read beyond it while the toolbar is hidden.

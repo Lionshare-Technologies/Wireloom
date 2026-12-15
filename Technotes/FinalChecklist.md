@@ -57,7 +57,7 @@ Mac:
 
 1. **Sidebar.** Stories, Coverage Gaps, Starred, then Subscriptions; Today and All Unread are hidden until switched on in Settings > Appearance. A new install opens on Stories. Go menu: ⌘1 to ⌘6.
 2. **Subscriptions.** Select it in the sidebar: the health table, filters, sorting, the context menu, Delete then Undo, and going back to a feed (the split positions should return).
-3. **Choosing sources.** Debug > Show Introduction ends with Choose Your Sources; Add Feed opens on Browse Sources. Try Balanced Start and subscribe to a few.
+3. **Choosing sources.** Debug > Show Introduction ends with Choose Your Sources; Add Feed opens on Browse Sources. Try the Side and Feed Text filters, watch the status symbol go from red to yellow to green, and subscribe to a few.
 4. **AI Summary on feed text.** Summarize a story: the Limited source text warning, its X (both choices), Use Reader View Text… and the disclaimer, then Update. Settings > Stories has the two new switches.
 
 iPhone and iPad:
@@ -72,6 +72,21 @@ Worth exact steps, because ordinary use will not find them:
 
 - **If the tab layout is unusable**, add the launch argument `-WireloomClassicLayout YES` to the scheme: the app should be exactly as it was in build 3.
 - **Launch the iPhone app cold three or four times.** Watch for an empty Stories list, or a bottom toolbar above the tab bar. These are the two failures judged most likely.
+
+## Onboarding round, build 7: not started
+
+Written on 15 December 2026 on top of build 6; not compiled when written. Designs: `PrePublishDesign.md` section 6.
+
+1. **Introduction.** Mac: Debug > Show Introduction. iPhone: Settings > How Stories Work. Four pages in order: Welcome (Stories, Coverage Gaps, Feeds), AI Summaries (the first choice is Apple Intelligence (Local)), Sync with iCloud, Choose Your Sources.
+2. **iCloud page.** On a device with no iCloud account in Wireloom: the four lines under What to know, the Turn Off switch (on when the local account is empty, off when it has feeds), Use iCloud, and that a feed added afterwards goes to iCloud. Signed out of iCloud: it should say so.
+3. **A new install** has no feeds until you choose some.
+4. **Mark as read.** Rest on a list: unread dots fade after about a second. Flick quickly: those rows stay unread. Settings > General > Mark as Read has the new wording.
+5. **iPhone, tab bar while reading.** Open a story, or a feed in the Feeds tab: the tab bar should be gone at once, with a round Tabs button at the bottom left whose menu switches tabs. Back brings the tab bar back.
+
+Worth exact steps:
+
+- **The article toolbar on iPhone now has seven buttons.** Check that none is cut off or missing, in portrait, on the smallest phone you have.
+- **Existing install:** at the next launch you should be shown the iCloud page once (only if Wireloom has no iCloud account) and nothing else.
 
 ## Decisions still open
 

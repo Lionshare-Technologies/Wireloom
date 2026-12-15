@@ -2,16 +2,15 @@
 //  StoryIntroduction.swift
 //  Wireloom
 //
-//  The short introduction shown once, the first time the app runs with
-//  stories: what a story is, that lean labels are suggestions the user
-//  controls, and what a coverage gap is. The wording and the row that
-//  shows one topic are here, for both apps. Each app presents them its own
-//  way: a sheet on the main window on Mac, a form sheet on iOS.
-//
-//  After the three topics comes a screen where the user chooses how AI
-//  summaries are written (see `StorySummaryIntroduction`). It was added
-//  later and has its own flag, so people who had already seen the
-//  introduction are shown that screen once, by itself.
+//  The introduction shown at launch: four pages, in this order (design 6):
+//  Welcome (what stories, coverage gaps and feeds are), AI Summaries (see
+//  `StorySummaryIntroduction`), iCloud (see `CloudIntroductionModel`) and
+//  Choose Your Sources (the source picker). Each page has its own "was
+//  shown" flag, so someone who has seen some of them is shown only the
+//  others, in order, as one flow, once. The wording of the Welcome page and
+//  the row that shows one topic are here, for both apps. Each app presents
+//  the pages its own way: sheets on the main window on Mac, a form sheet on
+//  iOS.
 //
 
 import SwiftUI
@@ -28,7 +27,7 @@ import SwiftUI
 
 	private static let wasShownKey = "storyIntroductionWasShown"
 
-	/// True once the introduction has been shown. It is shown only once.
+	/// True once the Welcome page has been shown. It is shown only once.
 	static var wasShown: Bool {
 		get {
 			UserDefaults.standard.bool(forKey: wasShownKey)
@@ -42,27 +41,109 @@ import SwiftUI
 		NSLocalizedString("Welcome to Wireloom", comment: "Title of the introduction shown the first time the app runs")
 	}
 
+	static var subtitle: String {
+		NSLocalizedString("Your news, woven together.", comment: "Introduction: the line under the title of the Welcome page")
+	}
+
 	/// What lean labels are, and that they are suggestions the user controls.
-	/// Also shown by the question mark in the source picker.
+	/// Shown by the question mark in the source picker.
 	static var leanLabelsTopic: Topic {
-		Topic(id: 1,
+		Topic(id: 3,
 			  symbolName: "tag.fill",
 			  title: NSLocalizedString("Lean Labels", comment: "Introduction: title of the part that explains lean labels"),
 			  text: NSLocalizedString("A feed can carry a label from Left to Right. Wireloom suggests labels for some well-known outlets, but they are only suggestions. You decide: confirm, change or clear any label.", comment: "Introduction: explains lean labels"))
 	}
 
+	/// The Welcome page's three topics, in order.
 	static var topics: [Topic] {
 		[
 			Topic(id: 0,
 				  symbolName: "square.stack.3d.up.fill",
 				  title: NSLocalizedString("Stories", comment: "Stories smart feed title"),
-				  text: NSLocalizedString("When several of your feeds report the same event, Wireloom groups their articles into one story. The article list shows how many sources cover it, and each article has a Coverage section that lists the others.", comment: "Introduction: explains stories")),
-			leanLabelsTopic,
-			Topic(id: 2,
+				  text: NSLocalizedString("When several of your sources report the same event, Wireloom groups their articles into one story, so you can see who is covering it and how.", comment: "Introduction: explains stories")),
+			Topic(id: 1,
 				  symbolName: "circle.lefthalf.filled",
 				  title: NSLocalizedString("Coverage Gaps", comment: "Coverage Gaps smart feed title"),
-				  text: NSLocalizedString("A coverage gap is a story that your feeds on one side have covered and your feeds on the other side have not. Wireloom flags these stories and lists them under Coverage Gaps.", comment: "Introduction: explains coverage gaps"))
+				  text: NSLocalizedString("A coverage gap is a story that sources on one side are covering and sources on the other are not. Wireloom points them out, so you can see what you might be missing.", comment: "Introduction: explains coverage gaps")),
+			Topic(id: 2,
+				  symbolName: "list.bullet",
+				  title: NSLocalizedString("Feeds", comment: "Introduction: title of the part that explains feeds"),
+				  text: NSLocalizedString("Feeds are the sources you follow. You choose them, and Wireloom shows how each one is doing.", comment: "Introduction: explains feeds"))
 		]
+	}
+}
+
+// MARK: - Pages
+
+extension StoryIntroduction {
+
+	/// One page of the introduction. `allCases` is the order they are shown in.
+	enum Page: CaseIterable, Hashable, Sendable {
+		case welcome
+		case summaries
+		case cloud
+		case sources
+	}
+
+	/// The pages still to show, in order: those not in `shownPages`, and the
+	/// iCloud page only when `showsCloudPage` is true.
+	static func pendingPages(shownPages: Set<Page>, showsCloudPage: Bool) -> [Page] {
+		Page.allCases.filter { page in
+			!shownPages.contains(page) && (page != .cloud || showsCloudPage)
+		}
+	}
+
+	/// The page that follows `page` in `pages`. Nil when `page` is the last.
+	static func page(after page: Page, in pages: [Page]) -> Page? {
+		guard let index = pages.firstIndex(of: page), index + 1 < pages.count else {
+			return nil
+		}
+		return pages[index + 1]
+	}
+
+	/// Every page, for Settings > How Stories Work and Debug > Show
+	/// Introduction. The iCloud page is left out when it would not be shown.
+	static var allPages: [Page] {
+		pendingPages(shownPages: [], showsCloudPage: CloudIntroductionModel.shouldShowPage)
+	}
+
+	/// The pages to show at launch: those not shown yet, in order. When the
+	/// iCloud page is not needed (an iCloud account exists), it is recorded
+	/// as shown and left out.
+	static func pagesForLaunch() -> [Page] {
+		let showsCloudPage = CloudIntroductionModel.shouldShowPage
+		if !showsCloudPage {
+			CloudIntroduction.wasShown = true
+		}
+		let shownPages = Set(Page.allCases.filter { wasPageShown($0) })
+		return pendingPages(shownPages: shownPages, showsCloudPage: showsCloudPage)
+	}
+
+	static func wasPageShown(_ page: Page) -> Bool {
+		switch page {
+		case .welcome:
+			Self.wasShown
+		case .summaries:
+			StorySummaryIntroduction.wasShown
+		case .cloud:
+			CloudIntroduction.wasShown
+		case .sources:
+			SourcePickerIntroduction.wasShown
+		}
+	}
+
+	/// Records that `page` was shown. Each page calls this when it appears.
+	static func markPageShown(_ page: Page) {
+		switch page {
+		case .welcome:
+			Self.wasShown = true
+		case .summaries:
+			StorySummaryIntroduction.wasShown = true
+		case .cloud:
+			CloudIntroduction.wasShown = true
+		case .sources:
+			SourcePickerIntroduction.wasShown = true
+		}
 	}
 }
 
@@ -75,6 +156,24 @@ import SwiftUI
 
 	/// True once the summary screen has been shown, with the rest of the
 	/// introduction or by itself. It is shown only once.
+	static var wasShown: Bool {
+		get {
+			UserDefaults.standard.bool(forKey: wasShownKey)
+		}
+		set {
+			UserDefaults.standard.set(newValue, forKey: wasShownKey)
+		}
+	}
+}
+
+/// The introduction's iCloud page. Its wording is in
+/// `CloudIntroductionStrings` and its state in `CloudIntroductionModel`.
+@MainActor enum CloudIntroduction {
+
+	private static let wasShownKey = "cloudIntroductionWasShown"
+
+	/// True once the iCloud page has been shown, or skipped because an
+	/// iCloud account exists. It is shown only once.
 	static var wasShown: Bool {
 		get {
 			UserDefaults.standard.bool(forKey: wasShownKey)

@@ -9,6 +9,9 @@
 //    is laid over the list's scroll view (in the standard and the column
 //    layout), and removed when it unlocks. Unlocked and empty, the list
 //    says so the same way.
+//  - Stories uses the same overlay, decided here too so the two never
+//    compete for it: a screen while the reader follows fewer than two
+//    feeds, and "No Stories" when the list is empty (StoriesListScreen.swift).
 //  - A row that shows a badge, and every Coverage Gaps row, has Show
 //    Coverage Gap in its contextual menu and as its VoiceOver custom action.
 //
@@ -22,7 +25,7 @@ extension TimelineViewController {
 
 	// MARK: - Locked and empty
 
-	/// Lays the locked screen, or "No Coverage Gaps", over the list, or takes it away.
+	/// Lays the locked screen, "No Coverage Gaps", or one of the Stories list's two screens over the list, or takes it away.
 	func updateCoverageGapsOverlay() {
 		guard isViewLoaded, let scrollView = tableView.enclosingScrollView, let container = scrollView.superview else {
 			return
@@ -120,6 +123,9 @@ private extension TimelineViewController {
 	}
 
 	var coverageGapsOverlayContent: CoverageGapsOverlay.Content? {
+		if isStoriesList {
+			return StoriesListState.current(rowCount: articles.count).map { .stories($0) }
+		}
 		guard isCoverageGapsList else {
 			return nil
 		}
@@ -136,6 +142,8 @@ private extension TimelineViewController {
 			mainWindowController?.showFeedLeanLabels()
 		}, addFeed: {
 			appDelegate.addFeed(nil)
+		}, browseSources: {
+			appDelegate.showBrowseSources(nil)
 		})
 	}
 }
@@ -143,11 +151,13 @@ private extension TimelineViewController {
 // MARK: - CoverageGapsOverlay
 
 /// What is laid over the Coverage Gaps list: the locked screen, or "No Coverage Gaps".
+/// Over the Stories list: the screen for fewer than two sources, or "No Stories".
 struct CoverageGapsOverlay: View {
 
 	enum Content: Hashable {
 		case locked(CoverageGapFeedMix)
 		case empty
+		case stories(StoriesListState)
 	}
 
 	static let identifier = NSUserInterfaceItemIdentifier("wireloomCoverageGapsOverlay")
@@ -155,6 +165,7 @@ struct CoverageGapsOverlay: View {
 	let content: Content
 	let labelFeeds: () -> Void
 	let addFeed: () -> Void
+	let browseSources: () -> Void
 
 	var body: some View {
 		ZStack {
@@ -169,24 +180,32 @@ struct CoverageGapsOverlay: View {
 		case .locked(let mix):
 			FeedMixLockedScreen(mix: mix, labelFeeds: labelFeeds, addFeed: addFeed)
 		case .empty:
-			CoverageGapsEmptyView()
+			TimelineEmptyView(symbolName: CoverageGapStrings.badgeSymbolName, title: CoverageGapStrings.emptyTitle, message: CoverageGapStrings.emptyMessage)
+		case .stories(.needsSources(let feedCount)):
+			StoriesNeedSourcesScreen(feedCount: feedCount, browseSources: browseSources)
+		case .stories(.noStories):
+			TimelineEmptyView(symbolName: StoriesListStrings.symbolName, title: StoriesListStrings.emptyTitle, message: StoriesListStrings.emptyMessage)
 		}
 	}
 }
 
-/// "No Coverage Gaps", centred (design 10.6).
-private struct CoverageGapsEmptyView: View {
+/// "No Coverage Gaps" (design 10.6) or "No Stories", centred.
+private struct TimelineEmptyView: View {
+
+	let symbolName: String
+	let title: String
+	let message: String
 
 	var body: some View {
 		VStack(spacing: 10.0) {
-			Image(systemName: CoverageGapStrings.badgeSymbolName)
+			Image(systemName: symbolName)
 				.font(Font.system(size: FeedMixMetrics.symbolSize))
 				.foregroundStyle(HierarchicalShapeStyle.tertiary)
 				.accessibilityHidden(true)
-			Text(verbatim: CoverageGapStrings.emptyTitle)
+			Text(verbatim: title)
 				.font(FeedMixMetrics.titleFont)
 				.accessibilityAddTraits(.isHeader)
-			Text(verbatim: CoverageGapStrings.emptyMessage)
+			Text(verbatim: message)
 				.font(FeedMixMetrics.bodyFont)
 				.foregroundStyle(Color.secondary)
 				.multilineTextAlignment(.center)

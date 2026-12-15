@@ -8,6 +8,9 @@
 //  - While Coverage Gaps is locked its list is empty, and the locked screen
 //    replaces it, through the view controller's content-unavailable
 //    configuration; unlocked and empty, the list says so the same way.
+//  - Stories uses the same configuration, decided here too so the two never
+//    compete for it: a screen while the reader follows fewer than two
+//    feeds, and "No Stories" when the list is empty (StoriesListScreen.swift).
 //  - A row that shows a badge, and every Coverage Gaps row, has Show
 //    Coverage Gap in its menu and as its VoiceOver custom action.
 //
@@ -26,17 +29,15 @@ extension MainTimelineViewController {
 	}
 
 	/// Shows the locked screen in place of the Coverage Gaps list while it is
-	/// locked, "No Coverage Gaps" when it is unlocked and empty, and nothing
-	/// for any other list.
+	/// locked and "No Coverage Gaps" when it is unlocked and empty; in place of
+	/// the Stories list, its own two screens; and nothing for any other list.
 	func updateCoverageGapsScreen() {
 		guard isViewLoaded else {
 			return
 		}
 		updateCoverageGapsTip()
 		guard isCoverageGapsList else {
-			if contentUnavailableConfiguration != nil {
-				contentUnavailableConfiguration = nil
-			}
+			updateStoriesScreen()
 			return
 		}
 		let gapModel = CoverageGapModel.shared
@@ -111,6 +112,40 @@ private extension MainTimelineViewController {
 		return UIHostingConfiguration {
 			FeedMixLockedScreen(mix: mix, labelFeeds: labelFeeds, addFeed: addFeed)
 		}
+	}
+
+	/// For any list but Coverage Gaps: the Stories list's screen, or nothing.
+	func updateStoriesScreen() {
+		let rowCount = coordinator?.articles.count ?? 0
+		guard isStoriesList, let state = StoriesListState.current(rowCount: rowCount) else {
+			if contentUnavailableConfiguration != nil {
+				contentUnavailableConfiguration = nil
+			}
+			return
+		}
+		switch state {
+		case .needsSources(let feedCount):
+			contentUnavailableConfiguration = storiesNeedSourcesConfiguration(feedCount: feedCount)
+		case .noStories:
+			contentUnavailableConfiguration = storiesEmptyConfiguration()
+		}
+	}
+
+	func storiesNeedSourcesConfiguration(feedCount: Int) -> UIHostingConfiguration<StoriesNeedSourcesScreen, EmptyView> {
+		let browseSources: () -> Void = { [weak self] in
+			self?.coordinator?.showBrowseSources()
+		}
+		return UIHostingConfiguration {
+			StoriesNeedSourcesScreen(feedCount: feedCount, browseSources: browseSources)
+		}
+	}
+
+	func storiesEmptyConfiguration() -> UIContentUnavailableConfiguration {
+		var configuration = UIContentUnavailableConfiguration.empty()
+		configuration.image = UIImage(systemName: StoriesListStrings.symbolName)
+		configuration.text = StoriesListStrings.emptyTitle
+		configuration.secondaryText = StoriesListStrings.emptyMessage
+		return configuration
 	}
 
 	func emptyConfiguration() -> UIContentUnavailableConfiguration {

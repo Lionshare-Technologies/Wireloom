@@ -63,6 +63,8 @@ The first time Wireloom runs, it groups the articles you already have from insid
 
 **Stories** lists one article for each multi-source story: the story's most recent article. On the Mac it is in the sidebar; on iPhone and iPad it is a tab. Sorted by date, a story that is still growing stays near the top, and it shows as unread again when a new source covers it. Select it to read it; the other sources are in its Coverage section (see below).
 
+A story needs the same event from at least two of your sources. While you follow fewer than two feeds, the Stories list shows **Stories Needs at Least Two Sources** instead, with a **Browse Sources** button that opens the list of sources to choose from. When you follow two or more feeds and none of them have reported the same event recently, the list shows **No Stories**; this also shows when the only stories are ones you have read and read articles are hidden.
+
 On the Mac, Stories comes first among the smart feeds in the sidebar, then Coverage Gaps, Starred, Today, All Unread and Subscriptions. On iPhone and iPad, Stories and Coverage Gaps are tabs, and Starred, Today and All Unread are at the top of the Feeds tab. On a new install Today and All Unread are hidden. To show them, use Settings > Appearance on the Mac, or Settings > Tabs and Smart Feeds on iPhone and iPad.
 
 On the Mac, the Go menu has **Stories** (Command-1), **Coverage Gaps** (Command-2), **Starred** (Command-3), **Today** (Command-4), **All Unread** (Command-5) and **Subscriptions** (Command-6). On iPhone and iPad with a keyboard, Command-1 to Command-5 go to the same five lists, and Command-6 opens the Feeds tab.

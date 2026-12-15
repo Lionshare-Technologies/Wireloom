@@ -520,8 +520,7 @@
                                     <action selector="gotoAllUnread:" target="-1" id="xGb-dU-hH7"/>
                                 </connections>
                             </menuItem>
-                            <menuItem title="Subscriptions" id="wGS-bM-i01">
-                                <modifierMask key="keyEquivalentModifierMask"/>
+                            <menuItem title="Subscriptions" keyEquivalent="6" id="wGS-bM-i01">
                                 <connections>
                                     <action selector="gotoSubscriptions:" target="-1" id="wGS-bA-c01"/>
                                 </connections>
@@ -684,7 +683,8 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="zRZ-rO-O5O"/>
-                            <menuItem title="Dinosaurs" keyEquivalent="6" id="din-0s-aUR">
+                            <menuItem title="Dinosaurs" id="din-0s-aUR">
+                                <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>
                                     <action selector="showDinosaursWindow:" target="-1" id="din-1w-rCn"/>
                                 </connections>

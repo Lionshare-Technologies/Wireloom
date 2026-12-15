@@ -73,29 +73,12 @@ private extension StoryIntroductionScreen {
 		}
 	}
 
+	/// Welcome is always the first page, so it has no bar: nothing to go back to.
 	var welcomePage: some View {
-		List {
-			Section {
-				ForEach(StoryIntroduction.topics) { topic in
-					StoryIntroductionTopicView(topic: topic)
-				}
-			}
-		}
-		.navigationTitle(Text(verbatim: StoryIntroduction.title))
-		.navigationBarTitleDisplayMode(.inline)
-		.toolbar {
-			ToolbarItem(placement: .confirmationAction) {
-				Button {
-					showPage(after: .welcome)
-				} label: {
-					if hasPage(after: .welcome) {
-						Text("Continue", comment: "Introduction: button that goes on to the next screen")
-					} else {
-						Text("Done", comment: "Done")
-					}
-				}
-			}
-		}
+		StoryWelcomePage(continues: hasPage(after: .welcome), done: {
+			showPage(after: .welcome)
+		})
+		.toolbar(.hidden, for: .navigationBar)
 	}
 
 	/// Choose Your Sources: its own header is the title, so the bar has none

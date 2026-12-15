@@ -81,20 +81,17 @@ import RSWeb
 
 private extension SubscriptionsActions {
 
-	/// The confirmation the Dinosaurs window shows, with the same words.
+	/// The confirmation, in the words of the Unsubscribe command.
 	static func unsubscribeAlert(for rows: [SubscriptionRow]) -> NSAlert {
 		let alert = NSAlert()
 		alert.alertStyle = .warning
 		if rows.count == 1, let only = rows.first {
-			alert.messageText = NSLocalizedString("Delete Feed", comment: "Delete Feed")
-			let format = NSLocalizedString("Are you sure you want to delete the feed “%@”?", comment: "Delete feed alert message")
-			alert.informativeText = String(format: format, only.feedName)
+			alert.messageText = SubscriptionsStrings.unsubscribeConfirmationTitle(feedName: only.feedName)
 		} else {
-			alert.messageText = NSLocalizedString("Delete Feeds", comment: "Delete Feeds")
-			let format = NSLocalizedString("Are you sure you want to delete %d feeds?", comment: "Delete feeds alert message")
-			alert.informativeText = String(format: format, rows.count)
+			alert.messageText = SubscriptionsStrings.unsubscribeConfirmationTitle(feedCount: rows.count)
 		}
-		alert.addButton(withTitle: NSLocalizedString("Delete", comment: "Delete button"))
+		alert.informativeText = SubscriptionsStrings.unsubscribeConfirmationMessage
+		alert.addButton(withTitle: SubscriptionsStrings.unsubscribeButton)
 		alert.addButton(withTitle: NSLocalizedString("Cancel", comment: "Cancel button"))
 		return alert
 	}
@@ -122,10 +119,7 @@ private extension SubscriptionsActions {
 			actions.registerUndoableRestore(deletions)
 			actions.refreshModel()
 		}
-		let actionName = deletions.count == 1
-			? NSLocalizedString("Delete Feed", comment: "Delete Feed")
-			: NSLocalizedString("Delete Feeds", comment: "Delete Feeds")
-		undoManager.setActionName(actionName)
+		undoManager.setActionName(SubscriptionsStrings.unsubscribeButton)
 	}
 
 	func registerUndoableRestore(_ deletions: [SubscriptionDeletion]) {

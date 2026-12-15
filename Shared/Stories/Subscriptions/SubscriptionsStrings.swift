@@ -101,6 +101,27 @@ enum SubscriptionsStrings {
 		NSLocalizedString("Unsubscribe…", comment: "Subscriptions: command that removes the selected feeds, after a confirmation")
 	}
 
+	/// "Unsubscribe from “The Daily Example”?"
+	static func unsubscribeConfirmationTitle(feedName: String) -> String {
+		let format = NSLocalizedString("Unsubscribe from “%@”?", comment: "Subscriptions: title of the confirmation before unsubscribing from one feed; the placeholder is the feed’s name")
+		return String.localizedStringWithFormat(format, feedName)
+	}
+
+	/// "Unsubscribe from 3 Feeds?"
+	static func unsubscribeConfirmationTitle(feedCount: Int) -> String {
+		let format = NSLocalizedString("Unsubscribe from %lld Feeds?", comment: "Subscriptions: title of the confirmation before unsubscribing from several feeds, such as “Unsubscribe from 3 Feeds?”")
+		return String.localizedStringWithFormat(format, feedCount)
+	}
+
+	static var unsubscribeConfirmationMessage: String {
+		NSLocalizedString("Its articles will be removed. You can undo this.", comment: "Subscriptions: text of the confirmation before unsubscribing")
+	}
+
+	/// The confirmation’s button, and the name of the action in Edit > Undo.
+	static var unsubscribeButton: String {
+		NSLocalizedString("Unsubscribe", comment: "Subscriptions: the confirmation’s button that unsubscribes, and the name of the action in Edit > Undo")
+	}
+
 	// MARK: - Health
 
 	/// "Needs Attention", "Limited" or "Healthy".

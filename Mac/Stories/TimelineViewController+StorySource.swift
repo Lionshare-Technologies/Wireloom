@@ -33,6 +33,12 @@ extension TimelineViewController {
 		representedObjects?.count == 1 && SmartFeedsController.shared.isCoverageGapsFeed(representedObjects?.first)
 	}
 
+	/// True when the list shows Stories: it gives way to a screen when the reader follows
+	/// fewer than two feeds, or when it has no rows (see TimelineViewController+CoverageGaps.swift).
+	var isStoriesList: Bool {
+		representedObjects?.count == 1 && SmartFeedsController.shared.isStoriesFeed(representedObjects?.first)
+	}
+
 	// MARK: - Row Images
 
 	/// The image for an article’s row: in a story list the story’s image, anywhere else the article’s thumbnail.

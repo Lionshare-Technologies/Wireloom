@@ -18,6 +18,14 @@ extension MainTimelineViewController {
 		SmartFeedsController.shared.isStoryFeed(coordinator?.timelineFeed)
 	}
 
+	/// True when the timeline shows Stories itself, and not the results of a search within it.
+	var isStoriesList: Bool {
+		guard let coordinator, !coordinator.isSearching else {
+			return false
+		}
+		return SmartFeedsController.shared.isStoriesFeed(coordinator.timelineFeed)
+	}
+
 	/// True when the timeline shows Coverage Gaps: its rows show the gap line (design 6).
 	var isCoverageGapsList: Bool {
 		SmartFeedsController.shared.isCoverageGapsFeed(coordinator?.timelineFeed)

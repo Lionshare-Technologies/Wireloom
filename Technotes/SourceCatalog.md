@@ -41,7 +41,7 @@ Counts:
 | Partial text | 7 |
 | Short excerpts | 88 |
 
-Lean Right is the thinnest position. Balanced Start can still pick two Lean Right outlets (New York Post and The Washington Times), but only those two.
+Lean Right is the thinnest position: two National or World outlets (New York Post and The Washington Times).
 
 ## Rules for inclusion
 
@@ -67,7 +67,7 @@ When a feed fails: look at the publisher's site for its current feed address; if
 ## How the app uses it
 
 - `SourceCatalog` loads the file from the app bundle once. A missing or unreadable file gives an empty catalog and a log line; the picker then shows nothing.
-- `SourceSelectionModel` is the picker's state: search, categories, selection, Balanced Start, coverage and subscribing. An outlet is marked Subscribed when any active account already has one of its feed addresses (compared without scheme, `www.`, fragment or trailing slash) or a feed whose home page is on its domain.
+- `SourceSelectionModel` is the picker's state: search, categories, selection, coverage and subscribing. An outlet is marked Subscribed when any active account already has one of its feed addresses (compared without scheme, `www.`, fragment or trailing slash) or a feed whose home page is on its domain.
 - Subscribing uses the same call as Add Feed, in the account Add Feed would use, at its top level. The default feed is named after the outlet ("The New York Times"); other feeds are named "Outlet: Section" ("The New York Times: World").
 - Suggested leans are applied after subscribing by the existing mechanism (`StoryCoordinator` applies `SourceLeanSuggestions` whenever feeds are added and when a feed's home page becomes known), exactly as for a feed added by hand.
 

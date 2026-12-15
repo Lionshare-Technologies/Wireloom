@@ -15,7 +15,6 @@ enum SourceCatalogStrings {
 	static let chooseYourSourcesTitle = NSLocalizedString("Choose Your Sources", comment: "Source picker: title of the onboarding step that lists well-known news sources")
 	static let browseSourcesTitle = NSLocalizedString("Browse Sources", comment: "Source picker: the segment of Add Feed’s switch that shows the list of well-known news sources, and the title of that list")
 	static let enterAddressTitle = NSLocalizedString("Enter Address", comment: "Add Feed: the segment of the switch that shows the fields for a feed’s address")
-	static let balancedStartTitle = NSLocalizedString("Balanced Start", comment: "Source picker: button that selects about ten general news sources from across the lean scale")
 	static let searchPrompt = NSLocalizedString("Search sources", comment: "Source picker: placeholder in the search field")
 	static let skipForNowTitle = NSLocalizedString("Skip for Now", comment: "Source picker: button that leaves the onboarding step without subscribing")
 	static let subscribedBadge = NSLocalizedString("Subscribed", comment: "Source picker: shown on a source the user already follows")

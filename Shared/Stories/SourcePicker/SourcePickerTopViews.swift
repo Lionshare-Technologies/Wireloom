@@ -4,7 +4,7 @@
 //
 //  What sits above the source picker's list (Technotes/PrePublishDesign.md
 //  3.1, items 1 to 4): the onboarding header with its question mark, the
-//  search field, the balance strip with Balanced Start, and the category chips.
+//  search field, the balance strip, and the category chips.
 //
 
 import SwiftUI
@@ -220,44 +220,14 @@ private struct SourcePickerSearchField: View {
 // MARK: - Balance strip
 
 /// The coverage bar of the selection plus the feeds already followed, the
-/// counts by side, what Coverage Gaps still needs, and Balanced Start.
+/// counts by side, and what Coverage Gaps still needs.
 private struct SourcePickerBalanceStrip: View {
 
 	let model: SourceSelectionModel
 
-	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
 	var body: some View {
-		if dynamicTypeSize.isAccessibilitySize {
-			VStack(alignment: .leading, spacing: 10.0) {
-				summary
-				balancedStartButton
-			}
-		} else {
-			HStack(alignment: .center, spacing: 12.0) {
-				summary
-				balancedStartButton
-			}
-		}
-	}
-
-	private var summary: some View {
 		SourcePickerBalanceSummary(mix: model.coverageOfSelection)
 			.frame(maxWidth: .infinity, alignment: .leading)
-	}
-
-	private var balancedStartButton: some View {
-		Button {
-			model.selectBalancedStart()
-		} label: {
-			Text(verbatim: SourceCatalogStrings.balancedStartTitle)
-		}
-		.buttonStyle(.bordered)
-		.controlSize(.small)
-		#if os(iOS)
-		.buttonBorderShape(.capsule)
-		#endif
-		.disabled(model.isSubscribing)
 	}
 }
 

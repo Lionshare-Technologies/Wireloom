@@ -4,8 +4,8 @@
 //
 //  The state behind the source picker (onboarding's Choose Your Sources and
 //  Add Feed's Browse Sources): the catalog by category, search, which
-//  sources the user already follows, the selection of feeds, the Balanced
-//  Start preset, how the selection covers the lean scale, and subscribing
+//  sources the user already follows, the selection of feeds, how the
+//  selection covers the lean scale, and subscribing
 //  to everything selected with progress and per-feed failures. It holds no
 //  view code and never presents alerts.
 //
@@ -153,10 +153,6 @@ struct SourceExistingSubscriptions: Sendable {
 
 	/// How many feeds are added at once.
 	static let maximumConcurrentSubscriptions = 3
-	/// How many sources Balanced Start picks per lean position.
-	static let balancedStartSourcesPerPosition = 2
-	/// The categories Balanced Start picks from.
-	static let balancedStartCategories: [SourceCatalogCategory] = [.national, .world]
 
 	/// The model for the app: the bundled catalog and lean table, and the
 	/// active accounts' feeds, followed as they change.
@@ -273,39 +269,6 @@ struct SourceExistingSubscriptions: Sendable {
 			return
 		}
 		selectedFeedURLs.removeAll()
-	}
-
-	// MARK: - Balanced Start
-
-	/// Adds about ten general news sources to the selection: from National and
-	/// World, up to two per lean position, preferring feeds with more text,
-	/// then National over World, then by name. Followed sources and sources
-	/// with no suggested lean are skipped. The same catalog always gives the
-	/// same picks.
-	func selectBalancedStart() {
-		guard !isSubscribing else {
-			return
-		}
-		for item in balancedStartItems() {
-			if let defaultFeed = item.defaultFeed {
-				selectedFeedURLs.insert(defaultFeed.url)
-			}
-		}
-	}
-
-	/// The sources `selectBalancedStart()` adds, Left to Right.
-	func balancedStartItems() -> [SourceItem] {
-		let candidates = items.filter { item in
-			!item.isAlreadySubscribed && item.suggestedLean != nil && Self.balancedStartCategories.contains(item.source.category)
-		}
-		var picks = [SourceItem]()
-		for position in LeanScalePosition.allCases {
-			let atPosition = candidates
-				.filter { $0.suggestedLean == position }
-				.sorted { Self.isPreferredForBalancedStart($0, $1) }
-			picks.append(contentsOf: atPosition.prefix(Self.balancedStartSourcesPerPosition))
-		}
-		return picks
 	}
 
 	// MARK: - Coverage
@@ -510,23 +473,6 @@ private extension SourceSelectionModel {
 		case .failed(let reason):
 			failures.append(Failure(sourceName: result.request.sourceName, feedTitle: result.request.feedTitle, feedURL: result.request.feedURL, reason: reason))
 		}
-	}
-
-	/// Balanced Start's order: more text first, then category order, then the catalog's order (by name).
-	static func isPreferredForBalancedStart(_ lhs: SourceItem, _ rhs: SourceItem) -> Bool {
-		if lhs.textLevel.preferenceRank != rhs.textLevel.preferenceRank {
-			return lhs.textLevel.preferenceRank < rhs.textLevel.preferenceRank
-		}
-		let lhsCategory = balancedStartCategories.firstIndex(of: lhs.source.category) ?? Int.max
-		let rhsCategory = balancedStartCategories.firstIndex(of: rhs.source.category) ?? Int.max
-		if lhsCategory != rhsCategory {
-			return lhsCategory < rhsCategory
-		}
-		let nameOrder = lhs.source.name.compare(rhs.source.name, options: [.caseInsensitive, .diacriticInsensitive])
-		if nameOrder != .orderedSame {
-			return nameOrder == .orderedAscending
-		}
-		return lhs.source.id < rhs.source.id
 	}
 
 	/// Adds one feed with the same call Add Feed uses. The lean suggestion is

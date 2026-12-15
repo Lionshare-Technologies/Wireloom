@@ -5,7 +5,7 @@
 //  The source picker (Technotes/PrePublishDesign.md 3; approved frames 3a
 //  to 3g): one view for onboarding's Choose Your Sources step and for Add
 //  Feed's Browse Sources, on iPhone, iPad and Mac. From the top: the header
-//  (onboarding only), search, the balance strip with Balanced Start, the
+//  (onboarding only), search, the balance strip, the
 //  category chips, the sources, and a pinned bar with Skip for Now or
 //  Cancel and Subscribe. Its selection and subscribing are in
 //  `SourceSelectionModel`; this folder holds only views.

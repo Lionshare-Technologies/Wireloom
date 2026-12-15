@@ -3,8 +3,8 @@
 //  NetNewsWireTests
 //
 //  The bundled source catalog (Shared/Stories/SourceCatalog.json), its
-//  lookups and URL normalising, and the source picker's model: Balanced
-//  Start, already-subscribed matching and coverage of the selection.
+//  lookups and URL normalising, and the source picker's model:
+//  already-subscribed matching and coverage of the selection.
 //  See Technotes/SourceCatalog.md.
 //
 
@@ -88,11 +88,6 @@ import StoryKit
 		#expect(nyt.suggestedLean == .leanLeft)
 		let bbc = try #require(model.items.first { $0.source.domain == "bbc.com" })
 		#expect(bbc.suggestedLean == .center)
-		// Every position has at least two National or World sources, so Balanced Start can fill it.
-		for position in LeanScalePosition.allCases {
-			let count = model.items.filter { $0.suggestedLean == position && SourceSelectionModel.balancedStartCategories.contains($0.source.category) }.count
-			#expect(count >= 2, "\(position)")
-		}
 	}
 
 	// MARK: - Lookup and URLs
@@ -170,33 +165,6 @@ import StoryKit
 		model.searchText = ""
 		model.countryFilter = "GB"
 		#expect(model.categories.flatMap(\.items).map(\.id) == ["center-two"])
-	}
-
-	// MARK: - Balanced Start
-
-	@Test func balancedStartIsDeterministicAndSpread() {
-		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
-		let picks = model.balancedStartItems().map(\.id)
-		// Two per position where there are two; full text first, then National
-		// before World, then by name; Business and unlabelled sources are skipped.
-		#expect(picks == ["left-one", "left-three", "lean-left-one", "center-two", "center-one", "lean-right-full", "lean-right-one", "right-one", "right-two"])
-		#expect(SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none).balancedStartItems().map(\.id) == picks)
-
-		model.selectBalancedStart()
-		#expect(model.selectedCount == picks.count)
-		#expect(model.meetsCoverageGapMinimum)
-		#expect(model.coverageCount(at: .left) == 2)
-		#expect(model.coverageCount(at: .leanLeft) == 1)
-		#expect(model.coverageCount(at: .center) == 2)
-	}
-
-	@Test func balancedStartSkipsFollowedSources() {
-		let existing = SourceExistingSubscriptions(feedURLs: ["https://right-one.example/feed"], homePageURLs: [], leanLabelsBySourceID: [:])
-		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: existing)
-		let picks = model.balancedStartItems().map(\.id)
-		#expect(!picks.contains("right-one"))
-		#expect(picks.contains("right-two"))
-		#expect(picks.contains("right-three"))
 	}
 
 	// MARK: - Coverage

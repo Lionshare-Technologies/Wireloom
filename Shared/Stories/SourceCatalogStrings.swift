@@ -80,12 +80,18 @@ enum SourceCatalogStrings {
 	}
 
 	private static func addMoreOnTheLeft(_ count: Int) -> String {
-		let format = NSLocalizedString("Add %d more on the left to unlock Coverage Gaps.", comment: "Source picker: under the balance strip; %d is how many more sources the left side needs")
+		if count == 1 {
+			return NSLocalizedString("Add 1 more source on the Left to unlock Coverage Gaps.", comment: "Source picker: under the balance strip when the left side needs one more source")
+		}
+		let format = NSLocalizedString("Add %d more sources on the Left to unlock Coverage Gaps.", comment: "Source picker: under the balance strip; %d is how many more sources the left side needs")
 		return String.localizedStringWithFormat(format, count)
 	}
 
 	private static func addMoreOnTheRight(_ count: Int) -> String {
-		let format = NSLocalizedString("Add %d more on the right to unlock Coverage Gaps.", comment: "Source picker: under the balance strip; %d is how many more sources the right side needs")
+		if count == 1 {
+			return NSLocalizedString("Add 1 more source on the Right to unlock Coverage Gaps.", comment: "Source picker: under the balance strip when the right side needs one more source")
+		}
+		let format = NSLocalizedString("Add %d more sources on the Right to unlock Coverage Gaps.", comment: "Source picker: under the balance strip; %d is how many more sources the right side needs")
 		return String.localizedStringWithFormat(format, count)
 	}
 

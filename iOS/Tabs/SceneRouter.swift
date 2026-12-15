@@ -59,6 +59,9 @@ import Account
 	private let feedsSplitViewController: RootSplitViewController
 	private var tabs = [Tab: UITab]()
 
+	/// iPad: the Feeds group under the tabs in the tab sidebar (`FeedsSidebarGroup`). Nil on iPhone.
+	private var feedsSidebarGroup: FeedsSidebarGroup?
+
 	/// Stories, Coverage Gaps and Search: created the first time their tab is needed.
 	private struct ArticleTab {
 		let splitViewController: RootSplitViewController
@@ -172,6 +175,24 @@ import Account
 		case .stories, .coverageGaps, .feeds:
 			whenOnScreen(tab) { _ in }
 		}
+	}
+
+	/// False for the Feeds group in the iPad tab sidebar and its rows, which own no view controllers:
+	/// the row’s smart feed, folder or account opens in the Feeds tab instead.
+	func shouldSelect(_ uiTab: UITab) -> Bool {
+		guard let feedsSidebarGroup, feedsSidebarGroup.contains(uiTab) else {
+			return true
+		}
+		let target = feedsSidebarGroup.target(for: uiTab)
+		// After the sidebar’s own selection handling has finished.
+		DispatchQueue.main.async { [weak self] in
+			self?.show(.feeds) { coordinator in
+				if let target {
+					coordinator.openFromTabSidebar(target)
+				}
+			}
+		}
+		return false
 	}
 
 	/// A tab’s split view is on screen. A tab’s first appearance doesn’t depend on a pending action
@@ -362,6 +383,9 @@ private extension SceneRouter {
 			return self.articleTab(.search, role: .search)
 		})
 		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .settings: settingsTab, .search: searchTab]
+		if UIDevice.current.userInterfaceIdiom == .pad {
+			feedsSidebarGroup = FeedsSidebarGroup()
+		}
 	}
 
 	/// The Show Stories and Show Coverage Gaps settings hide those tabs.
@@ -376,10 +400,14 @@ private extension SceneRouter {
 		}
 	}
 
-	/// The shown tabs, in tab order.
+	/// The shown tabs, in tab order, then on iPad the Feeds group (sidebar only).
 	func visibleTabs() -> [UITab] {
 		let order: [Tab] = [.stories, .coverageGaps, .feeds, .settings, .search]
-		return order.filter { isVisible($0) }.compactMap { tabs[$0] }
+		var shownTabs = order.filter { isVisible($0) }.compactMap { tabs[$0] }
+		if let feedsSidebarGroup {
+			shownTabs.append(feedsSidebarGroup.group)
+		}
+		return shownTabs
 	}
 
 	/// A Stories or Coverage Gaps tab that is hidden keeps its coordinator and split view, so nothing

@@ -555,7 +555,7 @@ private enum SettingsSection {
 		case .general:
 			NSLocalizedString("General", comment: "Preferences")
 		case .sidebar:
-			NSLocalizedString("Sidebar", comment: "Sidebar")
+			NSLocalizedString("Tabs and Smart Feeds", comment: "Settings row and screen with the switches for the Stories and Coverage Gaps tabs and the smart feeds")
 		case .timeline:
 			NSLocalizedString("Timeline", comment: "Timeline")
 		case .articles:
@@ -604,7 +604,7 @@ private enum SettingsSection {
 		case .general:
 			Assets.Images.preferencesToolbarAppearance
 		case .sidebar:
-			Assets.Images.settingsSidebar
+			UIImage(systemName: "square.stack.3d.up") ?? UIImage() // Wireloom: not the sidebar glyph, since the row is Tabs and Smart Feeds
 		case .timeline:
 			Assets.Images.settingsTimeline
 		case .articles:

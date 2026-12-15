@@ -53,7 +53,7 @@ A list of every subscribed feed with its health. Mac: in place of the article li
 | Part | Values |
 |---|---|
 | Health | **Needs Attention** `exclamationmark.triangle.fill` orange · **Limited** `minus.circle.fill` system yellow · **Healthy** `checkmark.circle.fill` green |
-| Activity | "Last article 2 hours ago" · "Stale: last article 4 months ago" · "No articles yet" · "Feed error (404)" |
+| Activity | "Last article 2 hours ago" · "Stale: last article 4 months ago" · for a feed with no articles "Could not be fetched" · "Waiting to sync" · "No articles" · "Not fetched yet" · "Feed error (404)" |
 | Feed text | "Full text" · "Partial text" · "Short excerpts", each followed by "about 42 words per article" · "No recent articles" |
 | Reader View | "Works" · "Blocked" · "Not tried yet" |
 | Lean | the existing lean dot and label, when the feed has one |

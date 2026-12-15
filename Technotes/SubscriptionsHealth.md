@@ -6,8 +6,17 @@ The Subscriptions screen lists every subscribed feed with its health. This note 
 
 - **Newest article date**: the latest of each article's published date, else modified date, else arrival date (the same query the Dinosaurs window uses).
 - **Stale**: the newest article is more than **30 days** old (`staleInterval`).
-- **No articles yet**: the feed has no articles. Never stale: NetNewsWire does not record when a feed was added, so a new feed and a dead feed with no articles cannot be told apart.
-- **Feed error**: the last download's HTTP status, shown only when it is 400 or more.
+- **Feed error**: the last download's HTTP status (`Feed.lastResponseCode`), shown as "Feed error (404)" only when it is 400 or more.
+- **Could not be fetched**: the last download failed without an HTTP status. `LocalAccountRefresher` records why in `Feed.lastFetchFailure` (`FeedFetchFailure`, stored in `FeedSettings.db`, column `lastFetchFailure`): the server could not be found, the connection timed out, the server could not be reached, a secure connection could not be made, the feed could not be read (not a feed, or a parse error), or another failure. Any response clears it, except that a 304 keeps "could not be read", since it repeats the same content; an HTTP error clears it too, the status being the error. A cancelled download or an offline device records nothing. Only feeds the app fetches itself (On My Mac and iCloud accounts) have it.
+
+A feed with no articles says why, the first that applies in this order:
+
+1. **Could not be fetched** (or "Feed error (404)"): the last download failed, as above.
+2. **Waiting to sync**: an openrss.org feed that has never been fetched (`lastCheckDate` is nil, as after an OPML import). The refresher lets one such feed through per refresh and holds the rest to openrss.org's hourly limit. The reason gives "Next attempt after" the time that limit next lets a feed through (`DownloadSession.openRSSOrgNextAllowedFetchDate`, from the `lastOpenRSSOrgFeedRefresh` default) while that time is in the future. The other ways a download is postponed (Cache-Control, the minimum time between checks, the 25-hour rule for some hosts, a 429's Retry-After, a recent 4xx) apply only to a feed already fetched, or are kept in memory per host, so they do not leave a feed unfetched.
+3. **No articles**: the feed was fetched (`lastCheckDate` is set, and no failure is recorded) and has no articles. For a sync service's account (Feedbin, Feedly, Reader API, NewsBlur and the like), which fetches feeds itself, a feed with no articles is always this.
+4. **Not fetched yet**: none of these; usually a feed just imported, or one that came from another device through iCloud.
+
+A feed added through the app is fetched as it is added, so it never shows Not fetched yet.
 
 ## Feed text
 
@@ -35,9 +44,9 @@ Outcomes are stored in `Stories.sqlite3`, table `readerViewOutcomes` (account ID
 
 ## Overall
 
-- **Needs Attention**: stale, or the feed's address returns an HTTP error.
+- **Needs Attention**: stale, no articles (for any of the reasons above), or the last download failed (an HTTP error or a recorded failure), whether or not the feed has articles.
 - **Limited**: active, the feed text is Short excerpts, and Reader View is Blocked or Not tried yet.
-- **Healthy**: everything else, including feeds with no articles yet.
+- **Healthy**: everything else.
 
 The default order is worst health first, then by name.
 

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import StoryKit
 
 enum SourceCatalogStrings {
 
@@ -15,7 +16,6 @@ enum SourceCatalogStrings {
 	static let chooseYourSourcesTitle = NSLocalizedString("Choose Your Sources", comment: "Source picker: title of the onboarding step that lists well-known news sources")
 	static let browseSourcesTitle = NSLocalizedString("Browse Sources", comment: "Source picker: the segment of Add Feed’s switch that shows the list of well-known news sources, and the title of that list")
 	static let enterAddressTitle = NSLocalizedString("Enter Address", comment: "Add Feed: the segment of the switch that shows the fields for a feed’s address")
-	static let balancedStartTitle = NSLocalizedString("Balanced Start", comment: "Source picker: button that selects about ten general news sources from across the lean scale")
 	static let searchPrompt = NSLocalizedString("Search sources", comment: "Source picker: placeholder in the search field")
 	static let skipForNowTitle = NSLocalizedString("Skip for Now", comment: "Source picker: button that leaves the onboarding step without subscribing")
 	static let subscribedBadge = NSLocalizedString("Subscribed", comment: "Source picker: shown on a source the user already follows")
@@ -25,7 +25,6 @@ enum SourceCatalogStrings {
 	static let cancelTitle = NSLocalizedString("Cancel", comment: "Cancel button")
 	static let doneTitle = NSLocalizedString("Done", comment: "Done")
 	static let unlabelledTitle = NSLocalizedString("Unlabelled", comment: "Source picker: shown in place of a lean label on a source that has none")
-	static let enoughForCoverageGaps = NSLocalizedString("Enough for Coverage Gaps.", comment: "Source picker: shown under the balance strip once the selection would unlock Coverage Gaps")
 
 	/// The onboarding step's introduction.
 	static let introduction = NSLocalizedString("Pick a few sources to start. Choosing sources from across the scale lets Wireloom show you how the same story is covered differently.", comment: "Source picker: introduction sentence on the onboarding step")
@@ -55,6 +54,32 @@ enum SourceCatalogStrings {
 	}
 
 	// MARK: - Balance strip
+
+	static let enoughForStoriesAndCoverageGaps = NSLocalizedString("Enough for Stories and Coverage Gaps.", comment: "Source picker: shown under the balance strip, and read for its status symbol, once the selection plus the feeds already followed would show Stories and unlock Coverage Gaps")
+
+	/// The one line under the balance strip for `readiness`, also the status
+	/// symbol's accessibility label. `sourceCount` is the distinct sources
+	/// selected or followed; `mix` is the coverage of the same feeds.
+	static func statusText(readiness: SourceSelectionReadiness, sourceCount: Int, mix: CoverageGapFeedMix) -> String {
+		switch readiness {
+		case .notEnoughForStories:
+			readinessText(sourceCount: sourceCount)
+		case .storiesOnly:
+			coverageGapsHint(leftNeeded: mix.feedsNeeded(on: .left), centerNeeded: mix.feedsNeeded(on: .center), rightNeeded: mix.feedsNeeded(on: .right))
+		case .storiesAndCoverageGaps:
+			enoughForStoriesAndCoverageGaps
+		}
+	}
+
+	/// "Add 2 sources to start seeing Stories." or, with one source, "Add 1 more source to start seeing Stories."
+	static func readinessText(sourceCount: Int) -> String {
+		let needed = max(0, SourceSelectionReadiness.minimumSourcesForStories - sourceCount)
+		if needed == 1 && sourceCount > 0 {
+			return NSLocalizedString("Add 1 more source to start seeing Stories.", comment: "Source picker: under the balance strip when one more source is needed before stories can form")
+		}
+		let format = NSLocalizedString("Add %d sources to start seeing Stories.", comment: "Source picker: under the balance strip when no source is selected or followed; %d is how many sources stories need")
+		return String.localizedStringWithFormat(format, needed)
+	}
 
 	/// "3 Left · 1 Center · 0 Right".
 	static func sideCountsLine(left: Int, center: Int, right: Int) -> String {
@@ -154,6 +179,49 @@ enum SourceCatalogStrings {
 		case .excerpt:
 			NSLocalizedString("Short excerpts", comment: "Source picker: the feed carries only a short excerpt of each article")
 		}
+	}
+
+	// MARK: - Filters
+
+	static let sideFilterTitle = NSLocalizedString("Side", comment: "Source picker: the menu button that filters sources by side of the lean scale")
+	static let textLevelFilterTitle = NSLocalizedString("Feed Text", comment: "Source picker: the menu button that filters sources by how much text their feed carries")
+	static let noSourcesMatch = NSLocalizedString("No sources match.", comment: "Source picker: shown when the filters and search leave no sources")
+	static let clearFiltersTitle = NSLocalizedString("Clear Filters", comment: "Source picker: button that resets the category, side, feed text and search filters")
+
+	/// "All Sides", "Left", "Center", "Right" or "Unlabelled".
+	static func sideFilterName(_ filter: SourceSideFilter) -> String {
+		switch filter {
+		case .all:
+			NSLocalizedString("All Sides", comment: "Source picker: the Side filter’s choice that shows sources from every side, and those with no label")
+		case .left:
+			CoverageSide.left.name
+		case .center:
+			CoverageSide.center.name
+		case .right:
+			CoverageSide.right.name
+		case .unlabelled:
+			unlabelledTitle
+		}
+	}
+
+	/// "Any Length", "Full text", "Partial text" or "Short excerpts".
+	static func textLevelFilterName(_ filter: SourceTextLevelFilter) -> String {
+		guard let textLevel = filter.textLevel else {
+			return NSLocalizedString("Any Length", comment: "Source picker: the Feed Text filter’s choice that shows sources whatever their feed carries")
+		}
+		return textLevelName(textLevel)
+	}
+
+	/// The Side menu button's title: "Side: Left", "Side: All Sides".
+	static func sideFilterButtonTitle(_ filter: SourceSideFilter) -> String {
+		let format = NSLocalizedString("Side: %@", comment: "Source picker: the Side menu button; %@ is the current choice, such as “Left” or “All Sides”")
+		return String.localizedStringWithFormat(format, sideFilterName(filter))
+	}
+
+	/// The Feed Text menu button's title: "Feed Text: Full text", "Feed Text: Any Length".
+	static func textLevelFilterButtonTitle(_ filter: SourceTextLevelFilter) -> String {
+		let format = NSLocalizedString("Feed Text: %@", comment: "Source picker: the Feed Text menu button; %@ is the current choice, such as “Full text” or “Any Length”")
+		return String.localizedStringWithFormat(format, textLevelFilterName(filter))
 	}
 
 	// MARK: - Feed names and failures

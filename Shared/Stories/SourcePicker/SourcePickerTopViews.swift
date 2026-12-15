@@ -4,7 +4,7 @@
 //
 //  What sits above the source picker's list (Technotes/PrePublishDesign.md
 //  3.1, items 1 to 4): the onboarding header with its question mark, the
-//  search field, the balance strip with Balanced Start, and the category chips.
+//  search field, the balance strip, and the category chips.
 //
 
 import SwiftUI
@@ -31,10 +31,8 @@ struct SourcePickerTopContent: View {
 			SourcePickerBalanceStrip(model: model)
 				.padding(.horizontal, SourcePickerMetrics.horizontalMargin)
 				.padding(.bottom, SourcePickerMetrics.blockSpacing)
-			if !isSearching {
-				SourcePickerCategoryChips(state: state)
-					.padding(.bottom, SourcePickerMetrics.chipsBottomPadding)
-			}
+			SourcePickerCategoryChips(model: model)
+				.padding(.bottom, SourcePickerMetrics.chipsBottomPadding)
 		}
 	}
 
@@ -220,44 +218,14 @@ private struct SourcePickerSearchField: View {
 // MARK: - Balance strip
 
 /// The coverage bar of the selection plus the feeds already followed, the
-/// counts by side, what Coverage Gaps still needs, and Balanced Start.
+/// counts by side, and what Coverage Gaps still needs.
 private struct SourcePickerBalanceStrip: View {
 
 	let model: SourceSelectionModel
 
-	@Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
 	var body: some View {
-		if dynamicTypeSize.isAccessibilitySize {
-			VStack(alignment: .leading, spacing: 10.0) {
-				summary
-				balancedStartButton
-			}
-		} else {
-			HStack(alignment: .center, spacing: 12.0) {
-				summary
-				balancedStartButton
-			}
-		}
-	}
-
-	private var summary: some View {
-		SourcePickerBalanceSummary(mix: model.coverageOfSelection)
+		SourcePickerBalanceSummary(mix: model.coverageOfSelection, statusText: model.statusText)
 			.frame(maxWidth: .infinity, alignment: .leading)
-	}
-
-	private var balancedStartButton: some View {
-		Button {
-			model.selectBalancedStart()
-		} label: {
-			Text(verbatim: SourceCatalogStrings.balancedStartTitle)
-		}
-		.buttonStyle(.bordered)
-		.controlSize(.small)
-		#if os(iOS)
-		.buttonBorderShape(.capsule)
-		#endif
-		.disabled(model.isSubscribing)
 	}
 }
 
@@ -265,6 +233,7 @@ private struct SourcePickerBalanceStrip: View {
 private struct SourcePickerBalanceSummary: View {
 
 	let mix: CoverageGapFeedMix
+	let statusText: String
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 6.0) {
@@ -301,20 +270,16 @@ private struct SourcePickerBalanceSummary: View {
 				Image(systemName: "checkmark.circle.fill")
 					.foregroundStyle(Color.green)
 					.accessibilityHidden(true)
-				Text(verbatim: SourceCatalogStrings.enoughForCoverageGaps)
+				Text(verbatim: statusText)
 			}
 		} else {
-			Text(verbatim: hint)
+			Text(verbatim: statusText)
 				.fixedSize(horizontal: false, vertical: true)
 		}
 	}
 
 	private var countsLine: String {
 		SourceCatalogStrings.sideCountsLine(left: mix.count(for: .left), center: mix.count(for: .center), right: mix.count(for: .right))
-	}
-
-	private var hint: String {
-		SourceCatalogStrings.coverageGapsHint(leftNeeded: mix.feedsNeeded(on: .left), centerNeeded: mix.feedsNeeded(on: .center), rightNeeded: mix.feedsNeeded(on: .right))
 	}
 
 	/// One segment per position that has feeds, Left to Right, then the feeds with no label.
@@ -371,17 +336,17 @@ private struct SourcePickerCoverageBar: UIViewRepresentable {
 /// All, then each category: one row that scrolls sideways. One is chosen at a time.
 private struct SourcePickerCategoryChips: View {
 
-	let state: SourcePickerState
+	let model: SourceSelectionModel
 
 	var body: some View {
 		ScrollView(.horizontal, showsIndicators: false) {
 			HStack(spacing: SourcePickerMetrics.chipSpacing) {
-				SourcePickerChip(title: SourceCatalogStrings.allCategoriesTitle, isSelected: state.selectedCategory == nil) {
-					state.selectedCategory = nil
+				SourcePickerChip(title: SourceCatalogStrings.allCategoriesTitle, isSelected: model.categoryFilter == nil) {
+					model.categoryFilter = nil
 				}
 				ForEach(SourceCatalogCategory.allCases) { category in
-					SourcePickerChip(title: category.name, isSelected: state.selectedCategory == category) {
-						state.selectedCategory = category
+					SourcePickerChip(title: category.name, isSelected: model.categoryFilter == category) {
+						model.categoryFilter = category
 					}
 				}
 			}

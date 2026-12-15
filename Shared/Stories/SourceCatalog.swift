@@ -47,18 +47,6 @@ enum SourceTextLevel: String, CaseIterable, Codable, Sendable, Hashable {
 	var name: String {
 		SourceCatalogStrings.textLevelName(self)
 	}
-
-	/// Full first: the order a preset prefers.
-	var preferenceRank: Int {
-		switch self {
-		case .full:
-			0
-		case .partial:
-			1
-		case .excerpt:
-			2
-		}
-	}
 }
 
 /// One of a source's feeds.

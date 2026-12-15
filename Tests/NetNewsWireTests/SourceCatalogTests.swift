@@ -3,8 +3,8 @@
 //  NetNewsWireTests
 //
 //  The bundled source catalog (Shared/Stories/SourceCatalog.json), its
-//  lookups and URL normalising, and the source picker's model: Balanced
-//  Start, already-subscribed matching and coverage of the selection.
+//  lookups and URL normalising, and the source picker's model:
+//  already-subscribed matching and coverage of the selection.
 //  See Technotes/SourceCatalog.md.
 //
 
@@ -88,11 +88,6 @@ import StoryKit
 		#expect(nyt.suggestedLean == .leanLeft)
 		let bbc = try #require(model.items.first { $0.source.domain == "bbc.com" })
 		#expect(bbc.suggestedLean == .center)
-		// Every position has at least two National or World sources, so Balanced Start can fill it.
-		for position in LeanScalePosition.allCases {
-			let count = model.items.filter { $0.suggestedLean == position && SourceSelectionModel.balancedStartCategories.contains($0.source.category) }.count
-			#expect(count >= 2, "\(position)")
-		}
 	}
 
 	// MARK: - Lookup and URLs
@@ -172,31 +167,127 @@ import StoryKit
 		#expect(model.categories.flatMap(\.items).map(\.id) == ["center-two"])
 	}
 
-	// MARK: - Balanced Start
+	// MARK: - Filters
 
-	@Test func balancedStartIsDeterministicAndSpread() {
+	@Test func categoryFilter() {
 		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
-		let picks = model.balancedStartItems().map(\.id)
-		// Two per position where there are two; full text first, then National
-		// before World, then by name; Business and unlabelled sources are skipped.
-		#expect(picks == ["left-one", "left-three", "lean-left-one", "center-two", "center-one", "lean-right-full", "lean-right-one", "right-one", "right-two"])
-		#expect(SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none).balancedStartItems().map(\.id) == picks)
-
-		model.selectBalancedStart()
-		#expect(model.selectedCount == picks.count)
-		#expect(model.meetsCoverageGapMinimum)
-		#expect(model.coverageCount(at: .left) == 2)
-		#expect(model.coverageCount(at: .leanLeft) == 1)
-		#expect(model.coverageCount(at: .center) == 2)
+		model.categoryFilter = .world
+		#expect(model.categories.map(\.category) == [.world])
+		#expect(shownIDs(model) == ["left-two", "left-three", "center-two", "lean-right-full", "right-three"])
 	}
 
-	@Test func balancedStartSkipsFollowedSources() {
-		let existing = SourceExistingSubscriptions(feedURLs: ["https://right-one.example/feed"], homePageURLs: [], leanLabelsBySourceID: [:])
-		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: existing)
-		let picks = model.balancedStartItems().map(\.id)
-		#expect(!picks.contains("right-one"))
-		#expect(picks.contains("right-two"))
-		#expect(picks.contains("right-three"))
+	@Test func sideFilter() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		model.sideFilter = .left
+		#expect(shownIDs(model) == ["left-one", "lean-left-one", "left-two", "left-three", "lean-left-business"])
+		model.sideFilter = .center
+		#expect(shownIDs(model) == ["center-one", "center-three", "center-two"])
+		model.sideFilter = .right
+		#expect(shownIDs(model) == ["lean-right-one", "right-one", "right-two", "lean-right-full", "right-three"])
+		model.sideFilter = .unlabelled
+		#expect(shownIDs(model) == ["unlabelled"])
+		model.sideFilter = .all
+		#expect(shownIDs(model).count == model.items.count)
+	}
+
+	@Test func textLevelFilter() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		model.textLevelFilter = .full
+		#expect(shownIDs(model) == ["unlabelled", "lean-right-full", "lean-left-business"])
+		model.textLevelFilter = .partial
+		#expect(shownIDs(model) == ["center-two"])
+		model.textLevelFilter = .excerpt
+		#expect(!shownIDs(model).contains("center-two"))
+		#expect(!shownIDs(model).contains("unlabelled"))
+		#expect(shownIDs(model).contains("left-one"))
+	}
+
+	@Test func filtersCombineWithEachOtherAndSearch() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		model.sideFilter = .left
+		model.textLevelFilter = .full
+		#expect(shownIDs(model) == ["lean-left-business"])
+		model.clearFilters()
+
+		model.categoryFilter = .world
+		model.sideFilter = .right
+		model.textLevelFilter = .full
+		#expect(shownIDs(model) == ["lean-right-full"])
+		model.clearFilters()
+
+		// Search looks in every category only with All; otherwise in the chosen one.
+		model.searchText = "right one"
+		#expect(shownIDs(model) == ["lean-right-one", "right-one"])
+		model.categoryFilter = .world
+		#expect(shownIDs(model).isEmpty)
+		model.categoryFilter = nil
+		model.searchText = "one"
+		model.sideFilter = .right
+		#expect(shownIDs(model) == ["lean-right-one", "right-one"])
+	}
+
+	@Test func hasActiveFiltersAndClearFilters() {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		#expect(!model.hasActiveFilters)
+		model.searchText = "  "
+		#expect(!model.hasActiveFilters)
+		model.searchText = "one"
+		#expect(model.hasActiveFilters)
+		model.searchText = ""
+		model.categoryFilter = .business
+		#expect(model.hasActiveFilters)
+		model.categoryFilter = nil
+		model.sideFilter = .unlabelled
+		#expect(model.hasActiveFilters)
+		model.sideFilter = .all
+		model.textLevelFilter = .excerpt
+		#expect(model.hasActiveFilters)
+
+		model.categoryFilter = .world
+		model.sideFilter = .center
+		model.searchText = "center"
+		model.clearFilters()
+		#expect(!model.hasActiveFilters)
+		#expect(model.categoryFilter == nil)
+		#expect(model.sideFilter == .all)
+		#expect(model.textLevelFilter == .any)
+		#expect(model.searchText.isEmpty)
+	}
+
+	@Test func filtersNeverChangeTheSelection() throws {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		let leftOne = try #require(model.item(withID: "left-one"))
+		let world = try #require(leftOne.otherFeeds.first)
+		model.setSelected(true, for: leftOne)
+		model.setSelected(true, feed: world, of: leftOne)
+		let rightOne = try #require(model.item(withID: "right-one"))
+		model.setSelected(true, for: rightOne)
+		let selected = model.selectedFeedURLs
+		let readiness = model.readiness
+
+		// Filters that hide every selected source.
+		model.categoryFilter = .business
+		model.sideFilter = .center
+		model.textLevelFilter = .partial
+		model.searchText = "nothing matches this"
+		#expect(shownIDs(model).isEmpty)
+		#expect(model.selectedFeedURLs == selected)
+		#expect(model.selectedCount == 3)
+		#expect(model.selectedSourceCount == 2)
+		#expect(model.readiness == readiness)
+
+		model.clearFilters()
+		#expect(model.selectedFeedURLs == selected)
+		#expect(model.selectedCount == 3)
+	}
+
+	@Test func filterNames() {
+		#expect(SourceSideFilter.allCases.map(\.name) == ["All Sides", "Left", "Center", "Right", "Unlabelled"])
+		#expect(SourceTextLevelFilter.allCases.map(\.name) == ["Any Length", "Full text", "Partial text", "Short excerpts"])
+		#expect(SourceCatalogStrings.sideFilterButtonTitle(.left) == "Side: Left")
+		#expect(SourceCatalogStrings.sideFilterButtonTitle(.all) == "Side: All Sides")
+		#expect(SourceCatalogStrings.textLevelFilterButtonTitle(.full) == "Feed Text: Full text")
+		#expect(SourceCatalogStrings.textLevelFilterButtonTitle(.any) == "Feed Text: Any Length")
 	}
 
 	// MARK: - Coverage
@@ -220,11 +311,76 @@ import StoryKit
 		#expect(model.meetsCoverageGapMinimum)
 		#expect(model.coverageCount(at: .right) == 2)
 	}
+
+	// MARK: - Readiness
+
+	@Test func readinessRule() {
+		#expect(SourceSelectionReadiness.minimumSourcesForStories == 2)
+		#expect(SourceSelectionReadiness(sourceCount: 0, meetsCoverageGapMinimum: false) == .notEnoughForStories)
+		#expect(SourceSelectionReadiness(sourceCount: 1, meetsCoverageGapMinimum: false) == .notEnoughForStories)
+		#expect(SourceSelectionReadiness(sourceCount: 1, meetsCoverageGapMinimum: true) == .notEnoughForStories)
+		#expect(SourceSelectionReadiness(sourceCount: 2, meetsCoverageGapMinimum: false) == .storiesOnly)
+		#expect(SourceSelectionReadiness(sourceCount: 4, meetsCoverageGapMinimum: true) == .storiesAndCoverageGaps)
+	}
+
+	@Test func readinessCountsSourcesNotFeeds() throws {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		#expect(model.readiness == .notEnoughForStories)
+		#expect(model.statusText == "Add 2 sources to start seeing Stories.")
+
+		// Two feeds of one outlet are one source.
+		let leftOne = try #require(model.item(withID: "left-one"))
+		model.setSelected(true, for: leftOne)
+		let world = try #require(leftOne.otherFeeds.first)
+		model.setSelected(true, feed: world, of: leftOne)
+		#expect(model.selectedCount == 2)
+		#expect(model.readinessSourceCount == 1)
+		#expect(model.readiness == .notEnoughForStories)
+		#expect(model.statusText == "Add 1 more source to start seeing Stories.")
+
+		let rightOne = try #require(model.item(withID: "right-one"))
+		model.setSelected(true, for: rightOne)
+		#expect(model.readinessSourceCount == 2)
+		#expect(model.readiness == .storiesOnly)
+		let mix = model.coverageOfSelection
+		#expect(model.statusText == SourceCatalogStrings.coverageGapsHint(leftNeeded: mix.feedsNeeded(on: .left), centerNeeded: mix.feedsNeeded(on: .center), rightNeeded: mix.feedsNeeded(on: .right)))
+	}
+
+	@Test func readinessCountsFollowedFeeds() {
+		// Two followed feeds outside the catalog are two sources.
+		let outside = SourceExistingSubscriptions(feedURLs: ["https://a.example.org/feed", "https://b.example.org/feed"], homePageURLs: [], leanLabelsBySourceID: [:])
+		let outsideModel = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: outside)
+		#expect(outsideModel.readinessSourceCount == 2)
+		#expect(outsideModel.readiness == .storiesOnly)
+
+		// A catalog outlet's feed, and another feed whose home page is on its domain, are one source.
+		let sameOutlet = SourceExistingSubscriptions(feedURLs: ["https://left-one.example/feed", "https://feeds.elsewhere.example/x"], homePageURLs: [], leanLabelsBySourceID: [:], homePageURLsBySourceID: ["https://feeds.elsewhere.example/x": "https://www.left-one.example/"])
+		let sameOutletModel = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: sameOutlet)
+		#expect(sameOutletModel.readinessSourceCount == 1)
+		#expect(sameOutletModel.readiness == .notEnoughForStories)
+		#expect(sameOutletModel.statusText == "Add 1 more source to start seeing Stories.")
+	}
+
+	@Test func readinessWithCoverageGaps() throws {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		for id in ["left-one", "left-two", "right-one", "right-two"] {
+			let item = try #require(model.item(withID: id))
+			model.setSelected(true, for: item)
+		}
+		#expect(model.meetsCoverageGapMinimum)
+		#expect(model.readiness == .storiesAndCoverageGaps)
+		#expect(model.statusText == "Enough for Stories and Coverage Gaps.")
+	}
 }
 
 // MARK: - Fixtures
 
 private extension SourceCatalogTests {
+
+	/// The IDs the list shows, in order.
+	func shownIDs(_ model: SourceSelectionModel) -> [String] {
+		model.categories.flatMap(\.items).map(\.id)
+	}
 
 	func bundledCatalogData() throws -> Data {
 		let url = try #require(Bundle.main.url(forResource: SourceCatalog.resourceName, withExtension: "json"))

@@ -4,8 +4,9 @@
 //
 //  The state behind the source picker (onboarding's Choose Your Sources and
 //  Add Feed's Browse Sources): the catalog by category, search, which
-//  sources the user already follows, the selection of feeds, the Balanced
-//  Start preset, how the selection covers the lean scale, and subscribing
+//  sources the user already follows, the selection of feeds, how the
+//  selection covers the lean scale, whether it is enough for Stories and
+//  Coverage Gaps, and subscribing
 //  to everything selected with progress and per-feed failures. It holds no
 //  view code and never presents alerts.
 //
@@ -30,6 +31,8 @@ struct SourceExistingSubscriptions: Sendable {
 	let sourceIDs: Set<String>
 	/// Lean labels by source ID, as Coverage Gaps counts them.
 	let leanLabelsBySourceID: [String: LeanLabel]
+	/// Each followed feed's home page host, normalised, keyed by its source ID, where known.
+	let homePageHostsBySourceID: [String: String]
 
 	static let none = SourceExistingSubscriptions(feedURLs: [], homePageURLs: [], leanLabelsBySourceID: [:])
 
@@ -37,26 +40,29 @@ struct SourceExistingSubscriptions: Sendable {
 	///   - feedURLs: The followed feeds' URLs, as stored.
 	///   - homePageURLs: The followed feeds' home pages, where known.
 	///   - leanLabelsBySourceID: Labels keyed by feed URL.
-	init(feedURLs: [String], homePageURLs: [String], leanLabelsBySourceID: [String: LeanLabel]) {
+	///   - homePageURLsBySourceID: The home page of each feed in `feedURLs` that has one, keyed by its URL.
+	init(feedURLs: [String], homePageURLs: [String], leanLabelsBySourceID: [String: LeanLabel], homePageURLsBySourceID: [String: String] = [:]) {
 		self.normalizedFeedURLs = Set(feedURLs.map { SourceCatalog.normalizedURLString($0) })
-		self.homePageHosts = Set(homePageURLs.compactMap { SourceCatalog.normalizedHost(ofURLString: $0) })
+		self.homePageHosts = Set((homePageURLs + homePageURLsBySourceID.values).compactMap { SourceCatalog.normalizedHost(ofURLString: $0) })
 		self.sourceIDs = Set(feedURLs)
 		self.leanLabelsBySourceID = leanLabelsBySourceID
+		self.homePageHostsBySourceID = homePageURLsBySourceID.compactMapValues { SourceCatalog.normalizedHost(ofURLString: $0) }
 	}
 
 	/// The feeds in every active account, with the labels Coverage Gaps uses.
 	@MainActor static func current() -> SourceExistingSubscriptions {
 		var feedURLs = [String]()
-		var homePageURLs = [String]()
+		var homePageURLsBySourceID = [String: String]()
 		for account in AccountManager.shared.activeAccounts {
 			for feed in account.flattenedFeeds() {
-				feedURLs.append(StoryCoordinator.sourceID(for: feed))
+				let sourceID = StoryCoordinator.sourceID(for: feed)
+				feedURLs.append(sourceID)
 				if let homePageURL = feed.homePageURL {
-					homePageURLs.append(homePageURL)
+					homePageURLsBySourceID[sourceID] = homePageURL
 				}
 			}
 		}
-		return SourceExistingSubscriptions(feedURLs: feedURLs, homePageURLs: homePageURLs, leanLabelsBySourceID: StoryCoordinator.shared.leanLabels)
+		return SourceExistingSubscriptions(feedURLs: feedURLs, homePageURLs: [], leanLabelsBySourceID: StoryCoordinator.shared.leanLabels, homePageURLsBySourceID: homePageURLsBySourceID)
 	}
 
 	/// True when a followed feed has one of the source's feed URLs, or a home
@@ -66,6 +72,123 @@ struct SourceExistingSubscriptions: Sendable {
 			return true
 		}
 		return homePageHosts.contains { SourceCatalog.host($0, isWithinDomain: source.domain) }
+	}
+
+	/// One key per followed source: the catalog source's ID for a feed of a
+	/// catalog outlet (by feed URL, or by home page on its domain), and the
+	/// feed's own normalised URL for any other feed. Two feeds of one outlet
+	/// give one key.
+	func sourceKeys(in catalog: SourceCatalog) -> Set<String> {
+		var keys = Set<String>()
+		for sourceID in sourceIDs {
+			if let source = catalog.source(forFeedURL: sourceID) ?? homePageHostsBySourceID[sourceID].flatMap({ catalog.source(forDomain: $0) }) {
+				keys.insert(SourceSelectionReadiness.catalogSourceKey(source.id))
+			} else {
+				keys.insert(SourceCatalog.normalizedURLString(sourceID))
+			}
+		}
+		return keys
+	}
+}
+
+// MARK: - Readiness
+
+/// What the selection plus the feeds already followed would be enough for,
+/// shown as the status symbol at the balance strip.
+enum SourceSelectionReadiness: Sendable, Hashable {
+	/// Fewer than `minimumSourcesForStories` sources: no story can form.
+	case notEnoughForStories
+	/// Enough for Stories, not yet for Coverage Gaps.
+	case storiesOnly
+	/// Enough for Stories and Coverage Gaps.
+	case storiesAndCoverageGaps
+
+	/// A story needs articles from at least two different sources: StoryKit's
+	/// clusters count as stories only when `Story.sourceCount > 1`.
+	static let minimumSourcesForStories = 2
+
+	/// - Parameters:
+	///   - sourceCount: Distinct sources, selected or followed. Two feeds of one outlet are one source.
+	///   - meetsCoverageGapMinimum: Coverage Gaps' own unlock rule, for the same feeds.
+	init(sourceCount: Int, meetsCoverageGapMinimum: Bool) {
+		if sourceCount < Self.minimumSourcesForStories {
+			self = .notEnoughForStories
+		} else if meetsCoverageGapMinimum {
+			self = .storiesAndCoverageGaps
+		} else {
+			self = .storiesOnly
+		}
+	}
+
+	/// The key a catalog source is counted under, kept apart from feed URLs.
+	static func catalogSourceKey(_ catalogSourceID: String) -> String {
+		"catalog:" + catalogSourceID
+	}
+}
+
+// MARK: - Filters
+
+/// The picker's Side filter. Left includes Lean Left; Right includes Lean Right.
+enum SourceSideFilter: CaseIterable, Sendable, Hashable {
+	case all
+	case left
+	case center
+	case right
+	/// Sources with no suggested lean.
+	case unlabelled
+
+	/// "All Sides", "Left", "Center", "Right" or "Unlabelled".
+	var name: String {
+		SourceCatalogStrings.sideFilterName(self)
+	}
+
+	func matches(_ lean: LeanScalePosition?) -> Bool {
+		switch self {
+		case .all:
+			true
+		case .left:
+			lean?.side == .left
+		case .center:
+			lean?.side == .center
+		case .right:
+			lean?.side == .right
+		case .unlabelled:
+			lean == nil
+		}
+	}
+}
+
+/// The picker's Feed Text filter, on a source's default feed.
+enum SourceTextLevelFilter: CaseIterable, Sendable, Hashable {
+	case any
+	case full
+	case partial
+	case excerpt
+
+	/// "Any Length", or the text level's name.
+	var name: String {
+		SourceCatalogStrings.textLevelFilterName(self)
+	}
+
+	/// The level this filter keeps; nil keeps every level.
+	var textLevel: SourceTextLevel? {
+		switch self {
+		case .any:
+			nil
+		case .full:
+			.full
+		case .partial:
+			.partial
+		case .excerpt:
+			.excerpt
+		}
+	}
+
+	func matches(_ level: SourceTextLevel) -> Bool {
+		guard let textLevel else {
+			return true
+		}
+		return level == textLevel
 	}
 }
 
@@ -98,7 +221,7 @@ struct SourceExistingSubscriptions: Sendable {
 		}
 	}
 
-	/// One category and its sources, after search and the country filter.
+	/// One category and its sources, after the filters, search and the country filter.
 	struct CategorySection: Identifiable, Hashable, Sendable {
 		let category: SourceCatalogCategory
 		let items: [SourceItem]
@@ -121,8 +244,13 @@ struct SourceExistingSubscriptions: Sendable {
 		}
 	}
 
-	/// Filters every category by source name and domain. Empty shows everything.
+	/// Filters by source name and domain, in the chosen category (every
+	/// category with All). Empty shows everything.
 	var searchText = ""
+	/// The chosen category chip; nil is All.
+	var categoryFilter: SourceCatalogCategory?
+	var sideFilter: SourceSideFilter = .all
+	var textLevelFilter: SourceTextLevelFilter = .any
 	/// An ISO 3166 code such as "GB"; nil shows every country.
 	var countryFilter: String?
 
@@ -153,10 +281,6 @@ struct SourceExistingSubscriptions: Sendable {
 
 	/// How many feeds are added at once.
 	static let maximumConcurrentSubscriptions = 3
-	/// How many sources Balanced Start picks per lean position.
-	static let balancedStartSourcesPerPosition = 2
-	/// The categories Balanced Start picks from.
-	static let balancedStartCategories: [SourceCatalogCategory] = [.national, .world]
 
 	/// The model for the app: the bundled catalog and lean table, and the
 	/// active accounts' feeds, followed as they change.
@@ -184,19 +308,34 @@ struct SourceExistingSubscriptions: Sendable {
 	// MARK: - Browsing
 
 	/// The categories in their fixed order, each with its sources sorted by
-	/// name, after `searchText` and `countryFilter`. Empty categories are left out.
+	/// name, after `categoryFilter`, `sideFilter`, `textLevelFilter`,
+	/// `searchText` and `countryFilter`, which all combine. Empty categories
+	/// are left out. Filters only change what is shown, never the selection.
 	var categories: [CategorySection] {
 		let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 		var sections = [CategorySection]()
-		for category in SourceCatalogCategory.allCases {
+		for category in SourceCatalogCategory.allCases where categoryFilter == nil || categoryFilter == category {
 			let matching = items.filter { item in
-				item.source.category == category && matchesCountry(item) && matches(item, query: query)
+				item.source.category == category && sideFilter.matches(item.suggestedLean) && textLevelFilter.matches(item.textLevel) && matchesCountry(item) && matches(item, query: query)
 			}
 			if !matching.isEmpty {
 				sections.append(CategorySection(category: category, items: matching))
 			}
 		}
 		return sections
+	}
+
+	/// True when a category other than All, a side, a text level or search text is chosen.
+	var hasActiveFilters: Bool {
+		categoryFilter != nil || sideFilter != .all || textLevelFilter != .any || !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+	}
+
+	/// Back to All, All Sides, Any Length and no search. The selection is kept.
+	func clearFilters() {
+		categoryFilter = nil
+		sideFilter = .all
+		textLevelFilter = .any
+		searchText = ""
 	}
 
 	/// The countries in the catalog, as ISO codes, sorted. For a country filter.
@@ -275,39 +414,6 @@ struct SourceExistingSubscriptions: Sendable {
 		selectedFeedURLs.removeAll()
 	}
 
-	// MARK: - Balanced Start
-
-	/// Adds about ten general news sources to the selection: from National and
-	/// World, up to two per lean position, preferring feeds with more text,
-	/// then National over World, then by name. Followed sources and sources
-	/// with no suggested lean are skipped. The same catalog always gives the
-	/// same picks.
-	func selectBalancedStart() {
-		guard !isSubscribing else {
-			return
-		}
-		for item in balancedStartItems() {
-			if let defaultFeed = item.defaultFeed {
-				selectedFeedURLs.insert(defaultFeed.url)
-			}
-		}
-	}
-
-	/// The sources `selectBalancedStart()` adds, Left to Right.
-	func balancedStartItems() -> [SourceItem] {
-		let candidates = items.filter { item in
-			!item.isAlreadySubscribed && item.suggestedLean != nil && Self.balancedStartCategories.contains(item.source.category)
-		}
-		var picks = [SourceItem]()
-		for position in LeanScalePosition.allCases {
-			let atPosition = candidates
-				.filter { $0.suggestedLean == position }
-				.sorted { Self.isPreferredForBalancedStart($0, $1) }
-			picks.append(contentsOf: atPosition.prefix(Self.balancedStartSourcesPerPosition))
-		}
-		return picks
-	}
-
 	// MARK: - Coverage
 
 	/// The feeds Coverage Gaps would count if the selection were subscribed:
@@ -336,6 +442,29 @@ struct SourceExistingSubscriptions: Sendable {
 	/// Coverage Gaps, by the same rule Coverage Gaps uses (CoverageGapUnlockRule).
 	var meetsCoverageGapMinimum: Bool {
 		coverageOfSelection.isUnlocked
+	}
+
+	/// The distinct sources selected or already followed. Sources, not
+	/// feeds: two feeds of one outlet count once. A followed feed that is not
+	/// in the catalog counts as one source.
+	var readinessSourceCount: Int {
+		var keys = existing.sourceKeys(in: catalog)
+		for item in items where isSelected(item) {
+			keys.insert(SourceSelectionReadiness.catalogSourceKey(item.id))
+		}
+		return keys.count
+	}
+
+	/// What the selection plus the feeds already followed is enough for: the status symbol.
+	var readiness: SourceSelectionReadiness {
+		SourceSelectionReadiness(sourceCount: readinessSourceCount, meetsCoverageGapMinimum: meetsCoverageGapMinimum)
+	}
+
+	/// The one line under the balance strip, and the status symbol's accessibility label.
+	var statusText: String {
+		let mix = coverageOfSelection
+		let sourceCount = readinessSourceCount
+		return SourceCatalogStrings.statusText(readiness: SourceSelectionReadiness(sourceCount: sourceCount, meetsCoverageGapMinimum: mix.isUnlocked), sourceCount: sourceCount, mix: mix)
 	}
 
 	// MARK: - Subscribing
@@ -510,23 +639,6 @@ private extension SourceSelectionModel {
 		case .failed(let reason):
 			failures.append(Failure(sourceName: result.request.sourceName, feedTitle: result.request.feedTitle, feedURL: result.request.feedURL, reason: reason))
 		}
-	}
-
-	/// Balanced Start's order: more text first, then category order, then the catalog's order (by name).
-	static func isPreferredForBalancedStart(_ lhs: SourceItem, _ rhs: SourceItem) -> Bool {
-		if lhs.textLevel.preferenceRank != rhs.textLevel.preferenceRank {
-			return lhs.textLevel.preferenceRank < rhs.textLevel.preferenceRank
-		}
-		let lhsCategory = balancedStartCategories.firstIndex(of: lhs.source.category) ?? Int.max
-		let rhsCategory = balancedStartCategories.firstIndex(of: rhs.source.category) ?? Int.max
-		if lhsCategory != rhsCategory {
-			return lhsCategory < rhsCategory
-		}
-		let nameOrder = lhs.source.name.compare(rhs.source.name, options: [.caseInsensitive, .diacriticInsensitive])
-		if nameOrder != .orderedSame {
-			return nameOrder == .orderedAscending
-		}
-		return lhs.source.id < rhs.source.id
 	}
 
 	/// Adds one feed with the same call Add Feed uses. The lean suggestion is

@@ -6,8 +6,8 @@
 //  (Technotes/PrePublishDesign.md 3.2, frame 3e): the source picker as a
 //  sheet on the main window, 640 × 620 points, which can be made taller.
 //  It follows the AI Summaries sheet, and is shown once by itself to people
-//  who saw the introduction before it had this step and who follow no
-//  feeds. See StoryIntroductionSheet.swift for when it is presented.
+//  who saw the introduction before it had this step. See
+//  StoryIntroductionSheet.swift for when it is presented.
 //
 //  From Add Feed the picker is shown by AddFeedModeSwitcher, and other code
 //  opens that with `AppDelegate.showBrowseSources(_:)`.

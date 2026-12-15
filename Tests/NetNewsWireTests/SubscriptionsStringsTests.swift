@@ -43,7 +43,8 @@ import StoryKit
 		#expect(SubscriptionsStrings.activityText(.noArticles, now: now) == "No articles")
 		#expect(SubscriptionsStrings.activityText(.waitingToSync(nextAttemptDate: now), now: now) == "Waiting to sync")
 		#expect(SubscriptionsStrings.activityText(.couldNotBeFetched, now: now) == "Could not be fetched")
-		#expect(SubscriptionsStrings.activityText(.notFetchedYet, now: now) == "Not fetched yet")		let fortyDaysAgo = now.addingTimeInterval(-40 * 24 * 60 * 60)
+		#expect(SubscriptionsStrings.activityText(.notFetchedYet, now: now) == "Not fetched yet")
+		let fortyDaysAgo = now.addingTimeInterval(-40 * 24 * 60 * 60)
 		#expect(SubscriptionsStrings.activityText(.stale(newestArticleDate: fortyDaysAgo), now: now).hasPrefix("Stale, last article "))
 	}
 

@@ -9,7 +9,7 @@
 //  active, and can be opened again from Settings > Stories. People who saw
 //  the introduction before it had the summary screen are shown that screen
 //  once, by itself; people who saw it before it had the source picker are
-//  shown the picker once, by itself, and only if they follow no feeds.
+//  shown the picker once, by itself.
 //
 
 import UIKit
@@ -179,7 +179,7 @@ private extension StorySummaryIntroductionPage {
 }
 
 /// Shows the introduction once, the summary screen once, and the source
-/// picker once to people who follow no feeds.
+/// picker once.
 @MainActor final class StoryIntroductionPresenter {
 
 	static let shared = StoryIntroductionPresenter()
@@ -188,7 +188,7 @@ private extension StorySummaryIntroductionPage {
 
 	/// True when there is still something to show.
 	private static var needsPresenting: Bool {
-		!StoryIntroduction.wasShown || !StorySummaryIntroduction.wasShown || SourcePickerIntroduction.needsShowingByItself()
+		!StoryIntroduction.wasShown || !StorySummaryIntroduction.wasShown || !SourcePickerIntroduction.wasShown
 	}
 
 	/// Call at launch. Does nothing once everything has been shown.
@@ -228,16 +228,15 @@ private extension StorySummaryIntroductionPage {
 		}
 		// Whoever has seen the topics already gets the summary screen only,
 		// and whoever has seen both gets the source picker only. After the
-		// summary screen by itself, the picker follows only for someone who
-		// follows no feeds. Those two screens mark themselves as shown when
-		// they appear.
+		// summary screen by itself, the picker follows if it has not been
+		// shown. Those two screens mark themselves as shown when they appear.
 		let firstPage: StoryIntroductionScreen.FirstPage
 		var showsSources = true
 		if !StoryIntroduction.wasShown {
 			firstPage = .topics
 		} else if !StorySummaryIntroduction.wasShown {
 			firstPage = .summaries
-			showsSources = SourcePickerIntroduction.needsShowingByItself()
+			showsSources = !SourcePickerIntroduction.wasShown
 		} else {
 			firstPage = .sources
 		}

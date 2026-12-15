@@ -8,7 +8,8 @@ Wireloom ships a small starter table, `Shared/Stories/SourceLeanSuggestions.json
 
 ## What is in it
 
-- About 85 outlets (88 domains; some outlets have more than one domain, such as `bbc.com`, `bbc.co.uk` and `bbci.co.uk`, the BBC's feed domain).
+- About 85 outlets (91 domains; some outlets have more than one domain, such as `bbc.com`, `bbc.co.uk` and `bbci.co.uk`, the BBC's feed domain).
+- `abcnews.com` (ABC News, Lean Left), `dailymail.com` (Daily Mail, Right) and `ms.now` (MS NOW, Left) were added alongside the outlets' older domains, with the same positions; approved 15 December 2026.
 - One position each on the built-in five-point axis `political-5`: `left`, `lean-left`, `center`, `lean-right`, `right`.
 - A short `note` wherever the placement is debatable, the outlet does not fit the axis well, or it has changed recently. Notes are for reviewers; the app does not show them.
 

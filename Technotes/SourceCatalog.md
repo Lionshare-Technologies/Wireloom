@@ -73,7 +73,7 @@ When a feed fails: look at the publisher's site for its current feed address; if
 
 ## For the owner: lean table domains
 
-Three outlets in the catalog are in the lean table under a domain their feeds no longer use, so after subscribing they get no suggested lean until the table also lists the new domain. The picker still shows their lean, because it looks the outlet up by the catalog's `domain`. Suggested additions to `SourceLeanSuggestions.json`, each with the same position as the existing entry:
+Three outlets in the catalog were in the lean table only under a domain their feeds no longer use, so after subscribing they got no suggested lean. These new domains were added to `SourceLeanSuggestions.json` (approved 15 December 2026), each with the same position as the existing entry, which stays:
 
 - `abcnews.com` (ABC News, Lean Left): ABC's feeds and site moved from `abcnews.go.com`.
 - `dailymail.com` (Daily Mail, Right): the feeds redirect from `dailymail.co.uk`.

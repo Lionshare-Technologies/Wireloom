@@ -1,5 +1,5 @@
 {
-	"version": 1,
+	"version": 2,
 	"axis": "political-5",
 	"about": "Suggested lean labels for well-known outlets, keyed by domain. Suggestions only: Wireloom shows them as suggested until the user confirms or changes them. Compiled for Wireloom from general public reputation, not copied from any ratings service. Method and limits: Technotes/SourceLeanSuggestions.md. Positions describe an outlet's overall editorial reputation on the US political spectrum, not the accuracy of its reporting.",
 	"sources": {
@@ -19,7 +19,8 @@
 		"huffpost.com": { "name": "HuffPost", "position": "left", "note": "Debatable: its news pages are often placed Lean Left; its opinion and front-page framing pull it Left." },
 		"thedailybeast.com": { "name": "The Daily Beast", "position": "left", "note": "Debatable: some place it Lean Left." },
 		"slate.com": { "name": "Slate", "position": "left", "note": "Debatable: some place it Lean Left." },
-		"msnbc.com": { "name": "MSNBC", "position": "left", "note": "Placement reflects its opinion programming; its news reporting is closer to Lean Left. Renamed MS NOW in 2025: add its new domain once confirmed." },
+		"msnbc.com": { "name": "MSNBC", "position": "left", "note": "Placement reflects its opinion programming; its news reporting is closer to Lean Left. Renamed MS NOW in 2025." },
+		"ms.now": { "name": "MS NOW", "position": "left", "note": "New name and domain of MSNBC since 2025." },
 
 		"nytimes.com": { "name": "The New York Times", "position": "lean-left", "note": "News reporting is often placed nearer Center; the opinion section leans Left." },
 		"washingtonpost.com": { "name": "The Washington Post", "position": "lean-left", "note": "Its opinion section moved toward the center-right from 2025; news reporting unchanged. Revisit." },
@@ -27,6 +28,7 @@
 		"nbcnews.com": { "name": "NBC News", "position": "lean-left" },
 		"cbsnews.com": { "name": "CBS News", "position": "lean-left", "note": "Debatable: some place it Center, and its ownership changed in 2025. Revisit." },
 		"abcnews.go.com": { "name": "ABC News", "position": "lean-left", "note": "Debatable: some place it Center." },
+		"abcnews.com": { "name": "ABC News", "position": "lean-left", "note": "Newer domain for ABC News." },
 		"theguardian.com": { "name": "The Guardian", "position": "lean-left", "note": "UK outlet; its opinion pages are further left than its news." },
 		"guardian.co.uk": { "name": "The Guardian", "position": "lean-left", "note": "Older domain for The Guardian." },
 		"theatlantic.com": { "name": "The Atlantic", "position": "lean-left" },
@@ -94,6 +96,7 @@
 		"spectator.org": { "name": "The American Spectator", "position": "right" },
 		"theamericanconservative.com": { "name": "The American Conservative", "position": "right", "note": "Paleoconservative; often critical of the Republican mainstream, especially on foreign policy." },
 		"theepochtimes.com": { "name": "The Epoch Times", "position": "right" },
-		"dailymail.co.uk": { "name": "Daily Mail", "position": "right", "note": "UK tabloid. Debatable: some place it Lean Right." }
+		"dailymail.co.uk": { "name": "Daily Mail", "position": "right", "note": "UK tabloid. Debatable: some place it Lean Right." },
+		"dailymail.com": { "name": "Daily Mail", "position": "right", "note": "Newer domain for the Daily Mail." }
 	}
 }

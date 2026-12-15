@@ -42,14 +42,13 @@ enum AddFeedMode: Int, Hashable, Sendable, CaseIterable {
 
 /// The introduction's Choose Your Sources step. It was added after the
 /// introduction and the AI Summaries screen, and has its own flag: people
-/// who had already seen those are shown this step once, by itself, and only
-/// if they follow no feeds at all.
+/// who had already seen those are shown this step once, by itself.
 @MainActor enum SourcePickerIntroduction {
 
 	private static let wasShownKey = "sourcePickerIntroductionWasShown"
 
 	/// True once the step has been shown, with the rest of the introduction
-	/// or by itself, or once it was found not to be needed.
+	/// or by itself. It is shown only once.
 	static var wasShown: Bool {
 		get {
 			UserDefaults.standard.bool(forKey: wasShownKey)
@@ -57,20 +56,6 @@ enum AddFeedMode: Int, Hashable, Sendable, CaseIterable {
 		set {
 			UserDefaults.standard.set(newValue, forKey: wasShownKey)
 		}
-	}
-
-	/// Whether the step still has to be shown by itself to someone who has
-	/// seen the rest of the introduction. Someone who follows any feed is
-	/// never interrupted: for them the step is recorded as shown.
-	static func needsShowingByItself() -> Bool {
-		guard !wasShown else {
-			return false
-		}
-		if AccountManager.shared.anyAccountHasAtLeastOneFeed() {
-			wasShown = true
-			return false
-		}
-		return true
 	}
 }
 

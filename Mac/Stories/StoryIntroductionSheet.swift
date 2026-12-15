@@ -10,7 +10,7 @@
 //  with stories, and can be opened again from the Debug menu. People who
 //  saw the introduction before it had the summary sheet are shown that
 //  sheet once, by itself; people who saw it before it had Choose Your
-//  Sources are shown that once, by itself, and only if they follow no feeds.
+//  Sources are shown that once, by itself.
 //
 
 import AppKit
@@ -143,7 +143,7 @@ extension AppDelegate {
 	/// introduction on `window` if it has never been shown. If it has, but
 	/// from before it had the summary sheet, shows that sheet by itself. If
 	/// both have, but from before there was Choose Your Sources, shows that
-	/// by itself, and only to someone who follows no feeds.
+	/// by itself.
 	func prepareStoryIntroduction(window: NSWindow?) {
 		if let debugMenu = debugMenuItem?.submenu {
 			let item = NSMenuItem(title: "Show Introduction", action: #selector(showStoryIntroduction(_:)), keyEquivalent: "")
@@ -157,7 +157,7 @@ extension AppDelegate {
 		let needsIntroduction = !StoryIntroduction.wasShown
 		let needsSummaryChoice = !StorySummaryIntroduction.wasShown
 		// Not asked while the whole introduction is still to come: it ends with the sources.
-		let needsSources = !needsIntroduction && SourcePickerIntroduction.needsShowingByItself()
+		let needsSources = !needsIntroduction && !SourcePickerIntroduction.wasShown
 		guard needsIntroduction || needsSummaryChoice || needsSources else {
 			return
 		}

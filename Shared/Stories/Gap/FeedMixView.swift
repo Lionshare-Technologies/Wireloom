@@ -105,7 +105,8 @@ private struct FeedMixLockedHeader: View {
 	}
 }
 
-private struct FeedMixTitle: View {
+/// Also the title of the Stories list's screen for fewer than two sources (StoriesListScreen.swift).
+struct FeedMixTitle: View {
 
 	let text: String
 	let isCentered: Bool
@@ -120,7 +121,8 @@ private struct FeedMixTitle: View {
 	}
 }
 
-private struct FeedMixParagraph: View {
+/// Also the paragraph of the Stories list's screen for fewer than two sources.
+struct FeedMixParagraph: View {
 
 	let text: String
 

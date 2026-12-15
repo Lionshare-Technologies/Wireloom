@@ -215,6 +215,15 @@ extension SmartFeedsController {
 		return smartFeed === storiesFeed || smartFeed === coverageGapsFeed
 	}
 
+	/// True for the Stories smart feed: its list gives way to a screen when the
+	/// reader follows fewer than two feeds, or when it has no rows.
+	func isStoriesFeed(_ object: Any?) -> Bool {
+		guard let smartFeed = object as? SmartFeed else {
+			return false
+		}
+		return smartFeed === storiesFeed
+	}
+
 	/// True for the Coverage Gaps smart feed: its rows show the gap line, and
 	/// an article opened from it shows the gap card.
 	func isCoverageGapsFeed(_ object: Any?) -> Bool {

@@ -190,5 +190,6 @@ There is no Subscriptions tab on iOS. The tabs are **Stories, Coverage Gaps, Fee
   - **Get Info** (the existing feed inspector, from long-press, swipe or the info button) gains a **Health** section at the top, as in frame 2d: the level with one plain sentence saying why when it is not Healthy, then Activity, Feed Text and Reader View with a one-line note each.
   - Unsubscribing uses the existing swipe and long-press actions; nothing new.
   - Refresh status: the subtitle under "Feeds" on iOS 26; on iOS 18, one centred `.footnote` line as the list's footer ("Updated 2 minutes ago").
-- iPad: the same five tabs. In sidebar form there is no Feeds group for this release.
+- iPad: the same five tabs. In sidebar form a **Feeds** section under them lists Starred (and Today and All Unread when on), then each account with its folders; choosing one opens it in the Feeds tab (owner, 15 December 2026).
+- Keyboard: ⌘1 Stories, ⌘2 Coverage Gaps, ⌘3 Starred, ⌘4 Today, ⌘5 All Unread, as in the Mac's Go menu; ⌘6 is Subscriptions on the Mac and the Feeds tab on iOS.
 - Empty Feeds list: `ContentUnavailableView` with `list.bullet`, "No Feeds Yet", "Add sources to see their articles here.", button **Browse Sources**.

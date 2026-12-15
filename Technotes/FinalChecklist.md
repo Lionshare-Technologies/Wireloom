@@ -55,7 +55,7 @@ Everything here was written on 14 December 2026 and has never been compiled. Upd
 
 Mac:
 
-1. **Sidebar.** Stories, Coverage Gaps, Starred, then Subscriptions; Today and All Unread are hidden until switched on in Settings > Appearance. A new install opens on Stories. Go menu: ⌘1 to ⌘5.
+1. **Sidebar.** Stories, Coverage Gaps, Starred, then Subscriptions; Today and All Unread are hidden until switched on in Settings > Appearance. A new install opens on Stories. Go menu: ⌘1 to ⌘6.
 2. **Subscriptions.** Select it in the sidebar: the health table, filters, sorting, the context menu, Delete then Undo, and going back to a feed (the split positions should return).
 3. **Choosing sources.** Debug > Show Introduction ends with Choose Your Sources; Add Feed opens on Browse Sources. Try Balanced Start and subscribe to a few.
 4. **AI Summary on feed text.** Summarize a story: the Limited source text warning, its X (both choices), Use Reader View Text… and the disclaimer, then Update. Settings > Stories has the two new switches.
@@ -65,7 +65,7 @@ iPhone and iPad:
 5. **Tabs.** Stories, Coverage Gaps, Feeds, Settings, Search. Open an article (the tab bar should hide and come back), switch tabs and return, use Search, open the app from a widget and from a notification.
 6. **Feeds tab.** Feeds that are not healthy show a symbol by their count; the filter button; Get Info has a Health section; the + menu.
 7. **Choosing sources and the warning.** As items 3 and 4.
-8. **iPad.** Turn the tab bar into a sidebar; a narrow Slide Over window; ⌘1 to ⌘5.
+8. **iPad.** Turn the tab bar into a sidebar and use its Feeds section (Starred, a folder, an account); a narrow Slide Over window; ⌘1 to ⌘6 on a keyboard.
 
 Worth exact steps, because ordinary use will not find them:
 

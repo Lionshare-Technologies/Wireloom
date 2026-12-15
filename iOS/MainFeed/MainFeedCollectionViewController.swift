@@ -96,7 +96,22 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 
 	// Write via applySnapshot/reconfigureItems. Read via currentSidebarSnapshot
 	// and the lookup methods — in an apply completion if you need post-update state.
-	private var dataSource: UICollectionViewDiffableDataSource<String, SidebarItemNode>!
+	private var loadedDataSource: UICollectionViewDiffableDataSource<String, SidebarItemNode>?
+
+	/// The data source is made in viewDidLoad. Wireloom: in the tab layout a coordinator can be asked to
+	/// rebuild its feeds list before that list has ever been on screen (a refresh at launch while another
+	/// tab shows, or a list that is never shown), so asking for the data source loads the view first.
+	private var dataSource: UICollectionViewDiffableDataSource<String, SidebarItemNode>! {
+		get {
+			if loadedDataSource == nil && !isViewLoaded {
+				loadViewIfNeeded()
+			}
+			return loadedDataSource
+		}
+		set {
+			loadedDataSource = newValue
+		}
+	}
 
 	// Wireloom: feed health in the Feeds tab (MainFeedCollectionViewController+Health.swift).
 	/// The health level the list is filtered to. Nil shows every feed. Set with setHealthFilter(_:).

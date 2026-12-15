@@ -168,6 +168,17 @@ import Articles
 		}
 	}
 
+	/// Wireloom: why the most recent feed download failed, when it was not an
+	/// HTTP status. Nil after a download that got a response.
+	var lastFetchFailure: FeedFetchFailure? {
+		didSet {
+			if lastFetchFailure != oldValue {
+				database.setString(lastFetchFailure?.rawValue, for: feedURL, column: .lastFetchFailure)
+				postSettingDidChange(.lastFetchFailure)
+			}
+		}
+	}
+
 	/// Wireloom: the lean label columns. Change them with `setLean`, which
 	/// writes all three at once. See `Feed.leanLabel`.
 	private(set) var leanAxisID: String?
@@ -205,6 +216,7 @@ import Articles
 		self.folderRelationship = row.folderRelationship
 		self.lastCheckDate = row.lastCheckDate
 		self.lastResponseCode = row.lastResponseCode
+		self.lastFetchFailure = row.lastFetchFailure.flatMap { FeedFetchFailure(rawValue: $0) }
 		self.leanAxisID = row.leanAxisID
 		self.leanPositionID = row.leanPositionID
 		self.leanSource = row.leanSource

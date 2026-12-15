@@ -554,6 +554,13 @@ extension DownloadSession {
 		let priorityURLs = urls.openRSSOrgURLs().intersection(openRSSOrgPriorityURLs)
 		return filteredURLs(urls.subtracting(priorityURLs)).union(priorityURLs)
 	}
+
+	/// Wireloom: when the hourly openrss.org limit next lets a refresh fetch a feed from
+	/// openrss.org. In the past when the limit is not holding feeds back. For the
+	/// Subscriptions screen, which shows it for an openrss.org feed waiting to be fetched.
+	public static var openRSSOrgNextAllowedFetchDate: Date {
+		lastOpenRSSOrgFeedRefresh + openRSSOrgMinimumRefreshInterval
+	}
 }
 
 extension URLSessionTask {

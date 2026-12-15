@@ -273,16 +273,25 @@ import os
 		let activityKind = ActivityKind.refreshFeedContent(feedURL: feed.url)
 
 		if let error {
+			// Wireloom: kept for the Subscriptions screen; a cancelled download or an offline device says nothing about the feed.
+			if let failure = FeedFetchFailure(downloadError: error) {
+				feed.lastFetchFailure = failure
+			}
 			reportFeedRefreshError(feed: feed, error: error, activityKind: activityKind)
 			return
 		}
 		guard let httpResponse = response as? HTTPURLResponse else {
+			feed.lastFetchFailure = .other // Wireloom
 			let error = NSError(domain: "LocalAccountRefresher", code: 0, userInfo: [NSLocalizedDescriptionKey: "Unexpected response (not HTTP)"])
 			reportFeedRefreshError(feed: feed, error: error, activityKind: activityKind)
 			return
 		}
 
 		feed.lastResponseCode = httpResponse.statusCode
+		// Wireloom: a response clears an earlier failure, except that a 304 repeats a feed that could not be read.
+		if httpResponse.statusCode != HTTPResponseCode.notModified || feed.lastFetchFailure != .unreadable {
+			feed.lastFetchFailure = nil
+		}
 
 		let statusIsOK = httpResponse.statusIsOK
 		let statusIsOKOrNotModified = statusIsOK || httpResponse.statusCode == HTTPResponseCode.notModified
@@ -336,6 +345,7 @@ import os
 			let parsedFeed: ParsedFeed
 			do {
 				guard let result = try await FeedParser.parse(parserData) else {
+					feed.lastFetchFailure = .unreadable // Wireloom: not a feed
 					if let activityOwner {
 						ActivityLog.shared.didComplete(activityOwner, kind: activityKind, message: dataSizeMessage)
 					}
@@ -344,6 +354,7 @@ import os
 				parsedFeed = result
 			} catch {
 				Self.logger.error("LocalAccountRefresher: feed parse error for \(url.absoluteString): \(error.localizedDescription)")
+				feed.lastFetchFailure = .unreadable // Wireloom
 				if let activityOwner {
 					ActivityLog.shared.didFail(activityOwner, kind: activityKind, error: error)
 				}
@@ -385,6 +396,7 @@ import os
 
 		feed.lastCheckDate = Date()
 		feed.lastResponseCode = statusCode
+		feed.lastFetchFailure = nil // Wireloom: the status is the error
 
 		let error = WebserviceError.httpError(status: statusCode, responseBody: nil)
 		reportFeedRefreshError(feed: feed, error: error, activityKind: .refreshFeedContent(feedURL: feed.url))

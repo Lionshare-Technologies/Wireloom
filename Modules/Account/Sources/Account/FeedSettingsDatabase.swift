@@ -36,6 +36,7 @@ final class FeedSettingsDatabase: Sendable {
 		case leanAxisID
 		case leanPositionID
 		case leanSource
+		case lastFetchFailure
 	}
 
 	struct Row {
@@ -58,6 +59,7 @@ final class FeedSettingsDatabase: Sendable {
 		let leanAxisID: String?
 		let leanPositionID: String?
 		let leanSource: String?
+		let lastFetchFailure: String?
 	}
 
 	let databasePath: String
@@ -78,6 +80,10 @@ final class FeedSettingsDatabase: Sendable {
 			// Wireloom: lean label columns.
 			for column in [Column.leanAxisID, Column.leanPositionID, Column.leanSource] where !database.columnExists(column.rawValue, inTableWithName: "feedSettings") {
 				database.executeStatements("ALTER TABLE feedSettings ADD COLUMN \(column.rawValue) TEXT;")
+			}
+			// Wireloom: why the last download failed.
+			if !database.columnExists(Column.lastFetchFailure.rawValue, inTableWithName: "feedSettings") {
+				database.executeStatements("ALTER TABLE feedSettings ADD COLUMN lastFetchFailure TEXT;")
 			}
 		}
 		vacuumIfNeeded()
@@ -291,7 +297,7 @@ final class FeedSettingsDatabase: Sendable {
 private extension FeedSettingsDatabase {
 
 	static let tableCreationStatements = """
-	CREATE TABLE IF NOT EXISTS feedSettings (feedURL TEXT PRIMARY KEY, feedID TEXT NOT NULL DEFAULT '', homePageURL TEXT, iconURL TEXT, faviconURL TEXT, editedName TEXT, contentHash TEXT, newArticleNotificationsEnabled INTEGER NOT NULL DEFAULT 0, readerViewAlwaysEnabled INTEGER NOT NULL DEFAULT 0, authors TEXT, conditionalGetInfoLastModified TEXT, conditionalGetInfoEtag TEXT, conditionalGetInfoDate REAL, cacheControlInfoDateCreated REAL, cacheControlInfoMaxAge REAL, externalID TEXT, folderRelationship TEXT, lastCheckDate REAL, lastResponseCode INTEGER, leanAxisID TEXT, leanPositionID TEXT, leanSource TEXT);
+	CREATE TABLE IF NOT EXISTS feedSettings (feedURL TEXT PRIMARY KEY, feedID TEXT NOT NULL DEFAULT '', homePageURL TEXT, iconURL TEXT, faviconURL TEXT, editedName TEXT, contentHash TEXT, newArticleNotificationsEnabled INTEGER NOT NULL DEFAULT 0, readerViewAlwaysEnabled INTEGER NOT NULL DEFAULT 0, authors TEXT, conditionalGetInfoLastModified TEXT, conditionalGetInfoEtag TEXT, conditionalGetInfoDate REAL, cacheControlInfoDateCreated REAL, cacheControlInfoMaxAge REAL, externalID TEXT, folderRelationship TEXT, lastCheckDate REAL, lastResponseCode INTEGER, leanAxisID TEXT, leanPositionID TEXT, leanSource TEXT, lastFetchFailure TEXT);
 	"""
 
 	func row(from resultSet: FMResultSet) -> Row {
@@ -349,7 +355,8 @@ private extension FeedSettingsDatabase {
 			lastResponseCode: lastResponseCode,
 			leanAxisID: resultSet.swiftString(forColumn: Column.leanAxisID.rawValue),
 			leanPositionID: resultSet.swiftString(forColumn: Column.leanPositionID.rawValue),
-			leanSource: resultSet.swiftString(forColumn: Column.leanSource.rawValue)
+			leanSource: resultSet.swiftString(forColumn: Column.leanSource.rawValue),
+			lastFetchFailure: resultSet.swiftString(forColumn: Column.lastFetchFailure.rawValue)
 		)
 	}
 }

@@ -193,6 +193,17 @@ import Articles
 		}
 	}
 
+	/// Wireloom: why the most recent download failed, when it was not an HTTP
+	/// status. Nil after a download that got a response. Set by `LocalAccountRefresher`.
+	public internal(set) var lastFetchFailure: FeedFetchFailure? {
+		get {
+			settings.lastFetchFailure
+		}
+		set {
+			settings.lastFetchFailure = newValue
+		}
+	}
+
 	// MARK: - DisplayNameProvider
 
 	public var nameForDisplay: String {

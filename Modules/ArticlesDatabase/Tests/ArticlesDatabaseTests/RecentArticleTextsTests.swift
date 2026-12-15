@@ -25,7 +25,7 @@ import ArticlesDatabase
 
 	/// A feed with many recent articles returns them all, up to the maximum.
 	@Test func recentArticlesUpToTheMaximum() async {
-		await seed(feedID: "busy", hoursAgo: Array(1...8).map(Double.init))
+		await seed(feedID: "busy", hoursAgo: (1...8).map { Double($0) })
 		let samples = await database.fetchRecentArticleTexts(feedIDs: ["busy"], since: Self.cutoff, minimumCountPerFeed: 2, maximumCountPerFeed: 5, maximumTextLength: 100)
 		#expect(samples.count == 5)
 		#expect(samples.allSatisfy { $0.feedID == "busy" })

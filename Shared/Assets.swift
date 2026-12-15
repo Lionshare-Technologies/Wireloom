@@ -96,6 +96,7 @@ struct Assets {
 		static let currentActivity = RSImage(symbol: "text.pad.header")!
 		static let edit = RSImage(symbol: "square.and.pencil")!
 		static let filter = RSImage(symbol: "line.3.horizontal.decrease")!
+		static let filterActive = RSImage(symbol: "line.3.horizontal.decrease.circle.fill")! // Wireloom: the read filter when on, in the tab layout
 		static let folderOutlinePlus = RSImage(symbol: "folder.badge.plus")!
 		static let info = RSImage(symbol: "info.circle")!
 		static let plus = RSImage(symbol: "plus")!

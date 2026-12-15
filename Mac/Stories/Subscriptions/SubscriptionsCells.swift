@@ -95,7 +95,7 @@ struct SubscriptionFeedCell: View {
 	private var icon: some View {
 		Image(nsImage: IconImageCache.shared.iconImage(for: row.feed).image)
 			.resizable()
-			.aspectRatio(contentMode: .fit)
+			.scaledToFit()
 			.frame(width: SubscriptionsMacStyle.iconSize, height: SubscriptionsMacStyle.iconSize)
 			.clipShape(RoundedRectangle(cornerRadius: SubscriptionsMacStyle.iconCornerRadius))
 			.id(iconGeneration)

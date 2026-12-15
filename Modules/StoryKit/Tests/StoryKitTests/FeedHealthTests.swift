@@ -23,19 +23,75 @@ import StoryKit
 
 	// MARK: - Activity
 
-	@Test func staleAfterThirtyDays() {
-		#expect(FeedHealthRules.staleInterval == 30 * 24 * 60 * 60)
-		#expect(FeedHealthRules.activity(newestArticleDate: daysAgo(29), now: now) == .active(newestArticleDate: daysAgo(29)))
-		#expect(FeedHealthRules.activity(newestArticleDate: daysAgo(30), now: now) == .active(newestArticleDate: daysAgo(30)))
-		#expect(FeedHealthRules.activity(newestArticleDate: daysAgo(31), now: now) == .stale(newestArticleDate: daysAgo(31)))
-		#expect(FeedHealthRules.activity(newestArticleDate: daysAgo(31), now: now).isStale)
+	/// The activity of a feed fetched successfully, as most are.
+	private func activity(_ newestArticleDate: Date?) -> FeedActivity {
+		FeedHealthRules.activity(newestArticleDate: newestArticleDate, lastFetchFailed: false, isThrottled: false, nextAttemptDate: nil, hasBeenFetched: true, now: now)
 	}
 
-	@Test func noArticlesIsNotStale() {
-		let activity = FeedHealthRules.activity(newestArticleDate: nil, now: now)
-		#expect(activity == .noArticlesYet)
-		#expect(!activity.isStale)
-		#expect(activity.newestArticleDate == nil)
+	@Test func staleAfterThirtyDays() {
+		#expect(FeedHealthRules.staleInterval == 30 * 24 * 60 * 60)
+		#expect(activity(daysAgo(29)) == .active(newestArticleDate: daysAgo(29)))
+		#expect(activity(daysAgo(30)) == .active(newestArticleDate: daysAgo(30)))
+		#expect(activity(daysAgo(31)) == .stale(newestArticleDate: daysAgo(31)))
+		#expect(activity(daysAgo(31)).isStale)
+		#expect(activity(daysAgo(31)).needsAttention)
+		#expect(!activity(daysAgo(29)).needsAttention)
+	}
+
+	@Test func fetchedFeedWithNoArticles() {
+		let result = activity(nil)
+		#expect(result == .noArticles)
+		#expect(!result.isStale)
+		#expect(result.needsAttention)
+		#expect(result.newestArticleDate == nil)
+		#expect(result.nextAttemptDate == nil)
+	}
+
+	@Test func feedWithNoArticlesWaitingToSync() {
+		let nextAttempt = now.addingTimeInterval(20 * 60)
+		let activity = FeedHealthRules.activity(newestArticleDate: nil, lastFetchFailed: false, isThrottled: true, nextAttemptDate: nextAttempt, hasBeenFetched: false, now: now)
+		#expect(activity == .waitingToSync(nextAttemptDate: nextAttempt))
+		#expect(activity.nextAttemptDate == nextAttempt)
+		#expect(activity.needsAttention)
+		let unknownDate = FeedHealthRules.activity(newestArticleDate: nil, lastFetchFailed: false, isThrottled: true, nextAttemptDate: nil, hasBeenFetched: false, now: now)
+		#expect(unknownDate == .waitingToSync(nextAttemptDate: nil))
+	}
+
+	@Test func feedWithNoArticlesThatCouldNotBeFetched() {
+		let activity = FeedHealthRules.activity(newestArticleDate: nil, lastFetchFailed: true, isThrottled: false, nextAttemptDate: nil, hasBeenFetched: true, now: now)
+		#expect(activity == .couldNotBeFetched)
+		#expect(activity.needsAttention)
+	}
+
+	@Test func feedWithNoArticlesNotFetchedYet() {
+		let activity = FeedHealthRules.activity(newestArticleDate: nil, lastFetchFailed: false, isThrottled: false, nextAttemptDate: nil, hasBeenFetched: false, now: now)
+		#expect(activity == .notFetchedYet)
+		#expect(activity.needsAttention)
+	}
+
+	/// Error, then throttled, then empty, then not fetched yet.
+	@Test func reasonsForNoArticlesInOrder() {
+		let nextAttempt = now.addingTimeInterval(60)
+		func reason(failed: Bool, throttled: Bool, fetched: Bool) -> FeedActivity {
+			FeedHealthRules.activity(newestArticleDate: nil, lastFetchFailed: failed, isThrottled: throttled, nextAttemptDate: nextAttempt, hasBeenFetched: fetched, now: now)
+		}
+		#expect(reason(failed: true, throttled: true, fetched: true) == .couldNotBeFetched)
+		#expect(reason(failed: true, throttled: true, fetched: false) == .couldNotBeFetched)
+		#expect(reason(failed: true, throttled: false, fetched: false) == .couldNotBeFetched)
+		#expect(reason(failed: false, throttled: true, fetched: true) == .waitingToSync(nextAttemptDate: nextAttempt))
+		#expect(reason(failed: false, throttled: true, fetched: false) == .waitingToSync(nextAttemptDate: nextAttempt))
+		#expect(reason(failed: false, throttled: false, fetched: true) == .noArticles)
+		#expect(reason(failed: false, throttled: false, fetched: false) == .notFetchedYet)
+	}
+
+	/// A feed with articles is active or stale, whatever its last fetch did.
+	@Test func articlesOutweighFetchState() {
+		let recent = hoursAgo(2)
+		let failed = FeedHealthRules.activity(newestArticleDate: recent, lastFetchFailed: true, isThrottled: true, nextAttemptDate: nil, hasBeenFetched: false, now: now)
+		#expect(failed == .active(newestArticleDate: recent))
+		let old = daysAgo(40)
+		let staleAndFailed = FeedHealthRules.activity(newestArticleDate: old, lastFetchFailed: true, isThrottled: false, nextAttemptDate: nil, hasBeenFetched: true, now: now)
+		#expect(staleAndFailed == .stale(newestArticleDate: old))
 	}
 
 	@Test func httpErrorsAreFourHundredAndUp() {
@@ -135,7 +191,15 @@ import StoryKit
 		let active = FeedActivity.active(newestArticleDate: hoursAgo(2))
 		#expect(FeedHealthRules.health(activity: stale, responseCode: 200, textTier: .fullText, readerViewStatus: .works(now)) == .needsAttention)
 		#expect(FeedHealthRules.health(activity: active, responseCode: 404, textTier: .fullText, readerViewStatus: .works(now)) == .needsAttention)
-		#expect(FeedHealthRules.health(activity: .noArticlesYet, responseCode: 410, textTier: .noRecentArticles, readerViewStatus: .notTried) == .needsAttention)
+		#expect(FeedHealthRules.health(activity: .couldNotBeFetched, responseCode: 410, textTier: .noRecentArticles, readerViewStatus: .notTried) == .needsAttention)
+	}
+
+	/// A failure other than an HTTP status, such as a time-out, also needs attention, articles or not.
+	@Test func recordedFetchFailureNeedsAttention() {
+		let active = FeedActivity.active(newestArticleDate: hoursAgo(2))
+		#expect(FeedHealthRules.health(activity: active, responseCode: 200, hasFetchFailure: true, textTier: .fullText, readerViewStatus: .works(now)) == .needsAttention)
+		#expect(FeedHealthRules.health(activity: .couldNotBeFetched, responseCode: nil, hasFetchFailure: true, textTier: .noRecentArticles, readerViewStatus: .notTried) == .needsAttention)
+		#expect(FeedHealthRules.health(activity: active, responseCode: 200, hasFetchFailure: false, textTier: .fullText, readerViewStatus: .works(now)) == .healthy)
 	}
 
 	@Test func shortExcerptsWithoutReaderViewAreLimited() {
@@ -147,9 +211,12 @@ import StoryKit
 		#expect(FeedHealthRules.health(activity: active, responseCode: 200, textTier: .fullText, readerViewStatus: .notTried) == .healthy)
 	}
 
-	@Test func feedsWithNoArticlesYetAreHealthy() {
-		#expect(FeedHealthRules.health(activity: .noArticlesYet, responseCode: nil, textTier: .noRecentArticles, readerViewStatus: .notTried) == .healthy)
-		#expect(FeedHealthRules.health(activity: .noArticlesYet, responseCode: 304, textTier: .noRecentArticles, readerViewStatus: .notTried) == .healthy)
+	@Test func feedsWithNoArticlesNeedAttention() {
+		let noArticleActivities: [FeedActivity] = [.noArticles, .notFetchedYet, .waitingToSync(nextAttemptDate: nil), .waitingToSync(nextAttemptDate: now), .couldNotBeFetched]
+		for activity in noArticleActivities {
+			#expect(FeedHealthRules.health(activity: activity, responseCode: nil, textTier: .noRecentArticles, readerViewStatus: .notTried) == .needsAttention)
+			#expect(FeedHealthRules.health(activity: activity, responseCode: 304, textTier: .noRecentArticles, readerViewStatus: .works(now)) == .needsAttention)
+		}
 	}
 
 	@Test func levelsSortWorstFirst() {

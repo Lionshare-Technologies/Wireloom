@@ -10,22 +10,45 @@
 
 import Foundation
 
-/// Whether a feed has published lately.
+/// Whether a feed has published lately, and, when it has no articles, why.
 public enum FeedActivity: Sendable, Hashable {
 	/// The newest article is within `FeedHealthRules.staleInterval`.
 	case active(newestArticleDate: Date)
 	/// The newest article is older than `FeedHealthRules.staleInterval`.
 	case stale(newestArticleDate: Date)
-	/// The feed has no articles. Not stale: when it was added is not known.
-	case noArticlesYet
+	/// No articles, and the last fetch failed.
+	case couldNotBeFetched
+	/// No articles, and the app is holding the feed back to space out requests
+	/// to its host. The date is when the next fetch is allowed, when known.
+	case waitingToSync(nextAttemptDate: Date?)
+	/// No articles, though the last fetch succeeded.
+	case noArticles
+	/// No articles, and no fetch yet, for no known reason (a feed just added).
+	case notFetchedYet
 
 	public var newestArticleDate: Date? {
 		switch self {
 		case .active(let date), .stale(let date):
 			date
-		case .noArticlesYet:
+		case .couldNotBeFetched, .waitingToSync, .noArticles, .notFetchedYet:
 			nil
 		}
+	}
+
+	/// When a feed waiting to sync may next be fetched, when known.
+	public var nextAttemptDate: Date? {
+		if case .waitingToSync(let date) = self {
+			return date
+		}
+		return nil
+	}
+
+	/// Stale, or no articles for whatever reason.
+	public var needsAttention: Bool {
+		if case .active = self {
+			return false
+		}
+		return true
 	}
 
 	public var isStale: Bool {
@@ -86,12 +109,12 @@ public enum ReaderViewStatus: Sendable, Hashable {
 /// A feed's overall health. Ordered worst first, so sorting ascending puts
 /// the feeds that need attention at the top.
 public enum FeedHealthLevel: Int, Sendable, Hashable, CaseIterable, Comparable {
-	/// Stale, or the feed's address returns an HTTP error.
+	/// Stale, no articles, or the last fetch failed.
 	case needsAttention
 	/// Active, but the feed carries only short excerpts and Reader View is
 	/// blocked or has not been tried.
 	case limited
-	/// Everything else, including feeds with no articles yet.
+	/// Everything else.
 	case healthy
 
 	public static func < (lhs: FeedHealthLevel, rhs: FeedHealthLevel) -> Bool {
@@ -154,9 +177,23 @@ public enum FeedHealthRules {
 
 	// MARK: - Activity
 
-	public static func activity(newestArticleDate: Date?, now: Date) -> FeedActivity {
+	/// A feed with articles is active or stale. A feed with none says why, in
+	/// this order: its last fetch failed; it is held back to space out requests
+	/// to its host; it was fetched and has no articles; it has not been fetched.
+	/// - Parameters:
+	///   - lastFetchFailed: The last fetch got an HTTP error or failed otherwise.
+	///   - isThrottled: The app is holding the feed back for its host's sake.
+	///   - nextAttemptDate: When a throttled feed may next be fetched, if known.
+	///   - hasBeenFetched: A fetch has succeeded (or a sync service fetches the feed).
+	public static func activity(newestArticleDate: Date?, lastFetchFailed: Bool, isThrottled: Bool, nextAttemptDate: Date?, hasBeenFetched: Bool, now: Date) -> FeedActivity {
 		guard let newestArticleDate else {
-			return .noArticlesYet
+			if lastFetchFailed {
+				return .couldNotBeFetched
+			}
+			if isThrottled {
+				return .waitingToSync(nextAttemptDate: nextAttemptDate)
+			}
+			return hasBeenFetched ? .noArticles : .notFetchedYet
 		}
 		if now.timeIntervalSince(newestArticleDate) > staleInterval {
 			return .stale(newestArticleDate: newestArticleDate)
@@ -251,8 +288,9 @@ public enum FeedHealthRules {
 
 	// MARK: - Overall
 
-	public static func health(activity: FeedActivity, responseCode: Int?, textTier: FeedTextTier, readerViewStatus: ReaderViewStatus) -> FeedHealthLevel {
-		if activity.isStale || isHTTPError(responseCode) {
+	/// - Parameter hasFetchFailure: The last fetch failed other than with an HTTP status.
+	public static func health(activity: FeedActivity, responseCode: Int?, hasFetchFailure: Bool = false, textTier: FeedTextTier, readerViewStatus: ReaderViewStatus) -> FeedHealthLevel {
+		if activity.needsAttention || isHTTPError(responseCode) || hasFetchFailure {
 			return .needsAttention
 		}
 		if case .active = activity, textTier == .shortExcerpts {

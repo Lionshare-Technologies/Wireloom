@@ -226,7 +226,7 @@ private struct SourcePickerBalanceStrip: View {
 	let model: SourceSelectionModel
 
 	var body: some View {
-		SourcePickerBalanceSummary(mix: model.coverageOfSelection)
+		SourcePickerBalanceSummary(mix: model.coverageOfSelection, statusText: model.statusText)
 			.frame(maxWidth: .infinity, alignment: .leading)
 	}
 }
@@ -235,6 +235,7 @@ private struct SourcePickerBalanceStrip: View {
 private struct SourcePickerBalanceSummary: View {
 
 	let mix: CoverageGapFeedMix
+	let statusText: String
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 6.0) {
@@ -271,20 +272,16 @@ private struct SourcePickerBalanceSummary: View {
 				Image(systemName: "checkmark.circle.fill")
 					.foregroundStyle(Color.green)
 					.accessibilityHidden(true)
-				Text(verbatim: SourceCatalogStrings.enoughForCoverageGaps)
+				Text(verbatim: statusText)
 			}
 		} else {
-			Text(verbatim: hint)
+			Text(verbatim: statusText)
 				.fixedSize(horizontal: false, vertical: true)
 		}
 	}
 
 	private var countsLine: String {
 		SourceCatalogStrings.sideCountsLine(left: mix.count(for: .left), center: mix.count(for: .center), right: mix.count(for: .right))
-	}
-
-	private var hint: String {
-		SourceCatalogStrings.coverageGapsHint(leftNeeded: mix.feedsNeeded(on: .left), centerNeeded: mix.feedsNeeded(on: .center), rightNeeded: mix.feedsNeeded(on: .right))
 	}
 
 	/// One segment per position that has feeds, Left to Right, then the feeds with no label.

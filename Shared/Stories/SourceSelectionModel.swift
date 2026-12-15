@@ -5,7 +5,8 @@
 //  The state behind the source picker (onboarding's Choose Your Sources and
 //  Add Feed's Browse Sources): the catalog by category, search, which
 //  sources the user already follows, the selection of feeds, how the
-//  selection covers the lean scale, and subscribing
+//  selection covers the lean scale, whether it is enough for Stories and
+//  Coverage Gaps, and subscribing
 //  to everything selected with progress and per-feed failures. It holds no
 //  view code and never presents alerts.
 //
@@ -30,6 +31,8 @@ struct SourceExistingSubscriptions: Sendable {
 	let sourceIDs: Set<String>
 	/// Lean labels by source ID, as Coverage Gaps counts them.
 	let leanLabelsBySourceID: [String: LeanLabel]
+	/// Each followed feed's home page host, normalised, keyed by its source ID, where known.
+	let homePageHostsBySourceID: [String: String]
 
 	static let none = SourceExistingSubscriptions(feedURLs: [], homePageURLs: [], leanLabelsBySourceID: [:])
 
@@ -37,26 +40,29 @@ struct SourceExistingSubscriptions: Sendable {
 	///   - feedURLs: The followed feeds' URLs, as stored.
 	///   - homePageURLs: The followed feeds' home pages, where known.
 	///   - leanLabelsBySourceID: Labels keyed by feed URL.
-	init(feedURLs: [String], homePageURLs: [String], leanLabelsBySourceID: [String: LeanLabel]) {
+	///   - homePageURLsBySourceID: The home page of each feed in `feedURLs` that has one, keyed by its URL.
+	init(feedURLs: [String], homePageURLs: [String], leanLabelsBySourceID: [String: LeanLabel], homePageURLsBySourceID: [String: String] = [:]) {
 		self.normalizedFeedURLs = Set(feedURLs.map { SourceCatalog.normalizedURLString($0) })
-		self.homePageHosts = Set(homePageURLs.compactMap { SourceCatalog.normalizedHost(ofURLString: $0) })
+		self.homePageHosts = Set((homePageURLs + homePageURLsBySourceID.values).compactMap { SourceCatalog.normalizedHost(ofURLString: $0) })
 		self.sourceIDs = Set(feedURLs)
 		self.leanLabelsBySourceID = leanLabelsBySourceID
+		self.homePageHostsBySourceID = homePageURLsBySourceID.compactMapValues { SourceCatalog.normalizedHost(ofURLString: $0) }
 	}
 
 	/// The feeds in every active account, with the labels Coverage Gaps uses.
 	@MainActor static func current() -> SourceExistingSubscriptions {
 		var feedURLs = [String]()
-		var homePageURLs = [String]()
+		var homePageURLsBySourceID = [String: String]()
 		for account in AccountManager.shared.activeAccounts {
 			for feed in account.flattenedFeeds() {
-				feedURLs.append(StoryCoordinator.sourceID(for: feed))
+				let sourceID = StoryCoordinator.sourceID(for: feed)
+				feedURLs.append(sourceID)
 				if let homePageURL = feed.homePageURL {
-					homePageURLs.append(homePageURL)
+					homePageURLsBySourceID[sourceID] = homePageURL
 				}
 			}
 		}
-		return SourceExistingSubscriptions(feedURLs: feedURLs, homePageURLs: homePageURLs, leanLabelsBySourceID: StoryCoordinator.shared.leanLabels)
+		return SourceExistingSubscriptions(feedURLs: feedURLs, homePageURLs: [], leanLabelsBySourceID: StoryCoordinator.shared.leanLabels, homePageURLsBySourceID: homePageURLsBySourceID)
 	}
 
 	/// True when a followed feed has one of the source's feed URLs, or a home
@@ -66,6 +72,57 @@ struct SourceExistingSubscriptions: Sendable {
 			return true
 		}
 		return homePageHosts.contains { SourceCatalog.host($0, isWithinDomain: source.domain) }
+	}
+
+	/// One key per followed source: the catalog source's ID for a feed of a
+	/// catalog outlet (by feed URL, or by home page on its domain), and the
+	/// feed's own normalised URL for any other feed. Two feeds of one outlet
+	/// give one key.
+	func sourceKeys(in catalog: SourceCatalog) -> Set<String> {
+		var keys = Set<String>()
+		for sourceID in sourceIDs {
+			if let source = catalog.source(forFeedURL: sourceID) ?? homePageHostsBySourceID[sourceID].flatMap({ catalog.source(forDomain: $0) }) {
+				keys.insert(SourceSelectionReadiness.catalogSourceKey(source.id))
+			} else {
+				keys.insert(SourceCatalog.normalizedURLString(sourceID))
+			}
+		}
+		return keys
+	}
+}
+
+// MARK: - Readiness
+
+/// What the selection plus the feeds already followed would be enough for,
+/// shown as the status symbol at the balance strip.
+enum SourceSelectionReadiness: Sendable, Hashable {
+	/// Fewer than `minimumSourcesForStories` sources: no story can form.
+	case notEnoughForStories
+	/// Enough for Stories, not yet for Coverage Gaps.
+	case storiesOnly
+	/// Enough for Stories and Coverage Gaps.
+	case storiesAndCoverageGaps
+
+	/// A story needs articles from at least two different sources: StoryKit's
+	/// clusters count as stories only when `Story.sourceCount > 1`.
+	static let minimumSourcesForStories = 2
+
+	/// - Parameters:
+	///   - sourceCount: Distinct sources, selected or followed. Two feeds of one outlet are one source.
+	///   - meetsCoverageGapMinimum: Coverage Gaps' own unlock rule, for the same feeds.
+	init(sourceCount: Int, meetsCoverageGapMinimum: Bool) {
+		if sourceCount < Self.minimumSourcesForStories {
+			self = .notEnoughForStories
+		} else if meetsCoverageGapMinimum {
+			self = .storiesAndCoverageGaps
+		} else {
+			self = .storiesOnly
+		}
+	}
+
+	/// The key a catalog source is counted under, kept apart from feed URLs.
+	static func catalogSourceKey(_ catalogSourceID: String) -> String {
+		"catalog:" + catalogSourceID
 	}
 }
 
@@ -299,6 +356,29 @@ struct SourceExistingSubscriptions: Sendable {
 	/// Coverage Gaps, by the same rule Coverage Gaps uses (CoverageGapUnlockRule).
 	var meetsCoverageGapMinimum: Bool {
 		coverageOfSelection.isUnlocked
+	}
+
+	/// The distinct sources selected or already followed. Sources, not
+	/// feeds: two feeds of one outlet count once. A followed feed that is not
+	/// in the catalog counts as one source.
+	var readinessSourceCount: Int {
+		var keys = existing.sourceKeys(in: catalog)
+		for item in items where isSelected(item) {
+			keys.insert(SourceSelectionReadiness.catalogSourceKey(item.id))
+		}
+		return keys.count
+	}
+
+	/// What the selection plus the feeds already followed is enough for: the status symbol.
+	var readiness: SourceSelectionReadiness {
+		SourceSelectionReadiness(sourceCount: readinessSourceCount, meetsCoverageGapMinimum: meetsCoverageGapMinimum)
+	}
+
+	/// The one line under the balance strip, and the status symbol's accessibility label.
+	var statusText: String {
+		let mix = coverageOfSelection
+		let sourceCount = readinessSourceCount
+		return SourceCatalogStrings.statusText(readiness: SourceSelectionReadiness(sourceCount: sourceCount, meetsCoverageGapMinimum: mix.isUnlocked), sourceCount: sourceCount, mix: mix)
 	}
 
 	// MARK: - Subscribing

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import StoryKit
 
 enum SourceCatalogStrings {
 
@@ -24,7 +25,6 @@ enum SourceCatalogStrings {
 	static let cancelTitle = NSLocalizedString("Cancel", comment: "Cancel button")
 	static let doneTitle = NSLocalizedString("Done", comment: "Done")
 	static let unlabelledTitle = NSLocalizedString("Unlabelled", comment: "Source picker: shown in place of a lean label on a source that has none")
-	static let enoughForCoverageGaps = NSLocalizedString("Enough for Coverage Gaps.", comment: "Source picker: shown under the balance strip once the selection would unlock Coverage Gaps")
 
 	/// The onboarding step's introduction.
 	static let introduction = NSLocalizedString("Pick a few sources to start. Choosing sources from across the scale lets Wireloom show you how the same story is covered differently.", comment: "Source picker: introduction sentence on the onboarding step")
@@ -54,6 +54,32 @@ enum SourceCatalogStrings {
 	}
 
 	// MARK: - Balance strip
+
+	static let enoughForStoriesAndCoverageGaps = NSLocalizedString("Enough for Stories and Coverage Gaps.", comment: "Source picker: shown under the balance strip, and read for its status symbol, once the selection plus the feeds already followed would show Stories and unlock Coverage Gaps")
+
+	/// The one line under the balance strip for `readiness`, also the status
+	/// symbol's accessibility label. `sourceCount` is the distinct sources
+	/// selected or followed; `mix` is the coverage of the same feeds.
+	static func statusText(readiness: SourceSelectionReadiness, sourceCount: Int, mix: CoverageGapFeedMix) -> String {
+		switch readiness {
+		case .notEnoughForStories:
+			readinessText(sourceCount: sourceCount)
+		case .storiesOnly:
+			coverageGapsHint(leftNeeded: mix.feedsNeeded(on: .left), centerNeeded: mix.feedsNeeded(on: .center), rightNeeded: mix.feedsNeeded(on: .right))
+		case .storiesAndCoverageGaps:
+			enoughForStoriesAndCoverageGaps
+		}
+	}
+
+	/// "Add 2 sources to start seeing Stories." or, with one source, "Add 1 more source to start seeing Stories."
+	static func readinessText(sourceCount: Int) -> String {
+		let needed = max(0, SourceSelectionReadiness.minimumSourcesForStories - sourceCount)
+		if needed == 1 && sourceCount > 0 {
+			return NSLocalizedString("Add 1 more source to start seeing Stories.", comment: "Source picker: under the balance strip when one more source is needed before stories can form")
+		}
+		let format = NSLocalizedString("Add %d sources to start seeing Stories.", comment: "Source picker: under the balance strip when no source is selected or followed; %d is how many sources stories need")
+		return String.localizedStringWithFormat(format, needed)
+	}
 
 	/// "3 Left · 1 Center · 0 Right".
 	static func sideCountsLine(left: Int, center: Int, right: Int) -> String {

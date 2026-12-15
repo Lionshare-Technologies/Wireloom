@@ -188,6 +188,66 @@ import StoryKit
 		#expect(model.meetsCoverageGapMinimum)
 		#expect(model.coverageCount(at: .right) == 2)
 	}
+
+	// MARK: - Readiness
+
+	@Test func readinessRule() {
+		#expect(SourceSelectionReadiness.minimumSourcesForStories == 2)
+		#expect(SourceSelectionReadiness(sourceCount: 0, meetsCoverageGapMinimum: false) == .notEnoughForStories)
+		#expect(SourceSelectionReadiness(sourceCount: 1, meetsCoverageGapMinimum: false) == .notEnoughForStories)
+		#expect(SourceSelectionReadiness(sourceCount: 1, meetsCoverageGapMinimum: true) == .notEnoughForStories)
+		#expect(SourceSelectionReadiness(sourceCount: 2, meetsCoverageGapMinimum: false) == .storiesOnly)
+		#expect(SourceSelectionReadiness(sourceCount: 4, meetsCoverageGapMinimum: true) == .storiesAndCoverageGaps)
+	}
+
+	@Test func readinessCountsSourcesNotFeeds() throws {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		#expect(model.readiness == .notEnoughForStories)
+		#expect(model.statusText == "Add 2 sources to start seeing Stories.")
+
+		// Two feeds of one outlet are one source.
+		let leftOne = try #require(model.item(withID: "left-one"))
+		model.setSelected(true, for: leftOne)
+		let world = try #require(leftOne.otherFeeds.first)
+		model.setSelected(true, feed: world, of: leftOne)
+		#expect(model.selectedCount == 2)
+		#expect(model.readinessSourceCount == 1)
+		#expect(model.readiness == .notEnoughForStories)
+		#expect(model.statusText == "Add 1 more source to start seeing Stories.")
+
+		let rightOne = try #require(model.item(withID: "right-one"))
+		model.setSelected(true, for: rightOne)
+		#expect(model.readinessSourceCount == 2)
+		#expect(model.readiness == .storiesOnly)
+		let mix = model.coverageOfSelection
+		#expect(model.statusText == SourceCatalogStrings.coverageGapsHint(leftNeeded: mix.feedsNeeded(on: .left), centerNeeded: mix.feedsNeeded(on: .center), rightNeeded: mix.feedsNeeded(on: .right)))
+	}
+
+	@Test func readinessCountsFollowedFeeds() {
+		// Two followed feeds outside the catalog are two sources.
+		let outside = SourceExistingSubscriptions(feedURLs: ["https://a.example.org/feed", "https://b.example.org/feed"], homePageURLs: [], leanLabelsBySourceID: [:])
+		let outsideModel = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: outside)
+		#expect(outsideModel.readinessSourceCount == 2)
+		#expect(outsideModel.readiness == .storiesOnly)
+
+		// A catalog outlet's feed, and another feed whose home page is on its domain, are one source.
+		let sameOutlet = SourceExistingSubscriptions(feedURLs: ["https://left-one.example/feed", "https://feeds.elsewhere.example/x"], homePageURLs: [], leanLabelsBySourceID: [:], homePageURLsBySourceID: ["https://feeds.elsewhere.example/x": "https://www.left-one.example/"])
+		let sameOutletModel = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: sameOutlet)
+		#expect(sameOutletModel.readinessSourceCount == 1)
+		#expect(sameOutletModel.readiness == .notEnoughForStories)
+		#expect(sameOutletModel.statusText == "Add 1 more source to start seeing Stories.")
+	}
+
+	@Test func readinessWithCoverageGaps() throws {
+		let model = SourceSelectionModel(catalog: fixtureCatalog(), suggestions: fixtureSuggestions(), existing: SourceExistingSubscriptions.none)
+		for id in ["left-one", "left-two", "right-one", "right-two"] {
+			let item = try #require(model.item(withID: id))
+			model.setSelected(true, for: item)
+		}
+		#expect(model.meetsCoverageGapMinimum)
+		#expect(model.readiness == .storiesAndCoverageGaps)
+		#expect(model.statusText == "Enough for Stories and Coverage Gaps.")
+	}
 }
 
 // MARK: - Fixtures

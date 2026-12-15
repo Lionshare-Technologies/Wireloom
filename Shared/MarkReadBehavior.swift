@@ -17,6 +17,7 @@ enum MarkReadBehavior: Int, CaseIterable, Codable {
 	case manual = 0
 	/// When selected.
 	case selection = 1
-	/// When selected, and when scrolled off the top of the timeline.
-	case selectionAndScrolledPast = 2
+	/// When selected, and when shown in the timeline for `MarkReadWhenShown.interval`.
+	/// The raw value is the one the former “when scrolled past” setting had, so stored settings carry over.
+	case selectionAndShown = 2
 }

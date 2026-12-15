@@ -15,8 +15,8 @@ extension MarkReadBehavior: CustomStringConvertible {
 			NSLocalizedString("Manually only", comment: "Mark as Read setting: articles are marked read only by the user")
 		case .selection:
 			NSLocalizedString("When selected", comment: "Mark as Read setting: articles are marked read when selected")
-		case .selectionAndScrolledPast:
-			NSLocalizedString("When selected or scrolled past", comment: "Mark as Read setting: articles are marked read when selected or when scrolled off the top of the timeline")
+		case .selectionAndShown:
+			NSLocalizedString("When opened or shown in the list", comment: "Mark as Read setting: articles are marked read when opened, or once their row has been shown in the article list for a second")
 		}
 	}
 }

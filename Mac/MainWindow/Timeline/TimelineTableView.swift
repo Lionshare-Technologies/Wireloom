@@ -20,16 +20,6 @@ final class TimelineTableView: NSTableView {
 	weak var keyboardDelegate: KeyboardDelegate?
 	weak var rowHeightDelegate: TimelineTableViewRowHeightDelegate?
 
-	/// Adds a visible area’s height of space after the last row, so every row can scroll off the top.
-	/// The footer view, if any, is at the top of that space.
-	var scrollsPastLastRow = false {
-		didSet {
-			if scrollsPastLastRow != oldValue {
-				tile()
-			}
-		}
-	}
-
 	/// After the last row. Its height is its fitting height, or zero when hidden.
 	var footerView: NSView? {
 		didSet {
@@ -40,9 +30,6 @@ final class TimelineTableView: NSTableView {
 			footerViewDidChange()
 		}
 	}
-
-	/// True while the table itself handles a key, as with Page Down or arrow keys — not the keyboard delegate’s shortcuts.
-	private(set) var isHandlingKeyDown = false
 
 	private var footerHeight: CGFloat = 0
 
@@ -79,10 +66,6 @@ final class TimelineTableView: NSTableView {
 		if keyboardDelegate?.keydown(event, in: self) ?? false {
 			return
 		}
-		isHandlingKeyDown = true
-		defer {
-			isHandlingKeyDown = false
-		}
 		super.keyDown(with: event)
 	}
 
@@ -93,12 +76,7 @@ final class TimelineTableView: NSTableView {
 	}
 
 	override func setFrameSize(_ newSize: NSSize) {
-		var spaceAfterRows = footerHeight
-		if scrollsPastLastRow, let clipView = enclosingScrollView?.contentView {
-			let clipBottom = convert(clipView.bounds, from: clipView).maxY
-			spaceAfterRows = max(spaceAfterRows, clipBottom - unobscuredTop)
-		}
-		super.setFrameSize(NSSize(width: newSize.width, height: max(newSize.height, rowsHeight + spaceAfterRows)))
+		super.setFrameSize(NSSize(width: newSize.width, height: max(newSize.height, rowsHeight + footerHeight)))
 		layoutFooterView()
 	}
 

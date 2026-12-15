@@ -30,15 +30,14 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private var markReadBehavior = AppDefaults.markReadBehavior {
 		didSet {
 			if markReadBehavior != oldValue {
-				updateNextUnreadFooter()
-				invalidateLayoutForNextUnreadFooter()
-				noteRowsScrolledPast()
+				updateRowsShown()
 			}
 		}
 	}
-	/// Rows under the navigation bar or above it at the last check. Rows past this count are newly scrolled past.
-	private var rowCountScrolledPast = 0
-	private var articlesPendingMarkReadOnScroll = [Article]()
+	/// Wireloom: when each unread row shown now started being shown (Mark as Read “When opened or shown in the list”).
+	private var shownRowTracker = ShownRowTracker<ArticleIdentityKey>()
+	/// When the one pending check of the shown rows is due. Nil when none is scheduled.
+	private var shownRowsCheckTime: TimeInterval?
 	/// Shown in the footer after the last row. Nil hides the footer’s button.
 	private var nextSidebarItemWithUnreadArticles: SidebarItem?
 	/// Down Arrow from the last article moves keyboard focus to the footer’s button, shown with a focus ring.
@@ -50,8 +49,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 			}
 		}
 	}
-	/// When marking read on scroll, the footer after the last row is as tall as the area between the navigation bar and the toolbar, so every row can scroll under the navigation bar.
-	private var scrolledPastFooterHeight: CGFloat = 0
 	/// The article whose row was just swiped to change its status.
 	private var swipedArticleID: String?
 	private lazy var feedTapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(showFeedInspector(_:)))
@@ -228,10 +225,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	/// A zero-width titleView or subtitleView crashes UINavigationBar layout, so labels whose text measures zero width (empty, or only a combining mark) get a space instead.
 	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5574>
 	private static let navigationBarPlaceholderText = " "
-	/// Marking waits for a pause in scrolling, so one Undo restores what one stretch of scrolling marked.
-	private static let markReadOnScrollDelay: TimeInterval = 0.5
-	/// How much of a row must be under the navigation bar or above it to count as scrolled past.
-	private static let scrolledPastFraction: CGFloat = 0.75
 
 	// MARK: Constants
 	private let updateQueue = CoalescingQueue(name: "Timeline Update Queue", interval: 0.5, maxInterval: 1.0)
@@ -298,7 +291,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
 		updateToolbarProgressView()
-		updateNextUnreadFooterHeight()
 		coordinator?.timelineDidLayout()
 		if let collectionView {
 			coverageGapsTipPresenter.layout(in: collectionView)
@@ -357,6 +349,12 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 			didPushArticleViewController = false
 			self.deselectIfNecessary()
 		}
+		updateRowsShown()
+	}
+
+	override func viewDidDisappear(_ animated: Bool) {
+		super.viewDidDisappear(animated)
+		stopTrackingRowsShown()
 	}
 
 	func deselectIfNecessary() {
@@ -450,7 +448,9 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		resetUI(resetScroll: resetScroll)
 		restoreSelectionIfNecessary(adjustScroll: false)
 		updateNextUnreadFooter()
-		noteRowsScrolledPast()
+		// The list’s contents are replaced, so every shown row starts over.
+		shownRowTracker.removeAll()
+		updateRowsShown()
 	}
 
 	func reloadArticles(animated: Bool) {
@@ -732,20 +732,8 @@ extension MainTimelineViewController: UICollectionViewDelegate {
 		}
 	}
 
-	/// The navigation bar’s and toolbar’s heights can change.
-	func scrollViewDidChangeAdjustedContentInset(_ scrollView: UIScrollView) {
-		updateNextUnreadFooterHeight()
-	}
-
 	func scrollViewDidScroll(_ scrollView: UIScrollView) {
-		guard markReadBehavior == .selectionAndScrolledPast else {
-			return
-		}
-		if scrollView.isTracking || scrollView.isDragging || scrollView.isDecelerating {
-			markRowsScrolledPastAsRead()
-		} else {
-			noteRowsScrolledPast()
-		}
+		updateRowsShown()
 	}
 
 	/// Cells are configured before they’re displayed, and thumbnail notifications update only visible cells.
@@ -1005,6 +993,8 @@ private extension MainTimelineViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleAppDidGoToBackground(_:)), name: .appDidGoToBackground, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleCoverageGapsDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate(_:)), name: UIScene.didActivateNotification, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(sceneWillDeactivate(_:)), name: UIScene.willDeactivateNotification, object: nil)
 	}
 
 	/// Wireloom: in the tab layout only the Search tab searches. Its search is always of every article.
@@ -1443,7 +1433,7 @@ private extension MainTimelineViewController {
 		dataSource.apply(snapshot, animatingDifferences: animated) { [weak self] in
 			self?.restoreSelectionIfNecessary(adjustScroll: false)
 			self?.updateNextUnreadFooter()
-			self?.noteRowsScrolledPast()
+			self?.updateRowsShown()
 			completion?()
 		}
 		// Wireloom: the locked screen or the empty Coverage Gaps list (see MainTimelineViewController+CoverageGaps.swift).
@@ -1452,79 +1442,87 @@ private extension MainTimelineViewController {
 
 }
 
-// MARK: - Mark Read on Scroll
+// MARK: - Mark Read When Shown
 
 private extension MainTimelineViewController {
 
-	/// Rows at least `scrolledPastFraction` under the navigation bar or above it.
-	func numberOfRowsScrolledPast() -> Int {
-		guard let collectionView else {
-			return 0
+	/// True while the reader can see the list: its scene is active, it is in a window (a tab that isn’t
+	/// selected has none), it is the top of its navigation stack, and nothing is presented over it.
+	var isListInView: Bool {
+		guard isViewLoaded, let window = view.window, window.windowScene?.activationState == .foregroundActive else {
+			return false
 		}
-		let visibleTop = collectionView.contentOffset.y + collectionView.adjustedContentInset.top
-		guard visibleTop > 0 else {
-			return 0
+		if let navigationController, navigationController.topViewController !== self {
+			return false
 		}
-		let numberOfItems = collectionView.numberOfSections > 0 ? collectionView.numberOfItems(inSection: 0) : 0
-		guard let indexPath = collectionView.indexPathForItem(at: CGPoint(x: collectionView.bounds.midX, y: visibleTop)), let attributes = collectionView.layoutAttributesForItem(at: indexPath) else {
-			// The top is past the last row, in the empty space after it.
-			return numberOfItems
-		}
-		let rowFrame = attributes.frame
-		let isScrolledPast = rowFrame.minY + rowFrame.height * Self.scrolledPastFraction <= visibleTop
-		return isScrolledPast ? indexPath.item + 1 : indexPath.item
+		// The Search tab’s search controller is presented by this list itself, and covers nothing.
+		let presentedViewControllers = [presentedViewController, window.rootViewController?.presentedViewController].compactMap { $0 }
+		return !presentedViewControllers.contains { !($0 is UISearchController) }
 	}
 
-	/// Records where the timeline is without marking anything — after a programmatic scroll or a change to the articles.
-	func noteRowsScrolledPast() {
-		guard markReadBehavior == .selectionAndScrolledPast else {
-			return
+	/// The part of the list not under the navigation bar, the toolbar or tab bar, or the keyboard,
+	/// in the collection view’s coordinates.
+	func visibleListRect(_ collectionView: UICollectionView) -> CGRect {
+		var visibleRect = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+		let keyboardTop = collectionView.convert(view.keyboardLayoutGuide.layoutFrame, from: view).minY
+		if keyboardTop < visibleRect.maxY {
+			visibleRect.size.height = max(0, keyboardTop - visibleRect.minY)
 		}
-		rowCountScrolledPast = numberOfRowsScrolledPast()
+		return visibleRect
 	}
 
-	/// Marks rows scrolled past since the last check. Scrolling up marks nothing.
-	func markRowsScrolledPastAsRead() {
-		let rowCount = numberOfRowsScrolledPast()
-		defer {
-			rowCountScrolledPast = rowCount
-		}
-		guard rowCount != rowCountScrolledPast, let dataSource else {
+	/// Starts the clock for unread rows newly shown, drops it for rows no longer shown, and marks the rows
+	/// shown for `MarkReadWhenShown.interval`. Called on scrolling, when the articles change, and when the
+	/// list comes into view; one scheduled check covers a list that stays still.
+	func updateRowsShown() {
+		guard markReadBehavior == .selectionAndShown, isListInView, let collectionView, let dataSource else {
+			stopTrackingRowsShown()
 			return
 		}
-		guard rowCount > rowCountScrolledPast else {
-			// Rows scrolled back into view before marking stay unread.
-			for item in rowCount..<rowCountScrolledPast {
-				if let article = dataSource.itemIdentifier(for: IndexPath(item: item, section: 0)) {
-					articlesPendingMarkReadOnScroll.removeAll { $0 == article }
-				}
-			}
-			return
-		}
-		for item in rowCountScrolledPast..<rowCount {
-			guard let article = dataSource.itemIdentifier(for: IndexPath(item: item, section: 0)), !article.status.read else {
+		let visibleRect = visibleListRect(collectionView)
+		var shownArticles = [ArticleIdentityKey: Article]()
+		for indexPath in collectionView.indexPathsForVisibleItems {
+			guard let article = dataSource.itemIdentifier(for: indexPath), !article.status.read,
+				  let rowFrame = collectionView.layoutAttributesForItem(at: indexPath)?.frame,
+				  MarkReadWhenShown.isShown(rowFrame: rowFrame, visibleRect: visibleRect) else {
 				continue
 			}
-			if !articlesPendingMarkReadOnScroll.contains(article) {
-				articlesPendingMarkReadOnScroll.append(article)
-			}
+			shownArticles[ArticleIdentityKey(article)] = article
 		}
-		guard !articlesPendingMarkReadOnScroll.isEmpty else {
+		let now = ProcessInfo.processInfo.systemUptime
+		shownRowTracker.update(shownKeys: Set(shownArticles.keys), now: now)
+		let articlesToMark = shownRowTracker.removeDueKeys(now: now).compactMap { shownArticles[$0] }
+		scheduleShownRowsCheck()
+		guard !articlesToMark.isEmpty else {
 			return
 		}
-		NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(markPendingArticlesReadOnScroll), object: nil)
-		perform(#selector(markPendingArticlesReadOnScroll), with: nil, afterDelay: Self.markReadOnScrollDelay)
+		// As marking on scroll did: only these rows’ articles, and the rows stay in the list.
+		coordinator?.markAllAsRead(articlesToMark)
 	}
 
-	@objc func markPendingArticlesReadOnScroll() {
-		// While a finger is down, rows scrolled past can still come back into view.
-		if collectionView?.isTracking == true {
-			perform(#selector(markPendingArticlesReadOnScroll), with: nil, afterDelay: Self.markReadOnScrollDelay)
+	/// The list is out of view or its contents are replaced: every row starts over when it is shown again.
+	func stopTrackingRowsShown() {
+		shownRowTracker.removeAll()
+		scheduleShownRowsCheck()
+	}
+
+	/// One pending check, at the time the row shown longest is due. Moved only when that time changes.
+	func scheduleShownRowsCheck() {
+		let checkTime = shownRowTracker.nextDueTime
+		guard checkTime != shownRowsCheckTime else {
 			return
 		}
-		let articlesToMark = articlesPendingMarkReadOnScroll
-		articlesPendingMarkReadOnScroll.removeAll()
-		coordinator?.markAllAsRead(articlesToMark)
+		NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(checkRowsShown), object: nil)
+		shownRowsCheckTime = checkTime
+		guard let checkTime else {
+			return
+		}
+		perform(#selector(checkRowsShown), with: nil, afterDelay: max(0, checkTime - ProcessInfo.processInfo.systemUptime))
+	}
+
+	@objc func checkRowsShown() {
+		shownRowsCheckTime = nil
+		updateRowsShown()
 	}
 }
 
@@ -1567,7 +1565,7 @@ private extension MainTimelineViewController {
 		return keyCommands
 	}
 
-	/// The footer can be a screen tall when marking read on scroll, so this scrolls to the button at its top.
+	/// Scrolls to the footer first, so its view exists, then to the button in it.
 	func scrollNextUnreadButtonToVisible() {
 		guard let collectionView, collectionView.numberOfSections > 0, let attributes = collectionView.layoutAttributesForSupplementaryElement(ofKind: UICollectionView.elementKindSectionFooter, at: IndexPath(item: 0, section: 0)) else {
 			return
@@ -1579,16 +1577,7 @@ private extension MainTimelineViewController {
 		}
 	}
 
-	/// The footer’s height depends on the Mark as Read setting.
-	func invalidateLayoutForNextUnreadFooter() {
-		guard isViewLoaded, let collectionView else {
-			return
-		}
-		collectionView.collectionViewLayout.invalidateLayout()
-	}
-
 	func configureNextUnreadFooter(_ footerView: MainTimelineNextUnreadFooterView) {
-		footerView.minimumHeight = markReadBehavior == .selectionAndScrolledPast ? scrolledPastFooterHeight : 0
 		footerView.showsKeyboardFocus = isNextUnreadButtonFocused
 		// “12 unread” only when unread counts are shown as numbers.
 		let showUnreadCount = AppDefaults.unreadCountDisplay == .count
@@ -1602,25 +1591,6 @@ private extension MainTimelineViewController {
 		footerView.action = { [weak self] in
 			self?.selectNextSidebarItemWithUnreadArticles()
 		}
-	}
-
-	/// Resizes the footer when the space between the navigation bar and the toolbar changes, as on rotation.
-	func updateNextUnreadFooterHeight() {
-		guard let collectionView else {
-			return
-		}
-		let height = max(0, collectionView.bounds.height - collectionView.adjustedContentInset.top - collectionView.adjustedContentInset.bottom)
-		guard height != scrolledPastFooterHeight else {
-			return
-		}
-		scrolledPastFooterHeight = height
-		guard markReadBehavior == .selectionAndScrolledPast, collectionView.numberOfSections > 0 else {
-			return
-		}
-		for case let footerView as MainTimelineNextUnreadFooterView in collectionView.visibleSupplementaryViews(ofKind: UICollectionView.elementKindSectionFooter) {
-			footerView.minimumHeight = height
-		}
-		invalidateNextUnreadFooterSize()
 	}
 
 	func invalidateNextUnreadFooterSize() {
@@ -1734,6 +1704,21 @@ private extension MainTimelineViewController {
 
 	@objc func handleMarkReadBehaviorDidChange(_ notification: Notification) {
 		markReadBehavior = AppDefaults.markReadBehavior
+	}
+
+	/// Rows shown while this list’s scene was inactive start their clock now.
+	@objc func sceneDidActivate(_ notification: Notification) {
+		guard isViewLoaded, (notification.object as? UIScene) === view.window?.windowScene else {
+			return
+		}
+		updateRowsShown()
+	}
+
+	@objc func sceneWillDeactivate(_ notification: Notification) {
+		guard isViewLoaded, (notification.object as? UIScene) === view.window?.windowScene else {
+			return
+		}
+		stopTrackingRowsShown()
 	}
 
 	/// The footer’s height depends on whether it shows an unread count.

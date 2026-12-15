@@ -838,7 +838,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 				removeUnstarredArticles(articleIDs, accountID: account.accountID, keepingSelectedArticles: isFromSyncService)
 			}
 		}
-		reloadVisibleCells(for: articleIDs)
+		updateVisibleCellsForStatusChange(articleIDs)
 		updateUnreadCount()
 	}
 
@@ -1104,6 +1104,28 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		if let indexesToReload = indexesToReload {
 			reloadCells(for: indexesToReload)
 		}
+	}
+
+	/// Wireloom: a status change doesn’t change a row’s height, so a visible row’s cell is updated in place,
+	/// which lets its unread dot fade out (see TimelineTableCellView). Column layout reloads as before.
+	private func updateVisibleCellsForStatusChange(_ articleIDs: Set<String>) {
+		guard layout == .standard else {
+			reloadVisibleCells(for: articleIDs)
+			return
+		}
+		var indexesToReload = IndexSet()
+		tableView.enumerateAvailableRowViews { rowView, row in
+			guard let article = articles.articleAtRow(row), articleIDs.contains(article.articleID) else {
+				return
+			}
+			if let cell = rowView.view(atColumn: 0) as? TimelineTableCellView {
+				configureTimelineCell(cell, article: article)
+				applyReadFading(to: cell, row: row)
+			} else {
+				indexesToReload.insert(row)
+			}
+		}
+		reloadCells(for: indexesToReload)
 	}
 
 	private func reloadCells(for indexes: IndexSet) {

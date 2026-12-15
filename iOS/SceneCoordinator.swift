@@ -1635,6 +1635,11 @@ struct SidebarItemNode: Hashable, Sendable {
 		selectSmartFeed(SmartFeedsController.shared.storiesFeed, completion: completion)
 	}
 
+	/// Wireloom: ⌘2 in the classic layout, as the Mac’s Go menu.
+	func selectCoverageGapsFeed(completion: (() -> Void)? = nil) {
+		selectSmartFeed(SmartFeedsController.shared.coverageGapsFeed, completion: completion)
+	}
+
 	/// Wireloom: a row of the Feeds group in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
 	/// once the Feeds tab is on screen. A smart feed or folder is selected as a tap in the feeds list selects
 	/// it; an account, which has no timeline on iOS, is expanded and scrolled to. The feeds list stays shown.

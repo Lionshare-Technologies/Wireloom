@@ -49,7 +49,7 @@ There is no Subscriptions tab on iOS (design 5.3); the Mac keeps its Subscriptio
 - **Hand-offs to Feeds** (`SceneCoordinator.handOffToFeeds`). In the other roles these go to the Feeds tab: Go to Today, All Unread and Starred (`selectSmartFeed`), previous and next feed (`selectPrevFeed`, `selectNextFeed`), Go to Feed (`discloseFeed`), and an article opened in its own feed (`handleReadArticle`, used by the Coverage section and the widgets' fallback). Add Folder presents its sheet over the current tab instead. Toggle Read Feeds Filter does nothing outside Feeds.
 - **Deep links** (`SceneRouter`): notifications, the Unread, Today and Starred widgets, the First Unread shortcut, `feed:` URLs and the Add shortcut go to Feeds; the Top Stories widget to Stories; Handoff or Spotlight naming the Stories or Coverage Gaps feed to that tab (`SceneCoordinator.showPinnedList(articleUserInfo:)`), anything else to Feeds; Show Search, Article Search (⌥⌘F) and Search for This Story to Search; theme files and `wireloom://theme` as before, presented over whatever is on screen (`SceneRouter.presentingCoordinator`; `SceneCoordinator.presentationBase` starts at the tab bar controller). Theme download notifications are handled only by the presenting coordinator.
 - **Search.** The per-timeline search ("Here" / "All Articles") is installed only in the classic layout and the Search role (`MainTimelineViewController.configureSearchController`). The Search tab always searches every article and hides the scope bar. Selecting the tab puts the cursor in the search field unless a search is still showing (`SceneCoordinator.activateSearch(for:)`).
-- **Keyboard.** ⌘1 to ⌘5 select the tabs (`MainTabBarController.keyCommands`). In the tab layout Go To Today, All Unread and Starred move from ⌘1, ⌘2, ⌘3 to ⌘6, ⌘7, ⌘8 (`KeyboardManager.globalAuxilaryKeyCommands`).
+- **Keyboard** (as the Mac's Go menu). In the tab layout, from `MainTabBarController.keyCommands` so they work in every tab: ⌘1 Stories and ⌘2 Coverage Gaps select those tabs (left out while the tab is hidden), ⌘3 Starred, ⌘4 Today and ⌘5 All Unread open that smart feed in the Feeds tab (left out while it is hidden in Settings), ⌘6 selects Feeds. Settings keeps ⌘, and Search ⌥⌘F (`KeyboardManager`). All use `wantsPriorityOverSystemBehavior`. In the classic layout `KeyboardManager.globalAuxilaryKeyCommands` has ⌘1 Stories and ⌘2 Coverage Gaps (`RootSplitViewController.goToStories`, `goToCoverageGaps`, selecting them in the feeds list), ⌘3 Starred, ⌘4 Today and ⌘5 All Unread; `KeyboardManager.keyCommands` leaves out any whose smart feed is hidden. The shortcut plists have no Go To entries.
 - The introduction presents from `window.rootViewController`: no change.
 
 ## Feeds tab: health (design 5.3)
@@ -93,7 +93,7 @@ Built 15 December 2026, not yet compiled or run by the owner. iPad only (`SceneR
 | | `resetFocus`, `navigateToFeeds`, `showInAppBrowser`, `showAddFolder`, `dismissIfLaunchingFromExternalAction`, `toggleReadFeedsFilter`, `markAsReadAndShowSidebar`, `handleSidebarSmartFeedsVisibilityDidChange`, `userDidAddFeed`, `importDownloadedTheme`, `themeDownloadDidFail` | Role checks |
 | | `topColumnForCollapsing`, `splitViewControllerDidCollapse`/`DidExpand`, `navigationController(_:willShow:)`/`didShow`, `revealColumnInCollapsedMode`, `withFrontmostController`, `topPresentingViewController` | Two columns; tab bar; presentation |
 | | new: `startTabRoleIfNeeded`, `showPinnedList`, `activateSearch`, `updateTabBarVisibility`, `handOffToFeeds`, `feedsListLayoutDidChange`; `selectFeed` | Tab layout; health filter |
-| | new: `openFromTabSidebar` | iPad sidebar Feeds group |
+| | new: `openFromTabSidebar`, `selectCoverageGapsFeed` | iPad sidebar Feeds group; classic ⌘2 |
 | `iOS/RootSplitViewController.swift` | `showColumn`, `timelineColumn`, `viewDidAppear`, `markAllAsReadAndGoToNextUnread` | Two-column mapping; first appearance |
 | `iOS/Stories/SceneCoordinator+TopStoriesWidget.swift` | `handleTopStoriesWidgetLink` | The Stories tab always has its list |
 | `Shared/Tree/SidebarTreeControllerDelegate.swift` | `childNodesForRootNode`, `smartFeedsInTree` | Excluded / only-this smart feeds / empty tree |
@@ -103,7 +103,8 @@ Built 15 December 2026, not yet compiled or run by the owner. iPad only (`SceneR
 | `iOS/Inspector/FeedInspectorViewController.swift` | `viewDidLoad`, `viewDidAppear`, `viewDidDisappear`, `viewLayoutMarginsDidChange`, `heightForHeaderInSection`, `viewForHeaderInSection` | Health section |
 | `iOS/Article/ArticleViewController.swift` | `viewDidLoad` | Small bar over a large-title list |
 | `iOS/Article/WebViewController.swift` | `isShowingExtractedArticle`, `windowScrollY` | Saved only by Feeds |
-| `iOS/KeyboardManager.swift` | `globalAuxilaryKeyCommands` | ⌘6–⌘8 in the tab layout |
+| `iOS/KeyboardManager.swift` | `keyCommands`, `hiddenGoToActions`, `globalAuxilaryKeyCommands` | Go To ⌘1–⌘5 in the classic layout only, hidden smart feeds left out |
+| `iOS/RootSplitViewController.swift` | `goToStories`, `goToCoverageGaps` | ⌘1, ⌘2 in the classic layout |
 | `iOS/Base.lproj/Main.storyboard` | Timeline scene | `storyboardIdentifier="MainTimelineViewController"` |
 | `iOS/Settings/SettingsView.swift` | `body`, `destinationView`, `addNetNewsWireNewsFeed` | Settings as a tab root |
 | `iOS/Tabs/*` | new | Router, tab bar controller, role, split factory, Settings tab host, iPad sidebar Feeds group (`FeedsSidebarGroup`, `SceneRouter.shouldSelect`, `MainTabBarController.tabBarController(_:shouldSelectTab:)`) |

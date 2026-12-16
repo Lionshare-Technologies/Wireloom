@@ -1152,25 +1152,6 @@ private extension MainTimelineViewController {
 		updateNavigationBarTrailingItems()
 	}
 
-	/// Wireloom: the row showing `article`, for the article cover’s zoom transition to grow out of and shrink back
-	/// into: the cell’s content view, the whole row. Nil unless the list is loaded, on top of its tab’s stack in the
-	/// selected tab, and the row is in the part of the list not under the bars. Not required to be in a window:
-	/// under a full-screen cover the list leaves the window until the cover’s dismissal starts.
-	func rowView(for article: Article) -> UIView? {
-		guard isViewLoaded, let collectionView, let dataSource, let navigationController,
-			  navigationController.topViewController === self,
-			  navigationController.tabBarController?.selectedViewController === navigationController,
-			  let indexPath = dataSource.indexPath(for: article),
-			  let cell = collectionView.cellForItem(at: indexPath) else {
-			return nil
-		}
-		let visibleRect = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
-		guard visibleRect.intersects(cell.frame) else {
-			return nil
-		}
-		return cell.contentView
-	}
-
 	/// Mark All as Read at the trailing end, with the filter to its left when the timeline can filter.
 	private func updateNavigationBarTrailingItems() {
 		updateNavigationBarLeadingItem()
@@ -1244,6 +1225,30 @@ private extension MainTimelineViewController {
 		updateCoverageGapsScreen()
 	}
 
+}
+
+// MARK: - Article cover (Wireloom)
+
+extension MainTimelineViewController {
+
+	/// Wireloom: the row showing `article`, for the article cover’s zoom transition to grow out of and shrink back
+	/// into: the cell’s content view, the whole row. Nil unless the list is loaded, on top of its tab’s stack in the
+	/// selected tab, and the row is in the part of the list not under the bars. Not required to be in a window:
+	/// under a full-screen cover the list leaves the window until the cover’s dismissal starts.
+	func rowView(for article: Article) -> UIView? {
+		guard isViewLoaded, let collectionView, let dataSource, let navigationController,
+			  navigationController.topViewController === self,
+			  navigationController.tabBarController?.selectedViewController === navigationController,
+			  let indexPath = dataSource.indexPath(for: article),
+			  let cell = collectionView.cellForItem(at: indexPath) else {
+			return nil
+		}
+		let visibleRect = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+		guard visibleRect.intersects(cell.frame) else {
+			return nil
+		}
+		return cell.contentView
+	}
 }
 
 // MARK: - Mark Read When Shown

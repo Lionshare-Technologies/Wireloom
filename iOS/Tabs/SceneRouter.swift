@@ -44,7 +44,6 @@ import Account
 	/// One for every coordinator. Only the Feeds coordinator loads and saves it.
 	private let hidingReadArticlesState: HidingReadArticlesState
 
-
 	override init() {
 		let sharedHidingReadArticlesState = HidingReadArticlesState()
 		self.hidingReadArticlesState = sharedHidingReadArticlesState

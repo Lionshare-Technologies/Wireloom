@@ -555,7 +555,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 	/// True when the selected row is the last one in the timeline.
 	private var isLastRowSelected: Bool {
-		guard let selectedIndexPath = collectionView.indexPathsForSelectedItems?.first else {
+		guard let collectionView, let selectedIndexPath = collectionView.indexPathsForSelectedItems?.first else {
 			return false
 		}
 		return selectedIndexPath.item == collectionView.numberOfItems(inSection: selectedIndexPath.section) - 1

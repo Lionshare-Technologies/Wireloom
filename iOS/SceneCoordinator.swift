@@ -1437,7 +1437,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		selectSmartFeed(SmartFeedsController.shared.storiesFeed, completion: completion)
 	}
 
-	/// Wireloom: a row of the Feeds group in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
+	/// Wireloom: a row of the feeds sections in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
 	/// once the Feeds tab is selected. A smart feed or folder is selected as a tap in the feeds list selects
 	/// it, so its timeline is pushed over the feeds list; an account, which has no timeline on iOS, pops to
 	/// the feeds list and is expanded and scrolled to.

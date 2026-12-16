@@ -35,7 +35,7 @@ import Account
 
 	private var tabs = [Tab: UITab]()
 
-	/// iPad: the Feeds group under the tabs in the tab sidebar (`FeedsSidebarGroup`). Nil on iPhone.
+	/// iPad: the feeds sections under the tabs in the tab sidebar (`FeedsSidebarGroup`). Nil on iPhone.
 	private var feedsSidebarGroup: FeedsSidebarGroup?
 
 	/// Stories, Coverage Gaps and Search: created the first time their tab is needed.
@@ -123,8 +123,8 @@ import Account
 	}
 
 	func userDidSelect(_ uiTab: UITab) {
-		// A row of the sidebar's Feeds group should never become the selected tab (`shouldSelect` refuses
-		// it). If UIKit selects one anyway, it is opened in the Feeds tab all the same.
+		// A row of the sidebar's feeds sections should never become the selected tab (`shouldSelect`
+		// refuses it). If UIKit selects one anyway, it is opened in the Feeds tab all the same.
 		if let feedsSidebarGroup, feedsSidebarGroup.contains(uiTab) {
 			openSidebarRow(uiTab, in: feedsSidebarGroup)
 			return
@@ -141,7 +141,7 @@ import Account
 		}
 	}
 
-	/// False for the Feeds group in the iPad tab sidebar and its rows, which own no view controllers:
+	/// False for the feeds sections in the iPad tab sidebar and their rows, which own no view controllers:
 	/// the row’s smart feed, folder or account opens in the Feeds tab instead.
 	func shouldSelect(_ uiTab: UITab) -> Bool {
 		if uiTab === tabBarController.selectedTab {
@@ -155,15 +155,15 @@ import Account
 		return false
 	}
 
-	/// Opens a row of the sidebar's Feeds group in the Feeds tab, after the sidebar's own selection handling
-	/// has finished.
+	/// Opens a row of the sidebar's feeds sections in the Feeds tab, after the sidebar's own selection
+	/// handling has finished. The Feeds section's header opens nothing.
 	private func openSidebarRow(_ uiTab: UITab, in feedsSidebarGroup: FeedsSidebarGroup) {
-		let target = feedsSidebarGroup.target(for: uiTab)
+		guard let target = feedsSidebarGroup.target(for: uiTab) else {
+			return
+		}
 		DispatchQueue.main.async { [weak self] in
 			self?.show(.feeds) { coordinator in
-				if let target {
-					coordinator.openFromTabSidebar(target)
-				}
+				coordinator.openFromTabSidebar(target)
 			}
 		}
 	}
@@ -348,7 +348,12 @@ private extension SceneRouter {
 		})
 		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .search: searchTab]
 		if UIDevice.current.userInterfaceIdiom == .pad {
-			feedsSidebarGroup = FeedsSidebarGroup()
+			let feedsSidebarGroup = FeedsSidebarGroup()
+			// An account was added, removed, turned on or off, or renamed into another place in the order.
+			feedsSidebarGroup.groupsDidChange = { [weak self] in
+				self?.updateVisibleTabs()
+			}
+			self.feedsSidebarGroup = feedsSidebarGroup
 		}
 	}
 
@@ -364,12 +369,12 @@ private extension SceneRouter {
 		}
 	}
 
-	/// The shown tabs, in tab order, then on iPad the Feeds group (sidebar only).
+	/// The shown tabs, in tab order, then on iPad the feeds sections (sidebar only).
 	func visibleTabs() -> [UITab] {
 		let order: [Tab] = [.stories, .coverageGaps, .feeds, .search]
 		var shownTabs = order.filter { isVisible($0) }.compactMap { tabs[$0] }
 		if let feedsSidebarGroup {
-			shownTabs.append(feedsSidebarGroup.group)
+			shownTabs.append(contentsOf: feedsSidebarGroup.groups)
 		}
 		return shownTabs
 	}
@@ -377,6 +382,12 @@ private extension SceneRouter {
 	/// A Stories or Coverage Gaps tab that is hidden keeps its coordinator and navigation controller, so nothing
 	/// is torn down while it might be mid-navigation; it is simply off screen until shown again.
 	@objc func sidebarSmartFeedsVisibilityDidChange(_ note: Notification) {
+		updateVisibleTabs()
+	}
+
+	/// Sets the tab bar controller's tabs when the shown tabs or the sidebar's feeds sections have changed.
+	/// The tabs themselves are the same objects as before, and the selected tab stays selected.
+	func updateVisibleTabs() {
 		let shownTabs = visibleTabs()
 		guard shownTabs.map({ $0.identifier }) != tabBarController.tabs.map({ $0.identifier }) else {
 			return

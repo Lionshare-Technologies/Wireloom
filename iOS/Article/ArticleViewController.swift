@@ -310,7 +310,6 @@ final class ArticleViewController: UIViewController {
 		if #available(iOS 26, *) {
 			navigationController?.navigationBar.topItem?.subtitle = nil
 		}
-		coordinator.isArticleViewControllerPending = false
 		if let scope = pendingSummaryScope {
 			// Wireloom: a Summarize command from a timeline row, now that the article is on screen.
 			pendingSummaryScope = nil
@@ -335,6 +334,10 @@ final class ArticleViewController: UIViewController {
 
 	override func viewWillDisappear(_ animated: Bool) {
 		super.viewWillDisappear(animated)
+		if isMovingFromParent {
+			// Wireloom: what the article shows as it starts to leave (SceneCoordinator.articleWasClosed).
+			coordinator?.articleWillClose()
+		}
 		// Pass animated: false — animating the nav bar / toolbar visibility change during the
 		// disappear transition triggers an Auto Layout assertion (NSISEngine) and crashes.
 		currentWebViewController?.restoreBars(animated: false)

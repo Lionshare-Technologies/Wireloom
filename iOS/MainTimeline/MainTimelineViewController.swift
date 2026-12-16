@@ -38,6 +38,8 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private var shownRowTracker = ShownRowTracker<ArticleIdentityKey>()
 	/// When the one pending check of the shown rows is due. Nil when none is scheduled.
 	private var shownRowsCheckTime: TimeInterval?
+	/// Wireloom: true while the shown rows wait for a push or pop to end before they are checked again.
+	private var isRowsShownCheckWaitingForTransition = false
 	/// Shown in the footer after the last row. Nil hides the footer’s button.
 	private var nextSidebarItemWithUnreadArticles: SidebarItem?
 	/// Down Arrow from the last article moves keyboard focus to the footer’s button, shown with a focus ring.
@@ -84,15 +86,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private var currentArticle: Article? {
 		assert(coordinator != nil)
 		return coordinator?.currentArticle
-	}
-
-	private var isTimelineViewControllerPending: Bool {
-		get {
-			coordinator?.isTimelineViewControllerPending ?? false
-		}
-		set {
-			coordinator?.isTimelineViewControllerPending = newValue
-		}
 	}
 
 	private var timelineIconImage: IconImage? {
@@ -300,7 +293,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		Self.logger.debug("MainTimelineViewController: viewDidAppear")
 
 		super.viewDidAppear(animated)
-		isTimelineViewControllerPending = false
 		if navigationController?.navigationBar.alpha == 0 {
 			UIView.animate(withDuration: 0.5) {
 				self.navigationController?.navigationBar.alpha = 1
@@ -308,15 +300,23 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		}
 
 		// Deselect only when returning from article navigation, and not while
-		// another article push is in flight.
+		// another article push is in flight (Wireloom: the article is still wanted on the stack).
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5417>
 		if let coordinator,
 		   didPushArticleViewController,
-		   !coordinator.isArticleViewControllerPending {
+		   !coordinator.wantsInStack(coordinator.articleViewController) {
 			didPushArticleViewController = false
 			self.deselectIfNecessary()
 		}
 		updateRowsShown()
+	}
+
+	override func viewWillDisappear(_ animated: Bool) {
+		super.viewWillDisappear(animated)
+		if isMovingFromParent {
+			// Wireloom: what the timeline shows as it starts to leave (SceneCoordinator.timelineWasClosed).
+			coordinator?.timelineWillClose()
+		}
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {
@@ -1195,9 +1195,21 @@ private extension MainTimelineViewController {
 			return
 		}
 		updateNavigationBarTrailingItems()
-		if let navigationController, navigationController.topViewController === self, !navigationController.isToolbarHidden {
-			navigationController.setToolbarHidden(true, animated: false)
+		guard let navigationController, navigationController.topViewController === self, !navigationController.isToolbarHidden else {
+			return
 		}
+		// Wireloom: during a back swipe from the article the toolbar is the article’s until the swipe completes; if
+		// it is let go, the article stays and so does its toolbar. Otherwise it goes now, as the timeline appears.
+		if let transitionCoordinator = navigationController.transitionCoordinator, transitionCoordinator.isInteractive {
+			transitionCoordinator.animate(alongsideTransition: nil) { [weak navigationController] context in
+				guard !context.isCancelled, let navigationController, navigationController.topViewController === self else {
+					return
+				}
+				navigationController.setToolbarHidden(true, animated: false)
+			}
+			return
+		}
+		navigationController.setToolbarHidden(true, animated: false)
 	}
 
 	/// Mark All as Read at the trailing end, with the filter to its left when the timeline can filter.
@@ -1308,6 +1320,20 @@ private extension MainTimelineViewController {
 	/// shown for `MarkReadWhenShown.interval`. Called on scrolling, when the articles change, and when the
 	/// list comes into view; one scheduled check covers a list that stays still.
 	func updateRowsShown() {
+		// Wireloom: during a push or pop, including a back swipe that may be let go, no row counts as shown.
+		// Checked again when the transition ends.
+		if let transitionCoordinator = navigationController?.transitionCoordinator ?? transitionCoordinator {
+			stopTrackingRowsShown()
+			guard !isRowsShownCheckWaitingForTransition else {
+				return
+			}
+			let isQueued = transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
+				self?.isRowsShownCheckWaitingForTransition = false
+				self?.updateRowsShown()
+			}
+			isRowsShownCheckWaitingForTransition = isQueued
+			return
+		}
 		guard markReadBehavior == .selectionAndShown, isListInView, let collectionView, let dataSource else {
 			stopTrackingRowsShown()
 			return

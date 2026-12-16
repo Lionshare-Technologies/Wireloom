@@ -72,7 +72,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	let navigationController: TabNavigationController
 
 	/// Wireloom: a change to the stack waiting for a push or pop in flight to end (SceneCoordinator+Stack.swift).
-	var pendingStackChange: (@MainActor () -> Void)?
+	var pendingStackChange: PendingStackChange?
 
 	/// Wireloom: the Feeds tab’s feeds list. Nil in the other tabs, whose first screen is their timeline.
 	private var mainFeedCollectionViewController: MainFeedCollectionViewController?
@@ -103,8 +103,14 @@ struct SidebarItemNode: Hashable, Sendable {
 	private var savedSearchArticleIDs: Set<String>?
 	private var isRestoringState = false
 
-	var isTimelineViewControllerPending = false
-	var isArticleViewControllerPending = false
+	/// Wireloom: the fetch that restoration waits for, from the moment it has started until restoration ends.
+	/// A newer fetch supersedes it, and its completion would never run, so restoration ends then too.
+	private var restorationFetchSerialNumber: Int?
+
+	/// Wireloom: the timeline’s feed and the article when their screens started to leave the stack, so a close clears
+	/// only what still belongs to the screen that closed (`timelineWasClosed`, `articleWasClosed`).
+	private var closingTimelineFeed: AnyObject?
+	private var closingArticle: Article?
 
 	/// `Bool` to track whether a refresh is scheduled.
 	private var isNavigationBarSubtitleRefreshScheduled: Bool = false
@@ -499,11 +505,17 @@ struct SidebarItemNode: Hashable, Sendable {
 		selectFeed(sidebarItem, animations: []) {
 			self.restoreSelectedArticle(stateInfo)
 		}
+		if isRestoringState {
+			// The feed’s fetch has started; restoration ends with it (`restoreSelectedArticle`), or when a newer
+			// fetch supersedes it (`cancelPendingAsyncFetches`), since its completion then never runs.
+			restorationFetchSerialNumber = fetchSerialNumber
+		}
 	}
 
 	private func restoreSelectedArticle(_ stateInfo: StateRestorationInfo) {
 		defer {
 			isRestoringState = false
+			restorationFetchSerialNumber = nil
 		}
 
 		guard let articleSpecifier = stateInfo.selectedArticle else {
@@ -707,11 +719,15 @@ struct SidebarItemNode: Hashable, Sendable {
 		return article
 	}
 
+	/// Wireloom: focuses the screen on top of the tab’s stack.
 	func resetFocus() {
-		if currentArticle != nil || !role.isFeeds { // Wireloom: only the Feeds tab has a feeds list
-			mainTimelineViewController?.focus()
+		let topViewController = navigationController.topViewController
+		if let articleViewController, topViewController === articleViewController {
+			articleViewController.focus()
+		} else if let mainFeedCollectionViewController, topViewController === mainFeedCollectionViewController {
+			mainFeedCollectionViewController.focus()
 		} else {
-			mainFeedCollectionViewController?.focus()
+			mainTimelineViewController?.focus()
 		}
 	}
 
@@ -1153,13 +1169,13 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	/// When the article view is showing, the article stays open, and in the timeline.
+	/// When the article view is showing, or wanted on the stack, the article stays open, and in the timeline.
 	/// During navigation, deselecting would collide with the push that’s underway.
 	private var keepsCurrentArticleInTimeline: Bool {
 		if isNavigationDisabled {
 			return true
 		}
-		return isArticleViewControllerShowing || isArticleViewControllerPending
+		return isArticleViewControllerShowing || wantsInStack(articleViewController)
 	}
 
 	private var isTimelineStarredFeed: Bool {
@@ -1523,19 +1539,12 @@ struct SidebarItemNode: Hashable, Sendable {
 		activityManager.reading(feed: timelineFeed, article: article)
 
 		if article == nil {
-			isArticleViewControllerPending = false
 			articleViewController?.article = nil
 			if changingColumns {
 				popToTimeline()
 			}
 			mainTimelineViewController?.updateArticleSelection(animations: animations)
 			return
-		}
-
-		if !isNavigationDisabled, !isArticleViewControllerShowing {
-			// A push will follow — set to false in ArticleViewController.viewDidAppear.
-			// <https://github.com/Ranchero-Software/NetNewsWire/issues/5417>
-			isArticleViewControllerPending = true
 		}
 
 		showArticle(animated: !isRestoringState)
@@ -1574,7 +1583,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		Article: \(article.title ?? "(no title)") [\(article.articleID)]
 		Feed: \(article.feed?.nameForDisplay ?? "(unknown)")
 		Timeline: \(timelineFeed?.nameForDisplay ?? "(none)")
-		isArticleViewControllerPending: \(isArticleViewControllerPending)
+		Article wanted on the stack: \(wantsInStack(articleViewController))
 		isRestoringState: \(isRestoringState)
 		isNavigationDisabled: \(isNavigationDisabled)
 		Navigation stack depth: \(navigationStackDepth)
@@ -1744,12 +1753,14 @@ struct SidebarItemNode: Hashable, Sendable {
 			// in compact mode. Wait for the in-flight transition before pushing the
 			// article view controller, or UIKit aborts with NSInternalInconsistencyException
 			// from -[UINavigationController pushViewController:transition:forceImmediate:].
+			// Wireloom: from the top of the new timeline. The article on screen stays the current article until
+			// another is selected, so with no unread article loaded it stays shown and its commands still act on it.
 			if let coordinator = self.navigationController.transitionCoordinator {
 				coordinator.animate(alongsideTransition: nil) { _ in
-					self.selectNextUnreadArticleInTimeline()
+					_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
 				}
 			} else {
-				self.selectNextUnreadArticleInTimeline()
+				_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
 			}
 		}
 	}
@@ -2218,44 +2229,66 @@ struct SidebarItemNode: Hashable, Sendable {
 extension SceneCoordinator {
 
 	/// The timeline left the Feeds tab’s stack (MainTimelineViewController.viewDidDisappear, or the article’s when
-	/// both went at once): the feed selection and its activities are cleared. Not when the timeline is in the
-	/// stack again, or about to be pushed again. The other tabs’ timeline is their first screen and never leaves.
+	/// both went at once). Only when the coordinator no longer wants the timeline on its stack (`wantsInStack`) did
+	/// the reader go back: then the feed selection and its activities are cleared. When it is wanted (in the stack
+	/// again, or a waiting change will push it), a newer selection replaced it, and that selection stays.
+	/// The other tabs’ timeline is their first screen and never leaves.
 	func timelineWasClosed() {
-		let isInStack = navigationController.viewControllers.contains { $0 === mainTimelineViewController }
-		NavigationLog.log("\(role.logName): timeline closed, in stack again \(isInStack), push pending \(isTimelineViewControllerPending)")
-		guard role.isFeeds, !isInStack, !isTimelineViewControllerPending else {
+		let isWanted = wantsInStack(mainTimelineViewController)
+		let isSameFeed = closingTimelineFeed === timelineFeed.map({ $0 as AnyObject })
+		closingTimelineFeed = nil
+		NavigationLog.log("\(role.logName): timeline closed, still wanted \(isWanted), same feed \(isSameFeed)")
+		guard role.isFeeds, !isWanted, isSameFeed else {
 			return
 		}
 		activityManager.invalidateCurrentActivities()
 		selectFeed(nil, animations: [.scroll, .select, .navigation])
 	}
 
-	/// The article left the stack (ArticleViewController.viewDidDisappear): the current article, its row’s selection
-	/// and the reading activity are cleared, and the bars the article may have hidden are shown again.
-	/// Not when the article is in the stack again, while another article is about to be pushed (Next Unread
-	/// moving to another feed), or during state restoration.
+	/// The article left the stack (ArticleViewController.viewDidDisappear). Only when the coordinator no longer wants
+	/// the article on its stack did the reader go back: then the current article, its row’s selection and the
+	/// reading activity are cleared, and the bars the article may have hidden are shown again. When it is wanted
+	/// (in the stack again, or a waiting change will push it), a newer article replaced it, and that article stays.
 	func articleWasClosed() {
-		let stack = navigationController.viewControllers
-		let isInStack = stack.contains { $0 === articleViewController }
-		NavigationLog.log("\(role.logName): article closed, in stack again \(isInStack), push pending \(isArticleViewControllerPending), restoring \(isRestoringState)")
-		guard !isInStack else {
+		let isWanted = wantsInStack(articleViewController)
+		NavigationLog.log("\(role.logName): article closed, still wanted \(isWanted)")
+		guard !isWanted else {
 			return
 		}
-		if role.isFeeds && !stack.contains(where: { $0 === mainTimelineViewController }) {
+		if role.isFeeds && !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
 			// Popped straight to the feeds list: the timeline went too, without appearing.
 			timelineWasClosed()
 		}
-		guard !isArticleViewControllerPending && !isRestoringState else {
-			return
-		}
-		currentArticle = nil
-		mainTimelineViewController?.updateArticleSelection(animations: [.scroll, .select, .navigation])
-		activityManager.invalidateReading()
 
 		// Restore any bars hidden by the article controller
 		showStatusBar()
 		navigationController.setNavigationBarHidden(false, animated: true)
 		navigationController.setToolbarHidden(true, animated: true)
+
+		// A newer article chosen while this one was leaving stays.
+		let isSameArticle = closingArticle.map { isCurrentArticle($0) } ?? (currentArticle == nil)
+		closingArticle = nil
+		guard isSameArticle else {
+			return
+		}
+		currentArticle = nil
+		mainTimelineViewController?.updateArticleSelection(animations: [.scroll, .select, .navigation])
+		activityManager.invalidateReading()
+	}
+
+	/// The timeline starts to leave the stack (MainTimelineViewController.viewWillDisappear with
+	/// `isMovingFromParent`): the feed it shows, for `timelineWasClosed`.
+	func timelineWillClose() {
+		closingTimelineFeed = timelineFeed.map { $0 as AnyObject }
+	}
+
+	/// The article starts to leave the stack (ArticleViewController.viewWillDisappear with `isMovingFromParent`):
+	/// the article it shows, and the timeline’s feed when the timeline leaves with it, for `articleWasClosed`.
+	func articleWillClose() {
+		closingArticle = currentArticle
+		if !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
+			closingTimelineFeed = timelineFeed.map { $0 as AnyObject }
+		}
 	}
 
 	/// The timeline’s Mark All as Read button, for the keyboard command’s confirmation to point at.
@@ -2778,7 +2811,6 @@ private extension SceneCoordinator {
 			return
 		}
 		selectFeed(sidebarItem, animations: [.scroll, .navigation], deselectArticle: false) {
-			self.currentArticle = nil
 			completion()
 		}
 	}
@@ -2881,6 +2913,12 @@ private extension SceneCoordinator {
 	func cancelPendingAsyncFetches() {
 		fetchSerialNumber += 1
 		fetchRequestQueue.cancelAllRequests()
+		if let restorationFetchSerialNumber, fetchSerialNumber > restorationFetchSerialNumber {
+			// Wireloom: the fetch restoration waited for is superseded, so restoration ends here.
+			NavigationLog.log("\(role.logName): restoration ended by a newer fetch")
+			self.restorationFetchSerialNumber = nil
+			isRestoringState = false
+		}
 	}
 
 	func fetchAndReplaceArticlesAsync(animated: Bool, emptyFirst: Bool = true, keepingCurrentArticle: Bool = false, completion: @escaping () -> Void) {

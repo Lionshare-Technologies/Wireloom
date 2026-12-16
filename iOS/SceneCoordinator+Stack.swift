@@ -13,6 +13,11 @@
 //  while its tab is off screen. Nothing changes while navigation is disabled
 //  (Next Unread moving to another feed).
 //
+//  `wantsInStack(_:)` answers whether a screen is in the stack the coordinator
+//  wants: the waiting change’s stack when there is one, else the stack as it
+//  is. A screen that closes while it is still wanted was replaced, not left
+//  by the reader (SceneCoordinator.timelineWasClosed, articleWasClosed).
+//
 
 import UIKit
 
@@ -49,6 +54,23 @@ extension SceneCoordinator {
 			Array(coordinator.navigationController.viewControllers.prefix(1))
 		}
 	}
+
+	/// True when `viewController` is in the stack the coordinator wants: the stack of the change waiting for a
+	/// transition to end, or else the stack as it is now.
+	func wantsInStack(_ viewController: UIViewController?) -> Bool {
+		guard let viewController else {
+			return false
+		}
+		let wantedStack = pendingStackChange?.wantedStack(self) ?? navigationController.viewControllers
+		return wantedStack.contains { $0 === viewController }
+	}
+}
+
+/// A change to the stack waiting for a push or pop in flight to end.
+struct PendingStackChange {
+	let name: String
+	let animated: Bool
+	let wantedStack: @MainActor (SceneCoordinator) -> [UIViewController]
 }
 
 private extension SceneCoordinator {
@@ -77,12 +99,7 @@ private extension SceneCoordinator {
 		guard !isNavigationDisabled else {
 			return
 		}
-		let change: @MainActor () -> Void = { [weak self] in
-			guard let self else {
-				return
-			}
-			self.setStack(wantedStack(self), animated: animated, name)
-		}
+		let change = PendingStackChange(name: name, animated: animated, wantedStack: wantedStack)
 		if let transitionCoordinator = navigationController.transitionCoordinator {
 			let isWaiting = pendingStackChange != nil
 			pendingStackChange = change
@@ -94,7 +111,7 @@ private extension SceneCoordinator {
 			return
 		}
 		pendingStackChange = nil
-		change()
+		setStack(wantedStack(self), animated: animated, name)
 	}
 
 	func runPendingStackChange() {
@@ -106,32 +123,30 @@ private extension SceneCoordinator {
 			return
 		}
 		pendingStackChange = nil
-		NavigationLog.log("\(role.logName): deferred stack change runs")
-		change()
+		NavigationLog.log("\(role.logName): deferred stack change runs: \(change.name)")
+		setStack(change.wantedStack(self), animated: change.animated, change.name)
 	}
 
 	/// On the next turn of the run loop after the transition ends, when the navigation controller has finished it.
+	/// In case the transition’s completion never runs, the change is also tried after a short delay; whichever comes
+	/// first runs it, and the other finds nothing waiting, or a transition still in flight and waits again.
 	func runPendingStackChangeAfter(_ transitionCoordinator: any UIViewControllerTransitionCoordinator) {
-		let isQueued = transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
+		transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
 			DispatchQueue.main.async { [weak self] in
 				self?.runPendingStackChange()
 			}
 		}
-		if !isQueued {
-			DispatchQueue.main.async { [weak self] in
-				self?.runPendingStackChange()
-			}
+		DispatchQueue.main.asyncAfter(deadline: .now() + Self.pendingStackChangeFallbackDelay) { [weak self] in
+			self?.runPendingStackChange()
 		}
 	}
+
+	static let pendingStackChangeFallbackDelay: TimeInterval = 0.6
 
 	func setStack(_ wantedStack: [UIViewController], animated: Bool, _ name: String) {
 		let stack = navigationController.viewControllers
 		guard !wantedStack.isEmpty, !Self.isSameStack(stack, wantedStack) else {
 			return
-		}
-		if role.isFeeds, let mainTimelineViewController, wantedStack.contains(where: { $0 === mainTimelineViewController }), !stack.contains(where: { $0 === mainTimelineViewController }) {
-			// Cleared in MainTimelineViewController.viewDidAppear.
-			isTimelineViewControllerPending = true
 		}
 		if wantedStack.count < stack.count, Self.isSameStack(Array(stack.prefix(wantedStack.count)), wantedStack), let lastViewController = wantedStack.last {
 			navigationController.popToViewController(lastViewController, animated: animated)

@@ -201,9 +201,9 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 				self.navigationController?.navigationBar.sizeToFit()
 			}
 
-			/// On iPhone, we want to deselect the feed when the user navigates
-			/// back to the feeds view. To prevent the user from selecting a new feed while
-			/// the current feed is being deselected, set `isAnimating` to true.
+			/// On iPhone, the feed is deselected when the user navigates back to the feeds view
+			/// (Wireloom: `SceneCoordinator.timelineWasClosed`). To prevent the user from selecting a new feed
+			/// while the current feed is being deselected, set `isAnimating` to true until the view has appeared.
 			///
 			/// `shouldSelectItemAt()` will not allow selection when `isAnimating`
 			/// is `true.`
@@ -219,33 +219,13 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
-		self.deselectIfNeccessary()
+		isAnimating = false
 		startShowingFeedHealth()
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {
 		super.viewDidDisappear(animated)
 		stopShowingFeedHealth()
-	}
-
-	func deselectIfNeccessary() {
-		guard traitCollection.userInterfaceIdiom == .phone else {
-			return
-		}
-
-		defer {
-			self.isAnimating = false
-		}
-
-		// Rotating a Pro Max to landscape expands the split view — wait for the transition to settle.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5043>
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-			// Deselect only when the feeds list is on top of its stack.
-			// <https://github.com/Ranchero-Software/NetNewsWire/issues/4691>
-			if self.navigationController?.topViewController === self, self.collectionView.indexPathsForSelectedItems?.first != nil {
-				self.coordinator.selectFeed(nil, animations: [.select])
-			}
-		}
 	}
 
 	func registerForNotifications() {

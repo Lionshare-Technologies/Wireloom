@@ -34,8 +34,16 @@ final class WebViewController: UIViewController {
 		static let mediaSourceURLs = "mediaSourceURLs"
 	}
 
+	/// The page’s web view, once it has been installed. Wireloom: found by type, not as the first subview:
+	/// before the web view is installed the view has no subviews at all now that the full-screen tap zones
+	/// are gone, and asking for the first one crashed when an article was opened.
 	private var webView: ArticleWebView? {
-		return view.subviews[0] as? ArticleWebView
+		for subview in view.subviews {
+			if let articleWebView = subview as? ArticleWebView {
+				return articleWebView
+			}
+		}
+		return nil
 	}
 
 	/// Wireloom: the page’s scroll view, for the bars to observe (ArticleViewController.updateContentScrollView).

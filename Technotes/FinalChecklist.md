@@ -86,6 +86,8 @@ Written on 15 December 2026 on top of build 6; not compiled when written. Design
 7. **Stories with no stories.** With two or more feeds and no shared event, Stories shows "No Stories", the way Coverage Gaps shows "No Coverage Gaps".
 8. **iPhone, tab bar motion (build 9).** Open a story: the tab bar should slide down and fade with the push. Back button: it should slide up with the pop. Swipe back slowly: it should follow the finger. Let a swipe go early: it should go away again and stay away. Then launch with `-WireloomNativeTabBarHiding YES` and compare (`iOSTabBarWiring.md`, Experiment).
 
+10. **Tapping the current tab.** Scrolled down in Stories, Coverage Gaps or the feeds list, tap that tab again: it should scroll to the top. In Feeds with a feed's articles showing, tapping Feeds should go back to the feeds list.
+
 Worth exact steps:
 
 - **Existing install:** at the next launch you should be shown the iCloud page once (only if Wireloom has no iCloud account) and nothing else.

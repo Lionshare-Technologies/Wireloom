@@ -54,6 +54,7 @@ import Account
 	}
 
 	let tabBarController = MainTabBarController()
+	private var isHandlingReselection = false
 
 	/// True from `moveTabBarAway(by:)` until `resetTabBarAppearance()`.
 	private var isTabBarMovedAway = false
@@ -160,6 +161,19 @@ import Account
 
 	// MARK: - Tabs
 
+	/// The reader chose the tab that is already showing: back to its first screen, or, already there, to the
+	/// top of its list. UIKit can report this twice for one tap (before and after), so the second is ignored.
+	func userDidReselect(_ uiTab: UITab) {
+		guard !isHandlingReselection, let tab = tab(for: uiTab), let coordinator = onScreenCoordinator(for: tab) else {
+			return
+		}
+		isHandlingReselection = true
+		DispatchQueue.main.async { [weak self] in
+			self?.isHandlingReselection = false
+		}
+		coordinator.returnToFirstScreenOrScrollToTop()
+	}
+
 	func userDidSelect(_ uiTab: UITab) {
 		guard let tab = tab(for: uiTab) else {
 			return
@@ -179,6 +193,10 @@ import Account
 	/// False for the Feeds group in the iPad tab sidebar and its rows, which own no view controllers:
 	/// the row’s smart feed, folder or account opens in the Feeds tab instead.
 	func shouldSelect(_ uiTab: UITab) -> Bool {
+		if uiTab === tabBarController.selectedTab {
+			userDidReselect(uiTab)
+			return true
+		}
 		guard let feedsSidebarGroup, feedsSidebarGroup.contains(uiTab) else {
 			return true
 		}

@@ -2329,6 +2329,32 @@ struct SidebarItemNode: Hashable, Sendable {
 		activityManager.invalidateBrowsing()
 	}
 
+	/// Wireloom: the reader chose, in the tab bar, the tab that is already showing. Below the tab’s first
+	/// screen in a collapsed split view (a feed’s article list in the Feeds tab), this goes back to the first
+	/// screen, as the back button would. On the first screen it scrolls the list to the top.
+	func returnToFirstScreenOrScrollToTop() {
+		guard router != nil, rootSplitViewController.isViewLoaded else {
+			return
+		}
+		if rootSplitViewController.isCollapsed, let stackNavigationController, stackNavigationController.viewControllers.count > 1 {
+			stackNavigationController.popToRootViewController(animated: true)
+			return
+		}
+		let listView: UIScrollView?
+		if role.isFeeds {
+			listView = mainFeedCollectionViewController.isViewLoaded ? mainFeedCollectionViewController.collectionView : nil
+		} else if let mainTimelineViewController, mainTimelineViewController.isViewLoaded {
+			listView = mainTimelineViewController.collectionView
+		} else {
+			listView = nil
+		}
+		guard let listView else {
+			return
+		}
+		let topOffset = CGPoint(x: listView.contentOffset.x, y: -listView.adjustedContentInset.top)
+		listView.setContentOffset(topOffset, animated: true)
+	}
+
 	func navigateToFeeds() {
 		// Wireloom: a two-column split view’s primary column is the timeline, already to the left.
 		guard role.isFeeds else {

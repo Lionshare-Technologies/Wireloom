@@ -106,6 +106,10 @@ private extension MainTabBarController {
 extension MainTabBarController: UITabBarControllerDelegate {
 
 	func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
+		if previousTab === selectedTab {
+			router?.userDidReselect(selectedTab)
+			return
+		}
 		router?.userDidSelect(selectedTab)
 	}
 

@@ -211,6 +211,24 @@ import Account
 		tabBar.transform = CGAffineTransform(translationX: 0, y: offset)
 	}
 
+	/// After UIKit has been told the bar is shown again: makes its view visible now. On a device UIKit left the
+	/// view hidden until later (the console showed `isHidden` still true after the un-hide), so a bar animated
+	/// in with a pop could not be seen until the pop had ended.
+	func revealTabBarView() {
+		UIView.performWithoutAnimation {
+			tabBarController.viewIfLoaded?.layoutIfNeeded()
+			tabBarController.tabBar.isHidden = false
+		}
+	}
+
+	/// After UIKit has been told the bar is hidden: hides its view now, so it is not seen for a moment in its
+	/// place when `resetTabBarAppearance` puts it back there.
+	func concealTabBarView() {
+		UIView.performWithoutAnimation {
+			tabBarController.tabBar.isHidden = true
+		}
+	}
+
 	/// The same, back to where the bar belongs, as part of an animation. `resetTabBarAppearance` still follows
 	/// when the animation ends.
 	func moveTabBarBack() {

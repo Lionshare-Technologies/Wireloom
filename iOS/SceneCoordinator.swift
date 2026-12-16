@@ -2744,6 +2744,7 @@ extension SceneCoordinator {
 		if !hidden {
 			// The bar is there again for UIKit, with its view away, and comes in with the pop.
 			setTabBarHidden(false, animated: false)
+			router.revealTabBarView()
 			UIView.performWithoutAnimation {
 				router.moveTabBarAway(by: offset)
 			}
@@ -2786,7 +2787,7 @@ extension SceneCoordinator {
 		}
 		if !Self.didLogTabBarMarker {
 			Self.didLogTabBarMarker = true
-			print("TABBAR diagnostics are on (build 12)")
+			print("TABBAR diagnostics are on (build 13)")
 		}
 		let tabBar = tabBarController.tabBar
 		let frame = tabBar.frame
@@ -2823,16 +2824,18 @@ extension SceneCoordinator {
 		}
 		self.tabBarTransition = nil
 		Self.logger.debug("SceneCoordinator: tab bar transition ended, hiding: \(tabBarTransition.isHiding), cancelled: \(isCancelled)")
-		// The bar’s view is put back first and the bar hidden for UIKit in the same turn, so it is never seen
-		// in between and nothing of ours is changed on a hidden bar.
-		router?.resetTabBarAppearance()
 		if tabBarTransition.isHiding != isCancelled {
-			// A completed push, or a cancelled pop: below the first screen.
+			// A completed push, or a cancelled pop: below the first screen. The bar is hidden for UIKit and its
+			// view hidden at once, and only then put back in its place, so it is never seen there in between.
 			setTabBarHidden(true, animated: false)
+			router?.concealTabBarView()
+			router?.resetTabBarAppearance()
 		} else {
 			// A completed pop, or a cancelled push: brings the bar back if UIKit and the screen are out of step.
+			router?.resetTabBarAppearance()
 			updateTabBarVisibility()
 		}
+		logTabBarDiagnostics("transition ended hiding=\(tabBarTransition.isHiding) cancelled=\(isCancelled)")
 	}
 
 	/// The experiment `SceneRouter.usesNativeTabBarHiding`: UIKit hides the tab bar for the screens pushed below a

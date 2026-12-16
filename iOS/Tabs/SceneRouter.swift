@@ -28,6 +28,11 @@ import Account
 		!isClassicLayout
 	}
 
+	/// An experiment, read once at launch (`-WireloomNativeTabBarHiding YES`): in the tab layout the tab bar is
+	/// hidden below a tab’s first screen by UIKit’s `hidesBottomBarWhenPushed`, and none of the coordinators’
+	/// own hiding, showing or animation runs (Technotes/iOSTabBarWiring.md).
+	static let usesNativeTabBarHiding = isTabLayout && UserDefaults.standard.bool(forKey: "WireloomNativeTabBarHiding")
+
 	/// In the tab layout at compact width (iPhone, iPad Slide Over or a narrow split) the timeline’s bottom
 	/// toolbar is hidden, so two bars never stack above the tab bar; Mark All as Read and the filter are in
 	/// the navigation bar. The Stories, Coverage Gaps and Search lists (two columns) have them there at every
@@ -49,6 +54,9 @@ import Account
 	}
 
 	let tabBarController = MainTabBarController()
+
+	/// True from `moveTabBarAway(by:)` until `resetTabBarAppearance()`.
+	private var isTabBarMovedAway = false
 
 	/// The Feeds tab’s coordinator: the storyboard’s split view, as in the classic layout.
 	/// It is the only coordinator that restores and saves state.
@@ -191,6 +199,42 @@ import Account
 	func splitViewControllerDidAppear(_ coordinator: SceneCoordinator) {
 		prepareForFirstAppearance(coordinator)
 		coordinator.updateTabBarVisibility()
+	}
+
+	/// Fades the tab bar’s view out and moves it down by `offset` (none with Reduce Motion), for a coordinator
+	/// moving the bar along with a push or pop (`SceneCoordinator.moveTabBar`). UIKit’s own hidden state is
+	/// not changed. Inside an animation this animates; otherwise it applies at once.
+	func moveTabBarAway(by offset: CGFloat) {
+		isTabBarMovedAway = true
+		let tabBar = tabBarController.tabBar
+		tabBar.alpha = 0
+		tabBar.transform = CGAffineTransform(translationX: 0, y: offset)
+	}
+
+	/// The same, back to where the bar belongs, as part of an animation. `resetTabBarAppearance` still follows
+	/// when the animation ends.
+	func moveTabBarBack() {
+		let tabBar = tabBarController.tabBar
+		tabBar.alpha = 1
+		tabBar.transform = .identity
+	}
+
+	/// The tab bar’s view as it is at rest: opaque and in its place. The one place that undoes
+	/// `moveTabBarAway(by:)`, called from every way a push or pop that moved the bar can end. Does nothing
+	/// when the bar wasn’t moved, so it never touches a bar that UIKit has hidden.
+	func resetTabBarAppearance() {
+		guard isTabBarMovedAway else {
+			return
+		}
+		isTabBarMovedAway = false
+		let tabBar = tabBarController.tabBar
+		tabBar.layer.removeAllAnimations() // what is left of the fade and the move
+		UIView.performWithoutAnimation {
+			tabBar.alpha = 1
+			tabBar.transform = .identity
+		}
+		// In case the bar was laid out while it was moved.
+		tabBarController.viewIfLoaded?.setNeedsLayout()
 	}
 
 	/// The Search tab, searching every article for `searchText` when given.
@@ -488,6 +532,14 @@ private extension SceneRouter {
 	/// Design 6.5: shown on a tab’s first screen, hidden below it at compact width, as the tab’s coordinator
 	/// prefers. A tab not yet made opens on its first screen.
 	func setTabBarHidden(for tab: Tab) {
+		guard !Self.usesNativeTabBarHiding else {
+			return
+		}
+		// A push or pop still moving the bar, in this tab or the one just left, ends here.
+		for coordinator in allCoordinators {
+			coordinator.abandonTabBarTransition()
+		}
+		resetTabBarAppearance()
 		let hidden = splitViewController(for: tab)?.coordinator?.prefersTabBarHidden ?? false
 		tabBarController.setTabBarHidden(hidden, animated: false)
 	}

@@ -496,14 +496,14 @@ private extension SceneRouter {
 		return coordinator
 	}
 
-	/// The first time a tab is on screen. Also called by every later action, so it does its work once.
+	/// The first time the Feeds tab is on screen, its saved selection (iPad). Also called by every later action,
+	/// so it does its work once. Stories and Coverage Gaps list their smart feed from their coordinator’s start.
 	func prepareForFirstAppearance(_ coordinator: SceneCoordinator) {
 		if coordinator === feedsCoordinator, let stateInfo = pendingFeedsRestorationInfo {
 			pendingFeedsRestorationInfo = nil
 			NavigationLog.log("restoring the Feeds tab’s selection, feeds list loaded \(coordinator.navigationController.viewControllers.first?.isViewLoaded ?? false)")
 			coordinator.restoreSelection(stateInfo)
 		}
-		coordinator.startTabRoleIfNeeded()
 	}
 
 	// MARK: Pending Actions

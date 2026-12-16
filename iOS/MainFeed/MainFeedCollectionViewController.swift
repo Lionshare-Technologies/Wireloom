@@ -130,10 +130,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		collectionView.dropDelegate = self
 		configureNavigationBarForTabLayout()
 		configureFeedHealth()
-		// Wireloom: a Stories, Coverage Gaps or Search tab keeps a feeds list that is never shown.
-		if coordinator?.role.isFeeds ?? true {
-			becomeFirstResponder()
-		}
+		becomeFirstResponder()
     }
 
 	override func viewDidLayoutSubviews() {
@@ -246,7 +243,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			// Deselect only when the feeds list is on top of its stack.
 			// <https://github.com/Ranchero-Software/NetNewsWire/issues/4691>
 			if self.navigationController?.topViewController === self, self.collectionView.indexPathsForSelectedItems?.first != nil {
-				self.coordinator.selectSidebarItem(indexPath: nil, animations: [.select])
+				self.coordinator.selectFeed(nil, animations: [.select])
 			}
 		}
 	}
@@ -637,7 +634,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	// Fires on every tap — even on the already-selected feed, which doesn’t get didSelectItemAt.
 	override func collectionView(_ collectionView: UICollectionView, performPrimaryActionForItemAt indexPath: IndexPath) {
 		becomeFirstResponder()
-		coordinator.selectSidebarItem(indexPath: indexPath, animations: [.navigation, .select, .scroll])
+		selectSidebarItem(indexPath: indexPath, animations: [.navigation, .select, .scroll])
 	}
 
 	override func collectionView(_ collectionView: UICollectionView, canPerformPrimaryActionForItemAt indexPath: IndexPath) -> Bool {
@@ -775,6 +772,14 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		configureContextMenu()
 	}
 
+	/// Wireloom: a row chosen in this list. The coordinator chooses timelines by item (`SceneCoordinator.selectFeed`).
+	func selectSidebarItem(indexPath: IndexPath, animations: Animations) {
+		guard let sidebarItem = sidebarItemNode(for: indexPath)?.node.representedObject as? SidebarItem else {
+			return
+		}
+		coordinator.selectFeed(sidebarItem, animations: animations)
+	}
+
 	func updateFeedSelection(animations: Animations) {
 		if let indexPath = coordinator.currentFeedIndexPath {
 			collectionView.selectItemAndScrollIfNotVisible(at: indexPath, animations: animations)
@@ -872,7 +877,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	func restoreSelectionIfNecessary(adjustScroll: Bool) {
-		if let indexPath = coordinator.mainFeedIndexPathForCurrentTimeline() {
+		if let indexPath = coordinator.currentFeedIndexPath {
 			if adjustScroll {
 				collectionView.selectItemAndScrollIfNotVisible(at: indexPath, animations: [])
 			} else {
@@ -1629,7 +1634,7 @@ extension MainFeedCollectionViewController {
 		}
 
 		if indexPath == coordinator.currentFeedIndexPath {
-			coordinator.selectSidebarItem(indexPath: nil)
+			coordinator.selectFeed(nil)
 		}
 
 		pushUndoableCommand(deleteCommand)

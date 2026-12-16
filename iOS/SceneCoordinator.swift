@@ -74,7 +74,8 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// Wireloom: a change to the stack waiting for a push or pop in flight to end (SceneCoordinator+Stack.swift).
 	var pendingStackChange: (@MainActor () -> Void)?
 
-	private var mainFeedCollectionViewController: MainFeedCollectionViewController!
+	/// Wireloom: the Feeds tab’s feeds list. Nil in the other tabs, whose first screen is their timeline.
+	private var mainFeedCollectionViewController: MainFeedCollectionViewController?
 	private(set) var mainTimelineViewController: MainTimelineViewController?
 	private(set) var articleViewController: ArticleViewController?
 
@@ -101,7 +102,6 @@ struct SidebarItemNode: Hashable, Sendable {
 	private var savedSearchArticles: ArticleArray?
 	private var savedSearchArticleIDs: Set<String>?
 	private var isRestoringState = false
-	private var hasStartedTabRole = false // Wireloom
 
 	var isTimelineViewControllerPending = false
 	var isArticleViewControllerPending = false
@@ -160,8 +160,14 @@ struct SidebarItemNode: Hashable, Sendable {
 		return treeController.rootNode
 	}
 
-	// At some point we should refactor the current Feed IndexPath out and only use the timeline feed
-	private(set) var currentFeedIndexPath: IndexPath?
+	/// Wireloom: the feeds list’s row for the timeline’s feed, when the list shows it. Feeds tab only.
+	/// The timeline is identified by its `SidebarItem` (`timelineFeed`), not by a row.
+	var currentFeedIndexPath: IndexPath? {
+		guard role.isFeeds, let timelineFeed else {
+			return nil
+		}
+		return indexPathFor(timelineFeed as AnyObject)
+	}
 
 	var timelineIconImage: IconImage? {
 		guard let timelineFeed = timelineFeed else {
@@ -219,54 +225,38 @@ struct SidebarItemNode: Hashable, Sendable {
 		updateShowNamesAndIcons()
 	}
 
-	var prevFeedIndexPath: IndexPath? {
-		guard let indexPath = currentFeedIndexPath else {
-			return nil
+	/// Wireloom: the feeds list’s rows, in the order shown. Empty outside the Feeds tab.
+	private var feedsListNodes: [Node] {
+		guard let mainFeedCollectionViewController else {
+			return []
 		}
-
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-
-		let prevIndexPath: IndexPath? = {
-			if indexPath.row - 1 < 0 {
-				for i in (0..<indexPath.section).reversed() {
-					let numberOfItems = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-					if numberOfItems > 0 {
-						return IndexPath(row: numberOfItems - 1, section: i)
-					}
-				}
-				return nil
-			} else {
-				return IndexPath(row: indexPath.row - 1, section: indexPath.section)
-			}
-		}()
-
-		return prevIndexPath
+		return mainFeedCollectionViewController.currentSidebarSnapshot.itemIdentifiers.map { $0.node }
 	}
 
-	var nextFeedIndexPath: IndexPath? {
-		guard let indexPath = currentFeedIndexPath else {
+	/// Wireloom: where the timeline’s feed is in `feedsListNodes`, when the list shows it.
+	private func feedsListIndexOfTimelineFeed(in nodes: [Node]) -> Int? {
+		guard let timelineFeed else {
 			return nil
 		}
+		return nodes.firstIndex { $0.representedObject === timelineFeed as AnyObject }
+	}
 
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
+	/// The row above the timeline’s feed in the feeds list, without going round.
+	var prevFeedsListItem: SidebarItem? {
+		let nodes = feedsListNodes
+		guard let index = feedsListIndexOfTimelineFeed(in: nodes), index > 0 else {
+			return nil
+		}
+		return nodes[index - 1].representedObject as? SidebarItem
+	}
 
-		let nextIndexPath: IndexPath? = {
-			let numberOfItems = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[indexPath.section])
-			if indexPath.row + 1 >= numberOfItems {
-				for i in indexPath.section + 1..<numberOfSections {
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-					if count > 0 {
-						return IndexPath(row: 0, section: i)
-					}
-				}
-				return nil
-			} else {
-				return IndexPath(row: indexPath.row + 1, section: indexPath.section)
-			}
-		}()
-
-		return nextIndexPath
+	/// The row below the timeline’s feed in the feeds list, without going round.
+	var nextFeedsListItem: SidebarItem? {
+		let nodes = feedsListNodes
+		guard let index = feedsListIndexOfTimelineFeed(in: nodes), index + 1 < nodes.count else {
+			return nil
+		}
+		return nodes[index + 1].representedObject as? SidebarItem
 	}
 
 	var isPrevArticleAvailable: Bool {
@@ -391,30 +381,25 @@ struct SidebarItemNode: Hashable, Sendable {
 		self.hidingReadArticlesState = hidingReadArticlesState
 
 		let storyboard = UIStoryboard.main
-		let feedsList = storyboard.instantiateController(ofType: MainFeedCollectionViewController.self)
+		let feedsList: MainFeedCollectionViewController? = role.isFeeds ? storyboard.instantiateController(ofType: MainFeedCollectionViewController.self) : nil
 		let timeline = storyboard.instantiateController(ofType: MainTimelineViewController.self)
 		let article = storyboard.instantiateController(ofType: ArticleViewController.self)
 		// The Feeds tab starts on the feeds list; the others on their timeline. No view is loaded here.
-		let rootViewController: UIViewController = role.isFeeds ? feedsList : timeline
+		let rootViewController: UIViewController = feedsList ?? timeline
 		self.navigationController = TabNavigationController(rootViewController: rootViewController)
 
-		// Wireloom: which rows the feeds list has. The tree is built when the tree controller is created.
-		switch role {
-		case .feeds:
+		// Wireloom: the Feeds tab’s list leaves out Stories and Coverage Gaps, which have their own tabs.
+		// The tree is built when the tree controller is created. Only the Feeds tab shows it.
+		if role.isFeeds {
 			let smartFeeds = SmartFeedsController.shared
 			treeControllerDelegate.excludedSmartFeedIDs = Set([smartFeeds.storiesFeed.sidebarItemID, smartFeeds.coverageGapsFeed.sidebarItemID].compactMap { $0 })
-		case .pinned(let smartFeed):
-			treeControllerDelegate.onlySmartFeed = smartFeed
-		case .search:
-			treeControllerDelegate.isTreeEmpty = true
 		}
 
 		self.treeController = TreeController(delegate: treeControllerDelegate)
 
 		super.init()
 
-		// Wireloom: outside the Feeds tab the feeds list is never shown (until stage 3 of Technotes/iOSNavigation.md).
-		feedsList.coordinator = self
+		feedsList?.coordinator = self
 		timeline.coordinator = self
 		article.coordinator = self
 		self.mainFeedCollectionViewController = feedsList
@@ -452,6 +437,11 @@ struct SidebarItemNode: Hashable, Sendable {
 				self?.userDefaultsDidChange()
 			}
 		}
+
+		// Wireloom: Stories and Coverage Gaps list their smart feed from the start.
+		if let pinnedSmartFeed = role.pinnedSmartFeed {
+			selectFeed(pinnedSmartFeed)
+		}
 	}
 
 	func restoreWindowState(restoreSelection: Bool) {
@@ -474,7 +464,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		hidingReadArticlesState.copy(from: stateInfo)
 
 		// Ensure the view is loaded so dataSource is initialized before rebuilding
-		_ = mainFeedCollectionViewController.view
+		_ = mainFeedCollectionViewController?.view
 
 		rebuildBackingStores(initialLoad: true)
 
@@ -500,14 +490,13 @@ struct SidebarItemNode: Hashable, Sendable {
 	private func restoreSelectedSidebarItemAndArticle(_ stateInfo: StateRestorationInfo) {
 		// Wireloom: Stories is its own tab, so with nothing saved, or a smart feed that is now hidden, the Feeds tab selects nothing.
 		guard let selectedSidebarItem = stateInfo.selectedSidebarItem,
-			  let sidebarItemNode = nodeFor(sidebarItemID: selectedSidebarItem),
-			  let indexPath = indexPathFor(sidebarItemNode) else {
+			  let sidebarItem = nodeFor(sidebarItemID: selectedSidebarItem)?.representedObject as? SidebarItem else {
 			NavigationLog.log("\(role.logName): restoration: no saved feed to select")
 			isRestoringState = false
 			return
 		}
 		NavigationLog.log("\(role.logName): restoration: selects the saved feed, timeline loaded \(mainTimelineViewController?.isViewLoaded ?? false)")
-		selectSidebarItem(indexPath: indexPath, animations: []) {
+		selectFeed(sidebarItem, animations: []) {
 			self.restoreSelectedArticle(stateInfo)
 		}
 	}
@@ -547,7 +536,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			return
 		}
 
-		selectSidebarItem(indexPath: nil) {
+		selectFeed(nil) {
 			switch activityType {
 			case .selectFeed:
 				self.handleSelectFeed(activity.userInfo)
@@ -719,7 +708,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func resetFocus() {
-		if currentArticle != nil || !role.isFeeds { // Wireloom: other roles’ feeds list is never shown
+		if currentArticle != nil || !role.isFeeds { // Wireloom: only the Feeds tab has a feeds list
 			mainTimelineViewController?.focus()
 		} else {
 			mainFeedCollectionViewController?.focus()
@@ -947,7 +936,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			guard self.role.isFeeds, let timelineFeed = self.timelineFeed, let sidebarItemID = timelineFeed.sidebarItemID, SmartFeedsController.shared.find(by: sidebarItemID) != nil, !SmartFeedsController.shared.isShown(timelineFeed) else {
 				return
 			}
-			self.selectSidebarItem(indexPath: nil)
+			self.selectFeed(nil)
 		})
 	}
 
@@ -1224,16 +1213,17 @@ struct SidebarItemNode: Hashable, Sendable {
 		})
 	}
 
+	/// The feeds list’s row’s node. Feeds tab only.
 	func nodeFor(_ indexPath: IndexPath) -> Node? {
-		guard let sidebarItemNode = mainFeedCollectionViewController.sidebarItemNode(for: indexPath) else {
-			return nil
-		}
-		return sidebarItemNode.node
+		mainFeedCollectionViewController?.sidebarItemNode(for: indexPath)?.node
 	}
 
+	/// The feeds list’s row for a node, when the list shows it. Feeds tab only.
 	func indexPathFor(_ node: Node) -> IndexPath? {
-		let sidebarItemNode = SidebarItemNode(node)
-		return mainFeedCollectionViewController.indexPath(for: sidebarItemNode)
+		guard let mainFeedCollectionViewController else {
+			return nil
+		}
+		return mainFeedCollectionViewController.indexPath(for: SidebarItemNode(node))
 	}
 
 	func articleFor(_ articleID: String) -> Article? {
@@ -1353,18 +1343,10 @@ struct SidebarItemNode: Hashable, Sendable {
 		saveExpandedContainers()
 	}
 
-	func mainFeedIndexPathForCurrentTimeline() -> IndexPath? {
-		guard let node = treeController.rootNode.descendantNodeRepresentingObject(timelineFeed as AnyObject) else {
-			return nil
-		}
-		return indexPathFor(node)
-	}
-
 	/// Wireloom: the feeds list changed between its full and filtered forms (design 5.3), so the
 	/// current feed’s row moved, or is no longer in the list.
 	func feedsListLayoutDidChange() {
-		currentFeedIndexPath = mainFeedIndexPathForCurrentTimeline()
-		mainFeedCollectionViewController.updateFeedSelection(animations: [])
+		mainFeedCollectionViewController?.updateFeedSelection(animations: [])
 	}
 
 	/// Wireloom: the Feeds tab’s health filter rebuilds the feeds list. `rebuildBackingStores` is file-private.
@@ -1372,52 +1354,35 @@ struct SidebarItemNode: Hashable, Sendable {
 		rebuildBackingStores(completion: completion)
 	}
 
+	/// The entry point for choosing a timeline: a feed, folder or smart feed, or nil for none. In the Feeds tab
+	/// its timeline is pushed over the feeds list (nil pops back to the list); a row of the list is chosen through
+	/// `MainFeedCollectionViewController.selectSidebarItem(indexPath:animations:)`.
 	func selectFeed(_ sidebarItem: SidebarItem?, animations: Animations = [], deselectArticle: Bool = true, completion: (() -> Void)? = nil) {
+		Self.logger.debug("SceneCoordinator: selectFeed")
+
 		// Wireloom: a feed the Feeds tab’s health filter leaves out is shown by removing the filter first.
-		if let sidebarItem, mainFeedCollectionViewController.isHealthFilterActive, indexPathFor(sidebarItem as AnyObject) == nil {
+		if let sidebarItem, let mainFeedCollectionViewController, mainFeedCollectionViewController.isHealthFilterActive, indexPathFor(sidebarItem as AnyObject) == nil {
 			mainFeedCollectionViewController.setHealthFilter(nil) { [weak self] in
 				self?.selectFeed(sidebarItem, animations: animations, deselectArticle: deselectArticle, completion: completion)
 			}
 			return
 		}
-		let indexPath: IndexPath? = {
-			if let sidebarItem, let indexPath = indexPathFor(sidebarItem as AnyObject) {
-				return indexPath
-			} else {
-				return nil
-			}
-		}()
-		selectSidebarItem(indexPath: indexPath, animations: animations, deselectArticle: deselectArticle, completion: completion)
-		updateNavigationBarSubtitles(nil)
-	}
 
-	func selectSidebarItem(indexPath: IndexPath?, animations: Animations = [], deselectArticle: Bool = true, completion: (() -> Void)? = nil) {
-		Self.logger.debug("SceneCoordinator: selectSidebarItem")
-
-		// Compare by feed identity, not indexPath — indexPath can change when feeds are added/removed
-		var tappedFeed: AnyObject?
-		if let indexPath {
-			tappedFeed = nodeFor(indexPath)?.representedObject as AnyObject?
-		}
-		guard tappedFeed !== timelineFeed as AnyObject? else {
-			// Same feed — just make sure the timeline is showing.
-			if indexPath != nil {
+		// Compared by identity: the same feed just makes sure its timeline is showing.
+		guard sidebarItem as AnyObject? !== timelineFeed as AnyObject? else {
+			if sidebarItem != nil {
 				showTimeline(animated: !isRestoringState)
 			}
 			completion?()
 			return
 		}
 
-		currentFeedIndexPath = indexPath
-		mainFeedCollectionViewController.updateFeedSelection(animations: animations)
-
 		if deselectArticle {
 			selectArticle(nil)
 		}
 
-		if let ip = indexPath, let node = nodeFor(ip), let sidebarItem = node.representedObject as? SidebarItem {
-
-			self.activityManager.selecting(sidebarItem: sidebarItem)
+		if let sidebarItem {
+			activityManager.selecting(sidebarItem: sidebarItem)
 			showTimeline(animated: !isRestoringState)
 			setTimelineFeed(sidebarItem, animated: false) {
 				if self.isReadFeedsFiltered {
@@ -1428,9 +1393,7 @@ struct SidebarItemNode: Hashable, Sendable {
 				}
 				completion?()
 			}
-
 		} else {
-
 			setTimelineFeed(nil, animated: false) {
 				if self.isReadFeedsFiltered {
 					self.rebuildBackingStores()
@@ -1442,8 +1405,9 @@ struct SidebarItemNode: Hashable, Sendable {
 				}
 				completion?()
 			}
-
 		}
+		// After `setTimelineFeed` has set the timeline’s feed, from which the row is found.
+		mainFeedCollectionViewController?.updateFeedSelection(animations: animations)
 		updateNavigationBarSubtitles(nil)
 	}
 
@@ -1451,8 +1415,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		if handOffToFeeds({ $0.selectPrevFeed() }) {
 			return
 		}
-		if let indexPath = prevFeedIndexPath {
-			selectSidebarItem(indexPath: indexPath, animations: [.navigation, .scroll])
+		if let sidebarItem = prevFeedsListItem {
+			selectFeed(sidebarItem, animations: [.navigation, .scroll])
 		}
 	}
 
@@ -1460,8 +1424,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		if handOffToFeeds({ $0.selectNextFeed() }) {
 			return
 		}
-		if let indexPath = nextFeedIndexPath {
-			selectSidebarItem(indexPath: indexPath, animations: [.navigation, .scroll])
+		if let sidebarItem = nextFeedsListItem {
+			selectFeed(sidebarItem, animations: [.navigation, .scroll])
 		}
 	}
 
@@ -1517,9 +1481,9 @@ struct SidebarItemNode: Hashable, Sendable {
 					return
 				}
 				self.popToRoot()
-				self.mainFeedCollectionViewController.expandAndRevealAccount(account)
+				self.mainFeedCollectionViewController?.expandAndRevealAccount(account)
 			}
-			if mainFeedCollectionViewController.isHealthFilterActive {
+			if let mainFeedCollectionViewController, mainFeedCollectionViewController.isHealthFilterActive {
 				mainFeedCollectionViewController.setHealthFilter(nil, completion: revealAccount)
 			} else {
 				revealAccount()
@@ -1728,17 +1692,17 @@ struct SidebarItemNode: Hashable, Sendable {
 			isNavigationDisabled = false
 		}
 
-		selectPrevUnreadFeedFetcher()
+		selectPrevUnreadFeed()
 		selectPrevUnreadArticleInTimeline()
 	}
 
 	/// The feed or folder that Next Unread would select after the current timeline, without selecting it.
 	func nextSidebarItemWithUnreadArticles() -> SidebarItem? {
 		// Wireloom: no next feed or folder outside the Feeds role.
-		guard role.isFeeds, let indexPath = indexPathOfNextUnreadFeed() else {
+		guard role.isFeeds else {
 			return nil
 		}
-		return nodeFor(indexPath)?.representedObject as? SidebarItem
+		return nextUnreadFeedsListItem()
 	}
 
 	func selectNextUnread() {
@@ -1775,7 +1739,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 
 		selectNextUnreadFeed {
-			// The supplementary push from selectSidebarItem may still be animating when
+			// The timeline’s push from selectFeed may still be animating when
 			// this completion fires — the async data fetch can outrun the push animation
 			// in compact mode. Wait for the in-flight transition before pushing the
 			// article view controller, or UIKit aborts with NSInternalInconsistencyException
@@ -2132,8 +2096,8 @@ struct SidebarItemNode: Hashable, Sendable {
 	func showInAppBrowser() {
 		if currentArticle != nil {
 			articleViewController?.openInAppBrowser()
-		} else if role.isFeeds { // Wireloom: other roles’ feeds list is never shown
-			mainFeedCollectionViewController.openInAppBrowser()
+		} else {
+			mainFeedCollectionViewController?.openInAppBrowser() // Wireloom: only the Feeds tab has a feeds list
 		}
 	}
 
@@ -2152,7 +2116,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			return
 		}
 		let listView: UIScrollView?
-		if role.isFeeds {
+		if let mainFeedCollectionViewController {
 			listView = mainFeedCollectionViewController.isViewLoaded ? mainFeedCollectionViewController.collectionView : nil
 		} else if let mainTimelineViewController, mainTimelineViewController.isViewLoaded {
 			listView = mainTimelineViewController.collectionView
@@ -2319,23 +2283,6 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 
 extension SceneCoordinator {
 
-	/// A Stories, Coverage Gaps or Search tab, the first time it is on screen: builds its list, and Stories and
-	/// Coverage Gaps then show their smart feed. Nothing else is restored, and nothing is saved.
-	func startTabRoleIfNeeded() {
-		guard !role.isFeeds, !hasStartedTabRole else {
-			return
-		}
-		hasStartedTabRole = true
-		// The feeds list is never shown. Load its view so its data source exists before the snapshot.
-		_ = mainFeedCollectionViewController.view
-		markExpanded(SmartFeedsController.shared)
-		rebuildBackingStores(initialLoad: true, completion: { [weak self] in
-			// In case the snapshot wasn’t in the data source yet when selecting below.
-			self?.selectPinnedSmartFeedIfNeeded()
-		})
-		selectPinnedSmartFeedIfNeeded()
-	}
-
 	/// The Search tab: back to the results and into the search field, searching every article for `searchText`
 	/// when given. Without text, a search the user left is left as it is.
 	func activateSearch(for searchText: String?) {
@@ -2372,14 +2319,6 @@ extension SceneCoordinator {
 				self.selectArticleInCurrentFeed(articleID, accountID: accountID)
 			}
 		}
-	}
-
-	/// The list of a Stories or Coverage Gaps tab is its smart feed, at the first row.
-	private func selectPinnedSmartFeedIfNeeded() {
-		guard timelineFeed == nil, let pinnedSmartFeed = role.pinnedSmartFeed, let indexPath = indexPathFor(pinnedSmartFeed as AnyObject) else {
-			return
-		}
-		selectSidebarItem(indexPath: indexPath, animations: [])
 	}
 
 	/// In a Stories, Coverage Gaps or Search tab, commands about feeds and folders go to the Feeds tab:
@@ -2528,7 +2467,9 @@ private extension SceneCoordinator {
 	}
 
 	func addVisibleSidebarItemsToFilterExceptions() {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
+		guard let snapshot = mainFeedCollectionViewController?.currentSidebarSnapshot else {
+			return
+		}
 		for sidebarItemNode in snapshot.itemIdentifiers {
 			if let feed = sidebarItemNode.node.representedObject as? SidebarItem, let sidebarItemID = feed.sidebarItemID {
 				treeControllerDelegate.addFilterException(sidebarItemID)
@@ -2549,6 +2490,11 @@ private extension SceneCoordinator {
 	static var rebuildCount = 0
 
 	func rebuildBackingStores(initialLoad: Bool = false, updateExpandedNodes: (() -> Void)? = nil, completion: (() -> Void)? = nil) {
+		// Wireloom: only the Feeds tab has a feeds list to rebuild.
+		guard let mainFeedCollectionViewController else {
+			completion?()
+			return
+		}
 #if DEBUG
 		if initialLoad {
 			Self.logger.debug("SceneCoordinator: rebuildBackingStores: #\(Self.rebuildCount) initialLoad == true")
@@ -2567,15 +2513,8 @@ private extension SceneCoordinator {
 		lastExpandedContainers = expandedContainers
 
 		let snapshot = createSidebarSnapshot()
-		mainFeedCollectionViewController.applySnapshot(snapshot, animatingDifferences: !initialLoad) { [weak self] in
-			guard let self else {
-				return
-			}
-			// The data source reflects the new snapshot only after the apply
-			// completes — recomputing earlier would read the old layout.
-			if self.currentFeedIndexPath != nil {
-				self.currentFeedIndexPath = self.indexPathFor(self.timelineFeed as AnyObject)
-			}
+		mainFeedCollectionViewController.applySnapshot(snapshot, animatingDifferences: !initialLoad) {
+			// The data source reflects the new snapshot only after the apply completes.
 			completion?()
 		}
 	}
@@ -2609,6 +2548,9 @@ private extension SceneCoordinator {
 	}
 
 	func reconfigureSidebarItem(_ sidebarItem: SidebarItem) {
+		guard let mainFeedCollectionViewController else {
+			return
+		}
 		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
 
 		// Find all nodes that represent this sidebar item
@@ -2628,7 +2570,9 @@ private extension SceneCoordinator {
 	}
 
 	func sidebarContains(_ sidebarItem: SidebarItem) -> Bool {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
+		guard let snapshot = mainFeedCollectionViewController?.currentSidebarSnapshot else {
+			return false
+		}
 		for sidebarItemNode in snapshot.itemIdentifiers {
 			if let nodeSidebarItem = sidebarItemNode.node.representedObject as? SidebarItem, nodeSidebarItem.sidebarItemID == sidebarItem.sidebarItemID {
 				return true
@@ -2638,7 +2582,8 @@ private extension SceneCoordinator {
 	}
 
 	func clearTimelineIfNoLongerAvailable() {
-		if let feed = timelineFeed, !sidebarContains(feed) {
+		// Wireloom: only the Feeds tab’s timeline comes from its feeds list.
+		if role.isFeeds, let feed = timelineFeed, !sidebarContains(feed) {
 			selectFeed(nil, deselectArticle: true)
 		}
 	}
@@ -2763,86 +2708,30 @@ private extension SceneCoordinator {
 
 	}
 
-	func selectPrevUnreadFeedFetcher() {
-
-		let indexPath: IndexPath = {
-			if currentFeedIndexPath == nil {
-				return IndexPath(row: 0, section: 0)
-			} else {
-				return currentFeedIndexPath!
-			}
-		}()
-
-		// Increment or wrap around the IndexPath
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
-		let nextIndexPath: IndexPath = {
-			if indexPath.row - 1 < 0 {
-				if indexPath.section - 1 < 0 {
-					let lastSection = numberOfSections - 1
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[lastSection])
-					return IndexPath(row: count - 1, section: lastSection)
-				} else {
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[indexPath.section - 1])
-					return IndexPath(row: count - 1, section: indexPath.section - 1)
-				}
-			} else {
-				return IndexPath(row: indexPath.row - 1, section: indexPath.section)
-			}
-		}()
-
-		if selectPrevUnreadFeedFetcher(startingWith: nextIndexPath) {
+	/// Wireloom: walks the feeds list up from the timeline’s feed, going round from the bottom, to the first row
+	/// with unread articles that isn’t an expanded folder, and selects it. Feeds tab only.
+	func selectPrevUnreadFeed() {
+		let nodes = feedsListNodes
+		guard !nodes.isEmpty else {
 			return
 		}
-		let lastSection = numberOfSections - 1
-		let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[lastSection])
-		let maxIndexPath = IndexPath(row: count - 1, section: lastSection)
-		selectPrevUnreadFeedFetcher(startingWith: maxIndexPath)
-
+		let startIndex = (feedsListIndexOfTimelineFeed(in: nodes) ?? 0) - 1
+		for offset in 0..<nodes.count {
+			let index = ((startIndex - offset) % nodes.count + nodes.count) % nodes.count
+			if let sidebarItem = unreadSidebarItem(nodes[index]) {
+				selectFeed(sidebarItem, animations: [.scroll, .navigation])
+				return
+			}
+		}
 	}
 
-	@discardableResult
-	func selectPrevUnreadFeedFetcher(startingWith indexPath: IndexPath) -> Bool {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-
-		for i in (0...indexPath.section).reversed() {
-
-			let startingRow: Int = {
-				if indexPath.section == i {
-					return indexPath.row
-				} else {
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-					return count - 1
-				}
-			}()
-
-			guard startingRow >= 0 else {
-				continue
-			}
-
-			for j in (0...startingRow).reversed() {
-
-				let prevIndexPath = IndexPath(row: j, section: i)
-				guard let node = nodeFor(prevIndexPath), let unreadCountProvider = node.representedObject as? UnreadCountProvider else {
-					assertionFailure()
-					return true
-				}
-
-				if isExpanded(node) {
-					continue
-				}
-
-				if unreadCountProvider.unreadCount > 0 {
-					selectSidebarItem(indexPath: prevIndexPath, animations: [.scroll, .navigation])
-					return true
-				}
-
-			}
-
+	/// Wireloom: the row’s feed, folder or smart feed when it has unread articles and isn’t an expanded folder,
+	/// whose feeds are the rows below it.
+	func unreadSidebarItem(_ node: Node) -> SidebarItem? {
+		guard !isExpanded(node), let sidebarItem = node.representedObject as? SidebarItem, let unreadCountProvider = node.representedObject as? UnreadCountProvider, unreadCountProvider.unreadCount > 0 else {
+			return nil
 		}
-
-		return false
-
+		return sidebarItem
 	}
 
 	// MARK: Select Next Unread
@@ -2884,83 +2773,30 @@ private extension SceneCoordinator {
 	}
 
 	func selectNextUnreadFeed(completion: @escaping () -> Void) {
-		guard let indexPath = indexPathOfNextUnreadFeed() else {
+		guard let sidebarItem = nextUnreadFeedsListItem() else {
 			completion()
 			return
 		}
-		selectSidebarItem(indexPath: indexPath, animations: [.scroll, .navigation], deselectArticle: false) {
+		selectFeed(sidebarItem, animations: [.scroll, .navigation], deselectArticle: false) {
 			self.currentArticle = nil
 			completion()
 		}
 	}
 
-	/// Searches from the row after the current feed, then wraps around to the top.
-	func indexPathOfNextUnreadFeed() -> IndexPath? {
-
-		let indexPath: IndexPath = {
-			if currentFeedIndexPath == nil {
-				return IndexPath(row: -1, section: 0)
-			} else {
-				return currentFeedIndexPath!
-			}
-		}()
-
-		// Increment or wrap around the IndexPath
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
-		let nextIndexPath: IndexPath = {
-			let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[indexPath.section])
-			if indexPath.row + 1 >= count {
-				if indexPath.section + 1 >= numberOfSections {
-					return IndexPath(row: 0, section: 0)
-				} else {
-					return IndexPath(row: 0, section: indexPath.section + 1)
-				}
-			} else {
-				return IndexPath(row: indexPath.row + 1, section: indexPath.section)
-			}
-		}()
-
-		return indexPathOfUnreadFeed(startingWith: nextIndexPath) ?? indexPathOfUnreadFeed(startingWith: IndexPath(row: 0, section: 0))
-	}
-
-	func indexPathOfUnreadFeed(startingWith indexPath: IndexPath) -> IndexPath? {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
-
-		for i in indexPath.section..<numberOfSections {
-
-			let startingRow: Int = {
-				if indexPath.section == i {
-					return indexPath.row
-				} else {
-					return 0
-				}
-			}()
-
-			let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-			for j in startingRow..<count {
-
-				let nextIndexPath = IndexPath(row: j, section: i)
-				guard let node = nodeFor(nextIndexPath), let unreadCountProvider = node.representedObject as? UnreadCountProvider else {
-					assertionFailure()
-					return nil
-				}
-
-				if isExpanded(node) {
-					continue
-				}
-
-				if unreadCountProvider.unreadCount > 0 {
-					return nextIndexPath
-				}
-
-			}
-
+	/// Wireloom: walks the feeds list down from the row after the timeline’s feed, going round to the top, to the
+	/// first row with unread articles that isn’t an expanded folder. Feeds tab only.
+	func nextUnreadFeedsListItem() -> SidebarItem? {
+		let nodes = feedsListNodes
+		guard !nodes.isEmpty else {
+			return nil
 		}
-
+		let startIndex = (feedsListIndexOfTimelineFeed(in: nodes) ?? -1) + 1
+		for offset in 0..<nodes.count {
+			if let sidebarItem = unreadSidebarItem(nodes[(startIndex + offset) % nodes.count]) {
+				return sidebarItem
+			}
+		}
 		return nil
-
 	}
 
 	// MARK: Fetching Articles
@@ -3151,10 +2987,8 @@ private extension SceneCoordinator {
 			markExpanded(SmartFeedsController.shared)
 			rebuildBackingStores(initialLoad: true, completion: {
 				self.treeControllerDelegate.resetFilterExceptions()
-				if let indexPath = self.indexPathFor(smartFeed) {
-					self.selectSidebarItem(indexPath: indexPath) {
-						self.mainFeedCollectionViewController.focus()
-					}
+				self.selectFeed(smartFeed) {
+					self.mainFeedCollectionViewController?.focus()
 				}
 			})
 
@@ -3169,9 +3003,9 @@ private extension SceneCoordinator {
 			rebuildBackingStores(initialLoad: true, completion: {
 				self.treeControllerDelegate.resetFilterExceptions()
 
-				if let folderNode = self.findFolderNode(folderName: folderName, beginningAt: accountNode), let indexPath = self.indexPathFor(folderNode) {
-					self.selectSidebarItem(indexPath: indexPath) {
-						self.mainFeedCollectionViewController.focus()
+				if let folder = self.findFolderNode(folderName: folderName, beginningAt: accountNode)?.representedObject as? Folder {
+					self.selectFeed(folder) {
+						self.mainFeedCollectionViewController?.focus()
 					}
 				}
 			})
@@ -3184,7 +3018,7 @@ private extension SceneCoordinator {
 			}
 
 			self.discloseFeed(feed, initialLoad: true) {
-				self.mainFeedCollectionViewController.focus()
+				self.mainFeedCollectionViewController?.focus()
 			}
 		}
 	}
@@ -3287,11 +3121,11 @@ private extension SceneCoordinator {
 	}
 
 	func selectSidebarItemAndArticle(sidebarItemID: SidebarItemIdentifier, accountID: String, articleID: String) -> Bool {
-		guard let sidebarItemNode = nodeFor(sidebarItemID: sidebarItemID), let sidebarItemIndexPath = indexPathFor(sidebarItemNode) else {
+		guard let sidebarItem = nodeFor(sidebarItemID: sidebarItemID)?.representedObject as? SidebarItem else {
 			return false
 		}
 
-		selectSidebarItem(indexPath: sidebarItemIndexPath) {
+		selectFeed(sidebarItem) {
 			self.selectArticleInCurrentFeed(articleID, accountID: accountID)
 		}
 

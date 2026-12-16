@@ -15,16 +15,9 @@ import Account
 	private var filterExceptions = Set<SidebarItemIdentifier>()
 	var isReadFiltered = false
 
-	/// Wireloom: smart feeds left out of the tree. The iOS tab layout’s Feeds tab leaves out Stories and
-	/// Coverage Gaps, which have their own tabs. Empty on Mac and in the iOS classic layout.
+	/// Wireloom: smart feeds left out of the tree. The iOS Feeds tab leaves out Stories and
+	/// Coverage Gaps, which have their own tabs. Empty on Mac.
 	var excludedSmartFeedIDs = Set<SidebarItemIdentifier>()
-
-	/// Wireloom: when set, the tree is this one smart feed and no accounts: the list behind an iOS
-	/// Stories or Coverage Gaps tab. It is in the tree whether or not the sidebar shows it.
-	var onlySmartFeed: SidebarItem?
-
-	/// Wireloom: true for an empty tree: the list behind the iOS Search tab.
-	var isTreeEmpty = false
 
 	func addFilterException(_ feedID: SidebarItemIdentifier) {
 		filterExceptions.insert(feedID)
@@ -54,10 +47,6 @@ private extension SidebarTreeControllerDelegate {
 	func childNodesForRootNode(_ rootNode: Node) -> [Node]? {
 		var topLevelNodes = [Node]()
 
-		if isTreeEmpty {
-			return topLevelNodes
-		}
-
 		if !smartFeedsInTree().isEmpty {
 			let smartFeedsNode = rootNode.existingOrNewChildNode(with: SmartFeedsController.shared)
 			smartFeedsNode.canHaveChildNodes = true
@@ -65,18 +54,13 @@ private extension SidebarTreeControllerDelegate {
 			topLevelNodes.append(smartFeedsNode)
 		}
 
-		if onlySmartFeed == nil {
-			topLevelNodes.append(contentsOf: sortedAccountNodes(rootNode))
-		}
+		topLevelNodes.append(contentsOf: sortedAccountNodes(rootNode))
 
 		return topLevelNodes
 	}
 
-	/// Wireloom: the shown smart feeds, less the excluded ones; or only `onlySmartFeed`.
+	/// Wireloom: the shown smart feeds, less the excluded ones.
 	func smartFeedsInTree() -> [SidebarItem] {
-		if let onlySmartFeed {
-			return [onlySmartFeed]
-		}
 		let shownSmartFeeds = SmartFeedsController.shared.shownSmartFeeds
 		guard !excludedSmartFeedIDs.isEmpty else {
 			return shownSmartFeeds

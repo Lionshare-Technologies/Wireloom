@@ -21,6 +21,7 @@ Each promotion is a pull request merged with a merge commit, not a squash, so th
 
 ## What an Xcode Cloud workflow needs
 
+- **`ci_scripts/ci_post_clone.sh`** runs after the clone. It generates `SecretKey.swift` from its template (local builds do this in a scheme pre-action, which Xcode Cloud did not run before compiling) and writes the signing settings.
 - **Environment variable** `WIRELOOM_DEVELOPMENT_TEAM`, marked Secret: the Apple Developer Team ID. `ci_scripts/ci_post_clone.sh` writes it into the signing settings file that local builds keep outside the repository. It is never printed or committed.
 - **Start condition:** changes to the workflow's branch (`wireloom-beta` for TestFlight).
 - **Xcode version:** the one the owner tests with locally, if Xcode Cloud offers it; otherwise note the difference, because a newer SDK can change behaviour that was only tested with the older one.

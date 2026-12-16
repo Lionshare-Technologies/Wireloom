@@ -1,6 +1,8 @@
 #!/bin/sh
 
-# Xcode Cloud runs this after it clones the repository.
+# Xcode Cloud runs this after it clones the repository. It does two things:
+# generates the source files that are made from templates, and writes the
+# signing settings.
 #
 # Wireloom keeps its signing settings outside the repository, in
 # ../SharedXcodeSettings/DeveloperSettings.xcconfig (see
@@ -15,6 +17,13 @@
 set -eu
 
 repository="${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/.." && pwd)}"
+
+# Generate the source files that local builds generate in a scheme pre-action
+# (Modules/Secrets/Sources/Secrets/SecretKey.swift, from its .gyb template).
+# Xcode Cloud did not run that pre-action before compiling, so the archive
+# failed with "cannot find 'SecretKey' in scope".
+echo "ci_post_clone: generating source files from templates."
+PROJECT_DIR="$repository" "$repository/buildscripts/updateSecrets.sh"
 settings_directory="$repository/../SharedXcodeSettings"
 settings_file="$settings_directory/DeveloperSettings.xcconfig"
 

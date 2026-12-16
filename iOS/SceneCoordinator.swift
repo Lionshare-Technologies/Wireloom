@@ -1395,6 +1395,11 @@ struct SidebarItemNode: Hashable, Sendable {
 		if handOffToFeeds({ $0.selectPrevFeed() }) {
 			return
 		}
+		if isFeedsListOnTop {
+			// Wireloom: on the feeds list the keyboard moves its selection; Right Arrow or Return opens it.
+			moveFeedsListSelection(by: -1)
+			return
+		}
 		if let sidebarItem = prevFeedsListItem {
 			selectFeed(sidebarItem, animations: [.navigation, .scroll])
 		}
@@ -1402,6 +1407,10 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	func selectNextFeed() {
 		if handOffToFeeds({ $0.selectNextFeed() }) {
+			return
+		}
+		if isFeedsListOnTop {
+			moveFeedsListSelection(by: 1)
 			return
 		}
 		if let sidebarItem = nextFeedsListItem {
@@ -1631,12 +1640,21 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func selectPrevArticle() {
+		if !wantsArticleCover {
+			// Wireloom: in the list the keyboard moves its selection; Right Arrow or Return opens the article.
+			moveTimelineSelection(by: -1)
+			return
+		}
 		if let article = prevArticle {
 			selectArticle(article, animations: [.navigation, .scroll])
 		}
 	}
 
 	func selectNextArticle() {
+		if !wantsArticleCover {
+			moveTimelineSelection(by: 1)
+			return
+		}
 		if let article = nextArticle {
 			selectArticle(article, animations: [.navigation, .scroll])
 		}
@@ -2107,47 +2125,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		listView.setContentOffset(topOffset, animated: true)
 	}
 
-	/// Keyboard: back to the feeds list (Feeds tab only), then focus it.
-	func navigateToFeeds() {
-		// Wireloom: outside the Feeds tab the timeline is the first screen, already on the left.
-		guard role.isFeeds, !isNavigationDisabled else {
-			return
-		}
-		popToRoot()
-		focusWhenTransitionCompletes { [weak self] in
-			self?.mainFeedCollectionViewController?.focus()
-		}
-	}
-
-	/// Keyboard: the timeline, then focus it.
-	func navigateToTimeline() {
-		guard !isNavigationDisabled else {
-			return
-		}
-		showTimeline(animated: true)
-		focusWhenTransitionCompletes { [weak self] in
-			self?.mainTimelineViewController?.focus()
-		}
-	}
-
-	func navigateToDetail() {
-		// If nothing is selected, open the first article so right-arrow reveals the article.
-		// selectArticle pushes the article itself.
-		if currentArticle == nil {
-			guard articles.count > 0 else {
-				return
-			}
-			selectArticle(articles[0])
-		}
-		guard !isNavigationDisabled else {
-			return
-		}
-		showArticle(animated: true)
-		focusWhenTransitionCompletes { [weak self] in
-			self?.articleViewController?.focus()
-		}
-	}
-
 	// Widget deep links have no account ID, so a nil accountID matches any account.
 	func selectArticleInCurrentFeed(_ articleID: String, accountID: String?) {
 		if let article = self.articles.first(where: { $0.articleID == articleID && (accountID == nil || $0.accountID == accountID) }) {
@@ -2185,6 +2162,119 @@ struct SidebarItemNode: Hashable, Sendable {
 		presentedController.dismiss(animated: true, completion: nil)
 	}
 
+}
+
+// MARK: Keyboard (Wireloom)
+
+/// A hardware keyboard on iPhone and iPad (Technotes/iOSNavigation.md, "Keyboard"). In a list, Up and Down Arrow
+/// move the list’s selection without opening it, and Right Arrow and Return open the selected row: the feeds list
+/// pushes the feed’s articles, an article list presents the article cover. In a feed’s articles in the Feeds tab,
+/// Left Arrow goes back to the feeds list. In the cover, Left Arrow and Escape close it (`closeArticle(by:)`).
+/// Each command is offered only where it does something (`canNavigateTo…`, ListKeyboardValidation.swift), and
+/// focus goes to the screen then on top.
+extension SceneCoordinator {
+
+	/// Left Arrow in a timeline: only a feed’s articles in the Feeds tab have a screen to go back to.
+	var canNavigateToFeeds: Bool {
+		role.isFeeds && !isNavigationDisabled && wantsInStack(mainTimelineViewController) && !wantsArticleCover
+	}
+
+	/// Right Arrow, Return and Tab in the feeds list: it is on top and has rows.
+	var canNavigateToTimeline: Bool {
+		!isNavigationDisabled && isFeedsListOnTop && !feedsListNodes.isEmpty
+	}
+
+	/// Right Arrow and Return in a timeline: it has articles.
+	var canNavigateToDetail: Bool {
+		!isNavigationDisabled && !articles.isEmpty
+	}
+
+	/// Left Arrow in a feed’s articles: back to the feeds list, then focus it.
+	func navigateToFeeds() {
+		guard canNavigateToFeeds else {
+			return
+		}
+		popToRoot()
+		focusWhenTransitionCompletes { [weak self] in
+			self?.mainFeedCollectionViewController?.focus()
+		}
+	}
+
+	/// Right Arrow, Return and Tab in the feeds list: pushes the selected row’s articles (the first row’s when none
+	/// is selected), then focuses them. A row that has no articles list (none on iOS today) does nothing.
+	func navigateToTimeline() {
+		guard canNavigateToTimeline, let mainFeedCollectionViewController, mainFeedCollectionViewController.isViewLoaded else {
+			return
+		}
+		let collectionView = mainFeedCollectionViewController.collectionView
+		let indexPath = collectionView?.indexPathsForSelectedItems?.first ?? feedsListNodes.first.flatMap { indexPathFor($0) }
+		guard let indexPath, let sidebarItem = nodeFor(indexPath)?.representedObject as? SidebarItem else {
+			return
+		}
+		selectFeed(sidebarItem, animations: [.navigation, .scroll])
+		focusWhenTransitionCompletes { [weak self] in
+			self?.mainTimelineViewController?.focus()
+		}
+	}
+
+	/// Right Arrow and Return in a timeline: presents the cover with the selected row’s article (the current
+	/// article’s, else the first row’s, when none is selected). The cover focuses the article when it appears.
+	func navigateToDetail() {
+		guard canNavigateToDetail else {
+			return
+		}
+		let selectedRow = mainTimelineViewController?.collectionView?.indexPathsForSelectedItems?.first?.item
+		let row = selectedRow.flatMap { $0 < articles.count ? $0 : nil } ?? currentArticleRow ?? 0
+		selectArticle(articles[row], animations: [.scroll, .select, .navigation])
+	}
+}
+
+private extension SceneCoordinator {
+
+	/// The Feeds tab with its feeds list on top: no feed’s articles pushed or about to be.
+	var isFeedsListOnTop: Bool {
+		role.isFeeds && !wantsInStack(mainTimelineViewController)
+	}
+
+	/// Up and Down Arrow on the feeds list: the row above or below the selected one, or the first or last row
+	/// when none is selected. Only the list’s selection moves.
+	func moveFeedsListSelection(by offset: Int) {
+		guard let mainFeedCollectionViewController, mainFeedCollectionViewController.isViewLoaded, let collectionView = mainFeedCollectionViewController.collectionView else {
+			return
+		}
+		let nodes = feedsListNodes
+		guard !nodes.isEmpty else {
+			return
+		}
+		let selectedIndex = collectionView.indexPathsForSelectedItems?.first.flatMap { nodeFor($0) }.flatMap { selectedNode in
+			nodes.firstIndex { $0 === selectedNode }
+		}
+		let index: Int
+		if let selectedIndex {
+			index = min(max(selectedIndex + offset, 0), nodes.count - 1)
+		} else {
+			index = offset > 0 ? 0 : nodes.count - 1
+		}
+		guard let indexPath = indexPathFor(nodes[index]) else {
+			return
+		}
+		collectionView.selectItemAndScrollIfNotVisible(at: indexPath, animations: [.scroll])
+	}
+
+	/// Up and Down Arrow in a timeline while its article cover is down: the row above or below the selected one,
+	/// or the first or last row when none is selected. Only the list’s selection moves; nothing is marked read.
+	func moveTimelineSelection(by offset: Int) {
+		guard let mainTimelineViewController, mainTimelineViewController.isViewLoaded, let collectionView = mainTimelineViewController.collectionView, !articles.isEmpty else {
+			return
+		}
+		let row: Int
+		if let selectedRow = collectionView.indexPathsForSelectedItems?.first?.item {
+			row = min(max(selectedRow + offset, 0), articles.count - 1)
+		} else {
+			row = offset > 0 ? 0 : articles.count - 1
+		}
+		collectionView.selectItemAndScrollIfNotVisible(at: IndexPath(item: row, section: 0), animations: [.scroll])
+	}
 }
 
 // MARK: Closing Screens (Wireloom)

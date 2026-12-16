@@ -13,7 +13,7 @@ final class MainTabBarController: UITabBarController {
 
 	weak var router: SceneRouter?
 
-	/// The article view hides the status bar in full screen, through its split view controller.
+	/// The article view hides the status bar in full screen, through its tab’s navigation controller.
 	override var childForStatusBarHidden: UIViewController? {
 		selectedViewController
 	}

@@ -115,6 +115,7 @@ final class ArticleViewController: UIViewController {
 						} else {
 							self.pageViewController.setViewControllers([controller], direction: .forward, animated: false, completion: nil)
 							self.syncArticleExtractorButtonState()
+							self.updateContentScrollView()
 						}
 					}
 				}
@@ -321,14 +322,15 @@ final class ArticleViewController: UIViewController {
 			showCoverageGap(from: nil, in: nil)
 		}
 		// Scoped to the article screen — restored in viewDidDisappear.
-		if let parentNavController = navigationController?.parent as? UINavigationController,
-			let gestureRecognizer = parentNavController.interactivePopGestureRecognizer {
+		// Wireloom: the article is pushed directly onto its tab’s navigation controller.
+		if let navigationController, let gestureRecognizer = navigationController.interactivePopGestureRecognizer {
 			if gestureRecognizer.delegate !== poppableDelegate {
 				originalPopGestureRecognizerDelegate = gestureRecognizer.delegate
 			}
-			poppableDelegate.navigationController = parentNavController
+			poppableDelegate.navigationController = navigationController
 			gestureRecognizer.delegate = poppableDelegate
 		}
+		updateContentScrollView()
 	}
 
 	override func viewWillDisappear(_ animated: Bool) {
@@ -341,6 +343,10 @@ final class ArticleViewController: UIViewController {
 	override func viewDidDisappear(_ animated: Bool) {
 		super.viewDidDisappear(animated)
 		restoreOriginalPopGestureRecognizerDelegate()
+		if isMovingFromParent {
+			// Wireloom: popped off its tab’s stack.
+			coordinator?.articleWasClosed()
+		}
 	}
 
 	override func viewSafeAreaInsetsDidChange() {
@@ -349,6 +355,11 @@ final class ArticleViewController: UIViewController {
 	}
 
 	func updateUI() {
+		// Wireloom: the coordinator can set the article before the article is pushed and its outlets exist.
+		// viewDidLoad calls this again.
+		guard isViewLoaded else {
+			return
+		}
 
 		guard let article = article else {
 			articleExtractorButton.isEnabled = false
@@ -621,6 +632,13 @@ extension ArticleViewController: WebViewControllerDelegate {
 		syncArticleExtractorButtonState()
 	}
 
+	func webViewControllerDidInstallWebView(_ webViewController: WebViewController) {
+		guard webViewController === currentWebViewController else {
+			return
+		}
+		updateContentScrollView()
+	}
+
 }
 
 // MARK: UIPageViewControllerDataSource
@@ -668,6 +686,7 @@ extension ArticleViewController: UIPageViewControllerDelegate {
 				} else {
 					self.pageViewController.setViewControllers([pending], direction: .forward, animated: false, completion: nil)
 					self.syncArticleExtractorButtonState()
+					self.updateContentScrollView()
 				}
 			}
 		}
@@ -675,6 +694,7 @@ extension ArticleViewController: UIPageViewControllerDelegate {
 		syncArticleExtractorButtonState()
 
 		guard finished, completed else { return }
+		updateContentScrollView()
 		guard let article = currentWebViewController?.article else { return }
 
 		coordinator.selectArticle(article, animations: [.select, .scroll, .navigation])
@@ -783,6 +803,16 @@ private extension ArticleViewController {
 		}
 		#endif
 		return false
+	}
+
+	/// Wireloom: on iOS 26 the tab bar minimises as the article’s page scrolls down (`tabBarMinimizeBehavior`).
+	/// The bars are told which scroll view is the page’s, since the article’s view holds a page view controller
+	/// of web views. The one place this is set: called whenever the page shown changes.
+	func updateContentScrollView() {
+		guard #available(iOS 26.0, *), isViewLoaded else {
+			return
+		}
+		setContentScrollView(currentWebViewController?.scrollView, for: .bottom)
 	}
 
 	func syncArticleExtractorButtonState() {

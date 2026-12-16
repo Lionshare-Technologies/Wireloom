@@ -17,23 +17,23 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 	/// Wireloom: the tabs. `coordinator` is the Feeds tab’s.
 	private var router: SceneRouter?
 
+	/// Wireloom: every tab’s coordinator made so far.
+	var coordinators: [SceneCoordinator] {
+		router?.allCoordinators ?? []
+	}
+
 	// UIWindowScene delegate
 
+	/// Wireloom: the window is made here, not from a storyboard (Technotes/iOSNavigation.md).
 	func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-
-		window!.tintColor = Assets.Colors.primaryAccent
-
-		let rootViewController = window!.rootViewController as! RootSplitViewController
-		rootViewController.presentsWithGesture = true
-		rootViewController.showsSecondaryOnlyButton = true
-		rootViewController.preferredDisplayMode = UISplitViewController.DisplayMode(rawValue: AppDefaults.splitViewPreferredDisplayMode) ?? .oneBesideSecondary
-
-		// On first run, show all three columns so the sidebar is visible.
-		if AppDefaults.isFirstRun {
-			rootViewController.preferredDisplayMode = .twoBesideSecondary
+		guard let windowScene = scene as? UIWindowScene else {
+			return
 		}
+		let window = UIWindow(windowScene: windowScene)
+		window.tintColor = Assets.Colors.primaryAccent
+		self.window = window
 
-		connectTabs(feedsSplitViewController: rootViewController, connectionOptions: connectionOptions)
+		connectTabs(in: window, connectionOptions: connectionOptions)
 	}
 
 	func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
@@ -86,9 +86,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 private extension SceneDelegate {
 
-	/// Wireloom: the storyboard’s split view becomes the Feeds tab.
-	func connectTabs(feedsSplitViewController: RootSplitViewController, connectionOptions: UIScene.ConnectionOptions) {
-		let router = SceneRouter(feedsSplitViewController: feedsSplitViewController)
+	/// Wireloom: the tab bar controller becomes the window’s root.
+	func connectTabs(in window: UIWindow, connectionOptions: UIScene.ConnectionOptions) {
+		let router = SceneRouter()
 		self.router = router
 		coordinator = router.feedsCoordinator
 
@@ -99,9 +99,8 @@ private extension SceneDelegate {
 			connectionOptions.shortcutItem != nil ||
 			!connectionOptions.userActivities.isEmpty
 
-		if let window {
-			router.start(in: window, restoresFeedsSelection: !hasPendingExternalAction)
-		}
+		router.start(in: window, restoresFeedsSelection: !hasPendingExternalAction)
+		window.makeKeyAndVisible()
 
 		updateUserInterfaceStyle()
 

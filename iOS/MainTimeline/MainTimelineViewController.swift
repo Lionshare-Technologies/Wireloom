@@ -53,12 +53,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private var swipedArticleID: String?
 	private lazy var feedTapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(showFeedInspector(_:)))
 	private lazy var filterButton = UIBarButtonItem(image: Assets.Images.filter, style: .plain, target: self, action: #selector(toggleFilter(_:)))
-	private lazy var nextUnreadButton = UIBarButtonItem(image: Assets.Images.nextUnread, style: .plain, target: self, action: #selector(nextUnread(_:)))
-	private let refreshProgressView = RefreshProgressView(frame: .zero)
-	private lazy var refreshBarItem = UIBarButtonItem(customView: refreshProgressView)
-	private var isToolbarProgressViewShowing = false
-	/// Wireloom: the toolbar’s items, put back when the width becomes regular in the tab layout.
-	private var toolbarItemsAtRegularWidth: [UIBarButtonItem]?
 	/// Wireloom: Your Feeds by Side, leading in the Coverage Gaps tab’s navigation bar (design 5.3).
 	private lazy var feedsBySideButton: UIBarButtonItem = {
 		let image = UIImage(systemName: CoverageGapStrings.badgeSymbolName)
@@ -118,21 +112,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	private var isTimelineUnreadAvailable: Bool {
 		assert(coordinator != nil)
 		return coordinator?.isTimelineUnreadAvailable ?? false
-	}
-
-	private var isRootSplitCollapsed: Bool {
-		assert(coordinator != nil)
-		return coordinator?.isRootSplitCollapsed ?? false
-	}
-
-	private func isSidebarHidden(for displayMode: UISplitViewController.DisplayMode? = nil) -> Bool {
-		if isRootSplitCollapsed {
-			return true
-		}
-		let mode = displayMode ?? splitViewController?.displayMode ?? .automatic
-		// Sidebar is hidden only in these specific modes
-		let sidebarHidden = mode == .secondaryOnly || mode == .oneBesideSecondary || mode == .oneOverSecondary
-		return sidebarHidden
 	}
 
 	private var articles: ArticleArray? {
@@ -259,19 +238,14 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		collectionView?.refreshControl?.addTarget(self, action: #selector(refreshAccounts(_:)), for: .valueChanged)
 
 		configureToolbar()
-		// Wireloom: rotation on a large iPhone, or resizing on iPad, can change where the toolbar’s controls go.
-		registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (self: Self, _) in
-			self.updateToolbarPlacement()
-		}
 		resetUI(resetScroll: true)
 
 		applyChanges(animated: false)
 
 		// Disable swipe back on iPad Mice
-		guard let gesture = self.navigationController?.interactivePopGestureRecognizer as? UIPanGestureRecognizer else {
-			return
+		if let gesture = self.navigationController?.interactivePopGestureRecognizer as? UIPanGestureRecognizer {
+			gesture.allowedScrollTypesMask = []
 		}
-		gesture.allowedScrollTypesMask = []
 
 		navigationItem.title = nil // Don’t let "Timeline" accidentally show
 		if usesLargeTitle {
@@ -290,8 +264,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
-		updateToolbarProgressView()
-		coordinator?.timelineDidLayout()
 		if let collectionView {
 			coverageGapsTipPresenter.layout(in: collectionView)
 		}
@@ -301,7 +273,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		Self.logger.debug("MainTimelineViewController: viewWillAppear")
 
 		super.viewWillAppear(animated)
-		// Wireloom: at compact width the toolbar’s controls are in the navigation bar.
+		// Wireloom: the toolbar’s controls are in the navigation bar.
 		updateToolbarPlacement()
 
 		// If the nav bar is hidden, fade it in to avoid it showing stuff as it is getting laid out
@@ -319,7 +291,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 		updateNavigationBarTitle(coordinator?.timelineFeed?.nameForDisplay ?? "")
 		coordinator?.updateNavigationBarSubtitles(nil)
-		updateToolbarProgressView()
 
 		// Articles can change while this view is off screen, so always show what the model holds.
 		applyChanges(animated: false)
@@ -339,7 +310,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		// Deselect only when returning from article navigation, and not while
 		// another article push is in flight.
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5417>
-		if let coordinator, coordinator.isRootSplitCollapsed,
+		if let coordinator,
 		   didPushArticleViewController,
 		   !coordinator.isArticleViewControllerPending {
 			didPushArticleViewController = false
@@ -351,6 +322,10 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	override func viewDidDisappear(_ animated: Bool) {
 		super.viewDidDisappear(animated)
 		stopTrackingRowsShown()
+		if isMovingFromParent {
+			// Wireloom: popped off the Feeds tab’s stack.
+			coordinator?.timelineWasClosed()
+		}
 	}
 
 	func deselectIfNecessary() {
@@ -359,7 +334,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		guard traitCollection.userInterfaceIdiom == .phone else {
 			return
 		}
-		guard let coordinator, coordinator.isRootSplitCollapsed else {
+		guard let coordinator else {
 			return
 		}
 
@@ -884,75 +859,6 @@ extension MainTimelineViewController: UICollectionViewDelegate {
 
 }
 
-// MARK: - Toolbar Progress View
-
-extension MainTimelineViewController {
-
-	func updateToolbarProgressView(for displayMode: UISplitViewController.DisplayMode? = nil) {
-		if #available(iOS 26, *) {
-			return
-		}
-
-		isToolbarProgressViewShowing = isSidebarHidden(for: displayMode)
-		rebuildToolbarItems()
-	}
-}
-
-// MARK: - Split View State
-
-extension MainTimelineViewController {
-
-	/// The selection style — full-bleed gray when collapsed, rounded accent when
-	/// expanded — depends on the split view state, so visible cells need a refresh
-	/// when it changes.
-	func splitViewStateDidChange() {
-		updateVisibleCellConfigurations()
-		updateToolbarPlacement() // Wireloom: collapsing or expanding follows a change of width
-	}
-
-	/// Showing or hiding the sidebar changes the timeline’s leading inset, so the list layout
-	/// goes back to estimated heights for rows that aren’t on screen. The content offset stays
-	/// the same, so a long timeline jumps. Keep the selected row, or else the top visible row,
-	/// where it was.
-	func preserveScrollPosition(alongside transitionCoordinator: UIViewControllerTransitionCoordinator?) {
-		guard isViewLoaded, let collectionView, let dataSource else {
-			return
-		}
-		let visibleBounds = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
-		let indexPaths = (collectionView.indexPathsForSelectedItems ?? []) + collectionView.indexPathsForVisibleItems.sorted()
-		guard let indexPath = indexPaths.first(where: { collectionView.layoutAttributesForItem(at: $0)?.frame.intersects(visibleBounds) == true }),
-			  let article = dataSource.itemIdentifier(for: indexPath),
-			  let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else {
-			return
-		}
-		let distanceFromTop = frame.minY - visibleBounds.minY
-		if let transitionCoordinator {
-			transitionCoordinator.animate(alongsideTransition: { [weak self] _ in
-				self?.scrollArticle(article, toDistanceFromTop: distanceFromTop)
-			}, completion: { [weak self] _ in
-				self?.scrollArticle(article, toDistanceFromTop: distanceFromTop)
-			})
-		} else {
-			DispatchQueue.main.async { [weak self] in
-				self?.scrollArticle(article, toDistanceFromTop: distanceFromTop)
-			}
-		}
-	}
-
-	private func scrollArticle(_ article: Article, toDistanceFromTop distanceFromTop: CGFloat) {
-		guard let collectionView, let indexPath = dataSource?.indexPath(for: article) else {
-			return
-		}
-		collectionView.layoutIfNeeded()
-		guard let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else {
-			return
-		}
-		let insets = collectionView.adjustedContentInset
-		let maxOffsetY = max(-insets.top, collectionView.contentSize.height + insets.bottom - collectionView.bounds.height)
-		collectionView.contentOffset.y = min(max(frame.minY - distanceFromTop - insets.top, -insets.top), maxOffsetY)
-	}
-}
-
 // MARK: Private API
 private extension MainTimelineViewController {
 
@@ -1274,72 +1180,32 @@ private extension MainTimelineViewController {
 		coordinator?.searchArticles(searchString, searchScope)
 	}
 
+	/// Wireloom: the timeline has no bottom toolbar, at any width: Mark All as Read and the filter are in the
+	/// navigation bar, and Next Unread is in the article’s toolbar and on the keyboard. A bar button item can be
+	/// in one bar only, so the storyboard’s toolbar items are removed before Mark All as Read joins the navigation bar.
 	func configureToolbar() {
 		markAllAsReadButton?.image = Assets.Images.markAllAsRead
-		if traitCollection.userInterfaceIdiom == .phone {
-			if #available(iOS 26, *) {
-				if let markAllAsRead = toolbarItems?.first {
-					if navigationItem.searchController == nil {
-						// Wireloom: only the Search tab has a search field.
-						toolbarItems = [markAllAsRead, .flexibleSpace(), nextUnreadButton]
-					} else {
-						toolbarItems = [
-							markAllAsRead,
-							.flexibleSpace(),
-							navigationItem.searchBarPlacementBarButtonItem,
-							.flexibleSpace(),
-							nextUnreadButton
-						]
-					}
-				}
-			} else {
-				// Remove storyboard placeholder flex spaces so rebuildToolbarItems starts clean.
-				if let markAllAsRead = toolbarItems?.first {
-					toolbarItems = [markAllAsRead]
-				}
-			}
-		}
-		toolbarItemsAtRegularWidth = toolbarItems
+		setToolbarItems(nil, animated: false)
 		updateToolbarPlacement()
-		updateToolbarProgressView()
 	}
 
-	/// Wireloom: at compact width the toolbar is hidden and Mark All as Read is in the navigation bar.
-	/// A bar button item can be in one bar only, so it leaves one bar before joining the other.
+	/// Wireloom: the navigation bar’s items, and no toolbar while the timeline is on top of its stack.
 	func updateToolbarPlacement() {
 		guard isViewLoaded else {
 			return
 		}
-		let hidesToolbar = SceneRouter.hidesTimelineToolbar(in: splitViewController)
-		if hidesToolbar {
-			if toolbarItems != nil {
-				setToolbarItems(nil, animated: false)
-			}
-			updateNavigationBarTrailingItems()
-		} else {
-			updateNavigationBarTrailingItems()
-			if toolbarItems == nil {
-				setToolbarItems(toolbarItemsAtRegularWidth, animated: false)
-			}
-			if #unavailable(iOS 26) {
-				rebuildToolbarItems()
-			}
-		}
-		if let navigationController, navigationController.topViewController === self, navigationController.isToolbarHidden != hidesToolbar {
-			navigationController.setToolbarHidden(hidesToolbar, animated: false)
+		updateNavigationBarTrailingItems()
+		if let navigationController, navigationController.topViewController === self, !navigationController.isToolbarHidden {
+			navigationController.setToolbarHidden(true, animated: false)
 		}
 	}
 
-	/// The filter at the trailing end, with Mark All as Read beyond it while the toolbar is hidden.
+	/// Mark All as Read at the trailing end, with the filter to its left when the timeline can filter.
 	private func updateNavigationBarTrailingItems() {
 		updateNavigationBarLeadingItem()
 		let shouldShowFilterButton = coordinator?.shouldShowFilterButton() ?? false
-		if SceneRouter.hidesTimelineToolbar(in: splitViewController) {
-			let trailingItems: [UIBarButtonItem?] = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
-			navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
-		} else {
-			navigationItem.rightBarButtonItem = shouldShowFilterButton ? filterButton : nil
-		}
+		let trailingItems: [UIBarButtonItem?] = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
+		navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
 	}
 
 	/// Wireloom: the Coverage Gaps tab’s list has Your Feeds by Side as its one leading item,
@@ -1385,30 +1251,6 @@ private extension MainTimelineViewController {
 
 	func updateToolbar() {
 		markAllAsReadButton?.isEnabled = isTimelineUnreadAvailable
-		nextUnreadButton.isEnabled = coordinator?.isNextUnreadAvailable ?? false
-		if #unavailable(iOS 26) {
-			rebuildToolbarItems()
-		}
-	}
-
-	/// Rebuilds toolbar items from scratch based on current state.
-	private func rebuildToolbarItems() {
-		guard !SceneRouter.hidesTimelineToolbar(in: splitViewController), let markAllAsReadButton else {
-			return
-		}
-
-		var items = [UIBarButtonItem]()
-		items.append(markAllAsReadButton)
-
-		if isToolbarProgressViewShowing {
-			items.append(.flexibleSpace())
-			items.append(refreshBarItem)
-		}
-
-		items.append(.flexibleSpace())
-		items.append(nextUnreadButton)
-
-		setToolbarItems(items, animated: false)
 	}
 
 	func applyChanges(animated: Bool, completion: (() -> Void)? = nil) {

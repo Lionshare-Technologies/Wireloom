@@ -2,13 +2,12 @@
 //  SceneRouter.swift
 //  Wireloom
 //
-//  The tab layout (Technotes/iOSTabBarWiring.md). The router owns the tab bar
-//  controller and a SceneCoordinator for each article tab, creates tabs the
-//  first time they are needed, and sends URLs, shortcuts, notifications and
-//  Handoff to the right tab.
+//  The tabs (Technotes/iOSNavigation.md). The router owns the tab bar
+//  controller and a SceneCoordinator for each article tab, each with its
+//  tab’s navigation controller, creates tabs the first time they are needed,
+//  and sends URLs, shortcuts, notifications and Handoff to the right tab.
 //
-//  It never drives a coordinator whose split view isn’t on screen: it selects
-//  the tab, then acts once that tab’s split view is in the window.
+//  It acts on a tab once that tab’s navigation controller is in the window.
 //
 
 import UIKit
@@ -16,18 +15,6 @@ import UserNotifications
 import Account
 
 @MainActor final class SceneRouter: NSObject {
-
-	/// At compact width (iPhone, iPad Slide Over or a narrow split) the timeline’s bottom
-	/// toolbar is hidden, so two bars never stack above the tab bar; Mark All as Read and the filter are in
-	/// the navigation bar. The Stories, Coverage Gaps and Search lists (two columns) have them there at every
-	/// width, as in design frame 4g. The Feeds tab’s timeline keeps its toolbar at regular width. Pass the
-	/// split view the timeline is in: it has the scene’s size class, which its columns don’t.
-	static func hidesTimelineToolbar(in splitViewController: UISplitViewController?) -> Bool {
-		guard let splitViewController else {
-			return false
-		}
-		return splitViewController.style == .doubleColumn || splitViewController.traitCollection.horizontalSizeClass == .compact
-	}
 
 	/// In tab order.
 	enum Tab: String {
@@ -40,22 +27,17 @@ import Account
 	let tabBarController = MainTabBarController()
 	private var isHandlingReselection = false
 
-	/// The Feeds tab’s coordinator: the storyboard’s split view, as in the classic layout.
+	/// The Feeds tab’s coordinator, created at launch.
 	/// It is the only coordinator that restores and saves state.
 	let feedsCoordinator: SceneCoordinator
 
-	private let feedsSplitViewController: RootSplitViewController
 	private var tabs = [Tab: UITab]()
 
 	/// iPad: the Feeds group under the tabs in the tab sidebar (`FeedsSidebarGroup`). Nil on iPhone.
 	private var feedsSidebarGroup: FeedsSidebarGroup?
 
 	/// Stories, Coverage Gaps and Search: created the first time their tab is needed.
-	private struct ArticleTab {
-		let splitViewController: RootSplitViewController
-		let coordinator: SceneCoordinator
-	}
-	private var articleTabs = [Tab: ArticleTab]()
+	private var articleTabCoordinators = [Tab: SceneCoordinator]()
 
 	/// One for every coordinator. Only the Feeds coordinator restores and saves it.
 	private let hidingReadArticlesState: HidingReadArticlesState
@@ -73,15 +55,12 @@ import Account
 	private static let pendingActionAttempts = 50
 	private static let pendingActionRetryInterval: TimeInterval = 0.1
 
-	init(feedsSplitViewController: RootSplitViewController) {
+	override init() {
 		let sharedHidingReadArticlesState = HidingReadArticlesState()
 		self.hidingReadArticlesState = sharedHidingReadArticlesState
-		self.feedsSplitViewController = feedsSplitViewController
-		self.feedsCoordinator = SceneCoordinator(rootSplitViewController: feedsSplitViewController, role: .feeds, hidingReadArticlesState: sharedHidingReadArticlesState)
+		self.feedsCoordinator = SceneCoordinator(role: .feeds, hidingReadArticlesState: sharedHidingReadArticlesState)
 		super.init()
 
-		feedsSplitViewController.coordinator = feedsCoordinator
-		feedsSplitViewController.delegate = feedsCoordinator
 		feedsCoordinator.router = self
 
 		tabBarController.router = self
@@ -135,6 +114,11 @@ import Account
 		}
 	}
 
+	/// Every tab’s coordinator made so far.
+	var allCoordinators: [SceneCoordinator] {
+		[feedsCoordinator] + articleTabCoordinators.values
+	}
+
 	/// The coordinator for sheets and alerts that aren’t about a tab: the one on screen, else Feeds’.
 	var presentingCoordinator: SceneCoordinator {
 		visibleCoordinator ?? feedsCoordinator
@@ -142,8 +126,9 @@ import Account
 
 	// MARK: - Tabs
 
-	/// The reader chose the tab that is already showing: back to its first screen, or, already there, to the
-	/// top of its list. UIKit can report this twice for one tap (before and after), so the second is ignored.
+	/// The reader chose the tab that is already showing. Below its first screen UIKit pops the tab’s navigation
+	/// controller to it; on the first screen the list scrolls to the top. UIKit can report this twice for one tap
+	/// (before and after the pop), so the second is ignored: one tap never both pops and scrolls.
 	func userDidReselect(_ uiTab: UITab) {
 		guard !isHandlingReselection, let tab = tab(for: uiTab), let coordinator = onScreenCoordinator(for: tab) else {
 			return
@@ -152,13 +137,15 @@ import Account
 		DispatchQueue.main.async { [weak self] in
 			self?.isHandlingReselection = false
 		}
-		coordinator.returnToFirstScreenOrScrollToTop()
+		NavigationLog.log("tab reselected: \(tab.rawValue), depth \(coordinator.navigationController.viewControllers.count)")
+		coordinator.scrollRootListToTopIfShown()
 	}
 
 	func userDidSelect(_ uiTab: UITab) {
 		guard let tab = tab(for: uiTab) else {
 			return
 		}
+		NavigationLog.log("tab selected: \(tab.rawValue)")
 		switch tab {
 		case .search:
 			// The search field is ready to type in, unless the tab still shows the last search.
@@ -192,9 +179,9 @@ import Account
 		return false
 	}
 
-	/// A tab’s split view is on screen. A tab’s first appearance doesn’t depend on a pending action
-	/// running in time, however long launch takes.
-	func splitViewControllerDidAppear(_ coordinator: SceneCoordinator) {
+	/// A tab’s navigation controller is on screen (`TabNavigationController.viewDidAppear`). A tab’s first
+	/// appearance doesn’t depend on a pending action running in time, however long launch takes.
+	func tabDidAppear(_ coordinator: SceneCoordinator) {
 		prepareForFirstAppearance(coordinator)
 	}
 
@@ -205,7 +192,7 @@ import Account
 		}
 	}
 
-	/// Selects the tab, then runs `action` once the tab’s split view is on screen.
+	/// Selects the tab, then runs `action` once the tab’s navigation controller is on screen.
 	/// A hidden Stories or Coverage Gaps tab gives way to Feeds; callers that care check `isVisible` first.
 	func show(_ requestedTab: Tab, then action: @escaping (SceneCoordinator) -> Void) {
 		let tab = isVisible(requestedTab) ? requestedTab : .feeds
@@ -256,7 +243,7 @@ import Account
 		}
 	}
 
-	/// The same links as the classic layout’s `SceneDelegate.scene(_:openURLContexts:)`, each sent to its tab.
+	/// Links opened in the app, each sent to its tab.
 	func open(_ urlContexts: Set<UIOpenURLContext>) {
 		guard let url = urlContexts.first?.url else {
 			return
@@ -297,7 +284,7 @@ import Account
 		}
 
 		// Wireloom: the Top Stories widget, in the Stories tab. With that tab hidden, the Feeds tab
-		// opens the article in its own feed, as the classic layout does when Stories is hidden.
+		// opens the article in its own feed.
 		if urlString.contains(WidgetDeepLink.stories.url.absoluteString) {
 			show(isVisible(.stories) ? .stories : .feeds) { coordinator in
 				coordinator.handleTopStoriesWidgetLink(url)
@@ -352,7 +339,7 @@ private extension SceneRouter {
 			guard let self else {
 				return UIViewController()
 			}
-			return self.feedsSplitViewController
+			return self.feedsCoordinator.navigationController
 		}
 		let searchTab = UISearchTab(viewControllerProvider: { [weak self] _ in
 			guard let self else {
@@ -388,7 +375,7 @@ private extension SceneRouter {
 		return shownTabs
 	}
 
-	/// A Stories or Coverage Gaps tab that is hidden keeps its coordinator and split view, so nothing
+	/// A Stories or Coverage Gaps tab that is hidden keeps its coordinator and navigation controller, so nothing
 	/// is torn down while it might be mid-navigation; it is simply off screen until shown again.
 	@objc func sidebarSmartFeedsVisibilityDidChange(_ note: Notification) {
 		let shownTabs = visibleTabs()
@@ -411,20 +398,17 @@ private extension SceneRouter {
 		userDidSelect(firstTab)
 	}
 
-	/// A Stories, Coverage Gaps or Search tab’s split view, made the first time it’s asked for.
-	/// Its coordinator starts once the split view is on screen (`prepareForFirstAppearance`).
-	func articleTab(_ tab: Tab, role: CoordinatorRole) -> RootSplitViewController {
-		if let existingTab = articleTabs[tab] {
-			return existingTab.splitViewController
+	/// A Stories, Coverage Gaps or Search tab’s navigation controller, made the first time it’s asked for.
+	/// Its coordinator starts once the navigation controller is on screen (`prepareForFirstAppearance`).
+	func articleTab(_ tab: Tab, role: CoordinatorRole) -> TabNavigationController {
+		if let existingCoordinator = articleTabCoordinators[tab] {
+			return existingCoordinator.navigationController
 		}
-		let (splitViewController, hiddenFeedsList) = TimelineSplitFactory.makeSplitViewController()
-		let coordinator = SceneCoordinator(rootSplitViewController: splitViewController, role: role, hiddenFeedsList: hiddenFeedsList, hidingReadArticlesState: hidingReadArticlesState)
+		let coordinator = SceneCoordinator(role: role, hidingReadArticlesState: hidingReadArticlesState)
 		coordinator.router = self
-		splitViewController.coordinator = coordinator
-		splitViewController.delegate = coordinator
-		articleTabs[tab] = ArticleTab(splitViewController: splitViewController, coordinator: coordinator)
+		articleTabCoordinators[tab] = coordinator
 		whenOnScreen(tab) { _ in }
-		return splitViewController
+		return coordinator.navigationController
 	}
 
 	/// The tab for an activity that names the Stories or Coverage Gaps smart feed.
@@ -434,7 +418,7 @@ private extension SceneRouter {
 			return nil
 		}
 		let smartFeeds = SmartFeedsController.shared
-		// A hidden tab’s activity goes to Feeds, which handles it as the classic layout would.
+		// A hidden tab’s activity goes to Feeds.
 		if sidebarItemID == smartFeeds.storiesFeed.sidebarItemID {
 			return isVisible(.stories) ? .stories : nil
 		}
@@ -488,20 +472,16 @@ private extension SceneRouter {
 		}
 	}
 
-	var allCoordinators: [SceneCoordinator] {
-		[feedsCoordinator] + articleTabs.values.map { $0.coordinator }
-	}
-
-	func splitViewController(for tab: Tab) -> RootSplitViewController? {
+	func coordinator(for tab: Tab) -> SceneCoordinator? {
 		switch tab {
 		case .feeds:
-			return feedsSplitViewController
+			return feedsCoordinator
 		case .stories, .coverageGaps, .search:
-			return articleTabs[tab]?.splitViewController
+			return articleTabCoordinators[tab]
 		}
 	}
 
-	/// The coordinator of the selected tab, when its split view is on screen.
+	/// The coordinator of the selected tab, when its navigation controller is on screen.
 	var visibleCoordinator: SceneCoordinator? {
 		guard let selectedTab else {
 			return nil
@@ -510,16 +490,17 @@ private extension SceneRouter {
 	}
 
 	func onScreenCoordinator(for tab: Tab) -> SceneCoordinator? {
-		guard let splitViewController = splitViewController(for: tab), splitViewController.viewIfLoaded?.window != nil else {
+		guard let coordinator = coordinator(for: tab), coordinator.navigationController.viewIfLoaded?.window != nil else {
 			return nil
 		}
-		return splitViewController.coordinator
+		return coordinator
 	}
 
 	/// The first time a tab is on screen. Also called by every later action, so it does its work once.
 	func prepareForFirstAppearance(_ coordinator: SceneCoordinator) {
 		if coordinator === feedsCoordinator, let stateInfo = pendingFeedsRestorationInfo {
 			pendingFeedsRestorationInfo = nil
+			NavigationLog.log("restoring the Feeds tab’s selection, feeds list loaded \(coordinator.navigationController.viewControllers.first?.isViewLoaded ?? false)")
 			coordinator.restoreSelection(stateInfo)
 		}
 		coordinator.startTabRoleIfNeeded()
@@ -527,8 +508,8 @@ private extension SceneRouter {
 
 	// MARK: Pending Actions
 
-	/// Runs `action` once the tab’s split view is in the window. Selecting a tab adds its view
-	/// controller, but a split view decides whether it is collapsed only once it is in the window.
+	/// Runs `action` once the tab’s navigation controller is in the window. Selecting a tab adds its view
+	/// controller to the window only after this turn of the run loop.
 	func whenOnScreen(_ tab: Tab, _ action: @escaping (SceneCoordinator) -> Void) {
 		pendingActions.append(PendingAction(tab: tab, action: action, attemptsLeft: Self.pendingActionAttempts))
 		schedulePendingActions(after: 0)
@@ -568,7 +549,7 @@ private extension SceneRouter {
 	// MARK: Widgets
 
 	/// The Unread, Today and Starred widgets: their smart feed in the Feeds tab, and the article when
-	/// the link names one. As in the classic layout, Today’s and All Unread’s article opens in its
+	/// the link names one. Today’s and All Unread’s article opens in its
 	/// own feed when that smart feed is hidden.
 	func openWidgetLink(_ urlString: String, smartFeed: SidebarItem, opensHiddenFeedsArticleInItsFeed: Bool, selectSmartFeed: @escaping (SceneCoordinator, (() -> Void)?) -> Void) {
 		let articleID = URLComponents(string: urlString)?.queryItems?.first(where: { $0.name == "id" })?.value

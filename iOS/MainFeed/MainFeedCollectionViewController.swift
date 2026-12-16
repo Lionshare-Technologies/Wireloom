@@ -139,7 +139,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
 		sidebarWidth = view.bounds.width
-		coordinator?.sidebarDidLayout()
 	}
 
 	func configureCurrentActivityButton() {
@@ -244,9 +243,9 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		// Rotating a Pro Max to landscape expands the split view — wait for the transition to settle.
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5043>
 		DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-			// Deselect only when the feeds list is full screen.
+			// Deselect only when the feeds list is on top of its stack.
 			// <https://github.com/Ranchero-Software/NetNewsWire/issues/4691>
-			if self.coordinator.isRootSplitCollapsed, self.collectionView.indexPathsForSelectedItems?.first != nil {
+			if self.navigationController?.topViewController === self, self.collectionView.indexPathsForSelectedItems?.first != nil {
 				self.coordinator.selectSidebarItem(indexPath: nil, animations: [.select])
 			}
 		}
@@ -813,10 +812,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 				completion(cell, indexPath)
 			}
 		}
-	}
-
-	func splitViewStateDidChange() {
-		updateVisibleCellConfigurations()
 	}
 
 	private func updateVisibleCellConfigurations() {

@@ -106,37 +106,16 @@ final class MainTimelineCell: UICollectionViewListCell {
 		super.updateConfiguration(using: state)
 
 		var backgroundConfig = UIBackgroundConfiguration.listCell().updated(for: state)
+		// A rectangle the full width of the row, on iPhone and iPad (the row is as wide as the list’s column).
 		// The Settings timeline preview fills its card, like the other Settings rows.
-		let usesExpandedStyle = !isPreview && isInExpandedSplitView
-		if !usesExpandedStyle {
-			// Full-bleed rectangle selection when the timeline has the screen to itself.
-			// When the split view is expanded — iPad, or a large iPhone in landscape —
-			// it gets the rounded, inset selection below.
-			backgroundConfig.cornerRadius = 0
-			backgroundConfig.backgroundInsets = .zero
-			backgroundConfig.edgesAddingLayoutMarginsToBackgroundInsets = []
-		} else if #available(iOS 26, *) {
-			backgroundConfig.cornerRadius = 20
-			backgroundConfig.edgesAddingLayoutMarginsToBackgroundInsets = [.leading, .trailing]
-			if UIDevice.current.userInterfaceIdiom == .pad {
-				backgroundConfig.backgroundInsets = NSDirectionalEdgeInsets(top: 0, leading: -8, bottom: 0, trailing: -8)
-			} else {
-				backgroundConfig.backgroundInsets = NSDirectionalEdgeInsets(top: 0, leading: -12, bottom: 0, trailing: -12)
-			}
-		} else {
-			backgroundConfig.cornerRadius = 0
-		}
-
-		let showsAccentSelection = isActiveSelection(state)
+		backgroundConfig.cornerRadius = 0
+		backgroundConfig.backgroundInsets = .zero
+		backgroundConfig.edgesAddingLayoutMarginsToBackgroundInsets = []
 
 		if state.isSwiped {
 			backgroundConfig.backgroundColor = .secondarySystemFill
-		} else if state.isSelected {
-			// When collapsed, keep the standard system selection color from updated(for: state).
-			if isInExpandedSplitView {
-				backgroundConfig.backgroundColor = showsAccentSelection ? Assets.Colors.primaryAccent : .tertiarySystemFill
-			}
-		} else {
+		} else if !state.isSelected {
+			// A selected row keeps the standard system selection color from updated(for: state).
 			backgroundConfig.backgroundColor = .clear
 		}
 
@@ -145,9 +124,8 @@ final class MainTimelineCell: UICollectionViewListCell {
 		}
 		backgroundConfiguration = backgroundConfig
 
-		// Text goes white only on the accent background. On gray, labels keep their normal colors.
-		updateColors(active: showsAccentSelection)
-		updateIndicatorView(active: showsAccentSelection)
+		updateColors()
+		updateIndicatorView()
 		updateFading(isSelected: state.isSelected)
 	}
 }
@@ -314,28 +292,21 @@ private extension MainTimelineCell {
 		coverageLineView.summary = cellData.coverage
 		coverageLineView.isHidden = cellData.coverage == nil
 
-		let active = isActiveSelection(configurationState)
-		updateColors(active: active)
-		updateIndicatorView(active: active)
+		updateColors()
+		updateIndicatorView()
 		updateFading(isSelected: configurationState.isSelected)
 		updateAccessibilityLabel()
 		setNeedsLayout()
 	}
 
-	/// Matches the feeds list: accent background (and white text) when the timeline has keyboard focus, gray otherwise.
-	func isActiveSelection(_ state: UICellConfigurationState) -> Bool {
-		state.isSelected && isInExpandedSplitView && (enclosingViewController as? MainTimelineViewController)?.showsActiveSelection == true
+	func updateColors() {
+		titleView.textColor = .label
+		summaryView.textColor = cellData.title.isEmpty ? .label : .secondaryLabel
+		dateView.textColor = .secondaryLabel
+		feedNameView.textColor = .secondaryLabel
 	}
 
-	func updateColors(active: Bool) {
-		titleView.textColor = active ? .white : .label
-		summaryView.textColor = active ? .white : (cellData.title.isEmpty ? .label : .secondaryLabel)
-		dateView.textColor = active ? .white : .secondaryLabel
-		feedNameView.textColor = active ? .white : .secondaryLabel
-		coverageLineView.isOnAccentSelection = active
-	}
-
-	func updateIndicatorView(active: Bool) {
+	func updateIndicatorView() {
 		guard cellData != nil else {
 			indicatorView.isHidden = true
 			return
@@ -343,12 +314,12 @@ private extension MainTimelineCell {
 		if cellData.starred {
 			stopUnreadIndicatorFade()
 			indicatorView.iconImage = Assets.Images.starredFeed
-			indicatorView.tintColor = active ? .white : Assets.Colors.star
+			indicatorView.tintColor = Assets.Colors.star
 			indicatorView.isHidden = false
 		} else if !cellData.read {
 			stopUnreadIndicatorFade()
 			indicatorView.iconImage = Assets.Images.unreadCellIndicator
-			indicatorView.tintColor = active ? .white : Assets.Colors.secondaryAccent
+			indicatorView.tintColor = Assets.Colors.secondaryAccent
 			indicatorView.isHidden = false
 		} else if !isUnreadIndicatorFading {
 			indicatorView.isHidden = true

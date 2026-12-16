@@ -92,6 +92,23 @@ Worth exact steps:
 
 - **Existing install:** at the next launch you should be shown the iCloud page once (only if Wireloom has no iCloud account) and nothing else.
 
+## Navigation restructure, build 16: not started
+
+Written on 16 December 2026 (`iOSNavigation.md`, stages 1 to 3); not compiled or run when written. It replaces the tab bar hiding and motion of builds 9 to 15 and the classic layout: the earlier items about the tab bar sliding away, `-WireloomClassicLayout` and `-WireloomNativeTabBarHiding` no longer apply. In the Xcode console, filter on `NAV` to see the navigation lines.
+
+1. **Launch.** Cold, three times, on iPhone and iPad: the app opens on Stories with its list, and the tab bar is there.
+2. **Tab bar.** It stays on screen everywhere, including on an article; on iOS 26 it shrinks when a list or an article is scrolled down.
+3. **Feeds tab.** Tap a feed: its articles slide in; Back and a swipe back return to the feeds list with nothing selected.
+4. **Articles.** Open one from Stories, Coverage Gaps, Search and a feed: the bottom bar has the same buttons as before, above the tab bar; Back returns to the list with the row no longer selected.
+5. **Full screen.** With full-screen reading on, the article's bars hide and come back; the tab bar stays.
+6. **Next Unread.** From an article, through the end of a feed and on to the next feed's unread article, staying on the article.
+7. **Tapping the current tab.** Deep in a tab it goes back to the first screen; on the first screen it scrolls to the top.
+8. **Sheets.** Settings (the gear and ⌘,), Add Feed, Get Info, Current Activity, the AI Summary panel's settings: each opens once, over whatever is showing, and closes.
+9. **Links.** A widget, a notification and a `feed:` link open the right tab and screen.
+10. **iPad.** The sidebar's Feeds rows (Starred, a folder, an account) open in the Feeds tab with Back to the list; the timeline's bar matches the iPhone's.
+11. **Keyboard.** ⌘1 to ⌘6, the arrow keys between list and article, Next Unread (⌘/), Mark All as Read (⌘K).
+12. **Relaunch on iPad** with a feed and an article open: the Feeds tab shows them again when first opened.
+
 ## Decisions still open
 
 Design and behaviour:

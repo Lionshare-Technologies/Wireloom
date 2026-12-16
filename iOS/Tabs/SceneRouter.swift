@@ -120,7 +120,6 @@ import Account
 		DispatchQueue.main.async { [weak self] in
 			self?.isHandlingReselection = false
 		}
-		NavigationLog.log("tab reselected: \(tab.rawValue), depth \(coordinator.navigationController.viewControllers.count)")
 		coordinator.scrollRootListToTopIfShown()
 	}
 
@@ -128,7 +127,6 @@ import Account
 		guard let tab = tab(for: uiTab) else {
 			return
 		}
-		NavigationLog.log("tab selected: \(tab.rawValue)")
 		guard tab == .search else {
 			return
 		}
@@ -529,7 +527,7 @@ private extension SceneRouter {
 			return
 		}
 		for coordinator in coveredCoordinators {
-			coordinator.popToTimeline("switching to \(tab.rawValue)")
+			coordinator.popToTimeline()
 		}
 		let transitionCoordinator = coveredCoordinators.lazy.compactMap { $0.articleNavigationController.transitionCoordinator }.first
 		guard let transitionCoordinator else {

@@ -406,7 +406,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		self.mainTimelineViewController = timeline
 		self.articleViewController = article
 		navigationController.coordinator = self
-		navigationController.delegate = self
 		articleNavigationController.coordinator = self
 		configureArticleCover()
 		updateNavigationBarSubtitles(nil)
@@ -2120,7 +2119,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		guard let listView else {
 			return
 		}
-		NavigationLog.log("\(role.logName): reselected at depth 1, scrolls to the top")
 		let topOffset = CGPoint(x: listView.contentOffset.x, y: -listView.adjustedContentInset.top)
 		listView.setContentOffset(topOffset, animated: true)
 	}
@@ -2169,7 +2167,7 @@ struct SidebarItemNode: Hashable, Sendable {
 /// A hardware keyboard on iPhone and iPad (Technotes/iOSNavigation.md, "Keyboard"). In a list, Up and Down Arrow
 /// move the list’s selection without opening it, and Right Arrow and Return open the selected row: the feeds list
 /// pushes the feed’s articles, an article list presents the article cover. In a feed’s articles in the Feeds tab,
-/// Left Arrow goes back to the feeds list. In the cover, Left Arrow and Escape close it (`closeArticle(by:)`).
+/// Left Arrow goes back to the feeds list. In the cover, Left Arrow and Escape close it (`closeArticle()`).
 /// Each command is offered only where it does something (`canNavigateTo…`, ListKeyboardValidation.swift), and
 /// focus goes to the screen then on top.
 extension SceneCoordinator {
@@ -2290,7 +2288,6 @@ extension SceneCoordinator {
 		let isWanted = wantsInStack(mainTimelineViewController)
 		let isSameFeed = closingTimelineFeed === timelineFeed.map({ $0 as AnyObject })
 		closingTimelineFeed = nil
-		NavigationLog.log("\(role.logName): timeline closed, still wanted \(isWanted), same feed \(isSameFeed)")
 		guard role.isFeeds, !isWanted, isSameFeed else {
 			return
 		}
@@ -2308,9 +2305,7 @@ extension SceneCoordinator {
 		defer {
 			closingArticle = nil
 		}
-		let isWanted = wantsArticleCover
-		NavigationLog.log("\(role.logName): article closed, still wanted \(isWanted)")
-		guard !isWanted else {
+		guard !wantsArticleCover else {
 			return
 		}
 		if role.isFeeds && !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
@@ -2350,33 +2345,18 @@ extension SceneCoordinator {
 	}
 
 	/// The close button, Escape and the left arrow key: the article cover goes, and the list under it shows.
-	func closeArticle(by how: String) {
+	func closeArticle() {
 		guard !isNavigationDisabled else {
 			return
 		}
 		// The reader’s close wins over a link holding the cover.
 		endArticleCoverHold()
-		popToTimeline(how)
+		popToTimeline()
 	}
 
 	/// The timeline’s Mark All as Read button, for the keyboard command’s confirmation to point at.
 	var timelineMarkAllAsReadButton: UIBarButtonItem? {
 		mainTimelineViewController?.markAllAsReadButton
-	}
-}
-
-// MARK: UINavigationControllerDelegate
-
-/// Wireloom: logged only, to confirm that the calls arrive with a navigation controller directly in a tab.
-/// Nothing depends on them: closing a screen is handled from its own `viewDidDisappear`.
-extension SceneCoordinator: UINavigationControllerDelegate {
-
-	func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-		NavigationLog.log("\(role.logName): willShow \(type(of: viewController)), depth \(navigationController.viewControllers.count), animated \(animated)")
-	}
-
-	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
-		NavigationLog.log("\(role.logName): didShow \(type(of: viewController)), depth \(navigationController.viewControllers.count)")
 	}
 }
 
@@ -2449,16 +2429,14 @@ extension SceneCoordinator {
 	/// has ended. While the article cover is up, that is the cover, or what it presented.
 	/// `isStillWanted`, when given, is asked at the moment of presenting, after any wait.
 	func present(_ viewController: UIViewController, animated: Bool = true, isStillWanted: (@MainActor () -> Bool)? = nil) {
-		withFrontmostController { [weak self] presenter in
+		withFrontmostController { presenter in
 			if let isStillWanted, !isStillWanted() {
 				return
 			}
 			// Never present a controller twice: UIKit raises an exception.
 			guard viewController.presentingViewController == nil else {
-				NavigationLog.log("\(self?.role.logName ?? "?"): \(type(of: viewController)) already presented")
 				return
 			}
-			NavigationLog.log("\(self?.role.logName ?? "?"): present \(type(of: viewController)) from \(type(of: presenter))")
 			presenter.present(viewController, animated: animated)
 		}
 	}
@@ -2466,7 +2444,6 @@ extension SceneCoordinator {
 	/// Settings, with its Done button, as a sheet. What Settings hands off to is presented from the same presenter.
 	private func presentSettings(opensStories: Bool) {
 		withFrontmostController { [weak self] presenter in
-			NavigationLog.log("\(self?.role.logName ?? "?"): present Settings from \(type(of: presenter))")
 			let settingsView = SettingsView(presentingParentController: presenter, coordinator: self, opensStories: opensStories)
 			let hostingController = UIHostingController(rootView: settingsView)
 			hostingController.modalPresentationStyle = .formSheet

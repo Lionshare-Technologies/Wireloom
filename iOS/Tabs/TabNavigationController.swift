@@ -23,10 +23,6 @@ final class TabNavigationController: CoordinatedNavigationController {
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
-		guard let coordinator else {
-			return
-		}
-		NavigationLog.log("tab appeared: \(coordinator.role.logName), depth \(viewControllers.count), top \(topViewController.map { String(describing: type(of: $0)) } ?? "none")")
-		coordinator.resetFocus()
+		coordinator?.resetFocus()
 	}
 }

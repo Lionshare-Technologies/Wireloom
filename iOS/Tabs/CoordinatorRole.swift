@@ -40,18 +40,6 @@ import Foundation
 		return nil
 	}
 
-	/// For the Navigation diagnostics.
-	var logName: String {
-		switch self {
-		case .feeds:
-			return "Feeds"
-		case .pinned(let smartFeed):
-			return smartFeed.nameForDisplay
-		case .search:
-			return "Search"
-		}
-	}
-
 	/// Only the Feeds role writes the feeds list’s saved state: the expanded folders and the hide-read state.
 	var writesSavedState: Bool {
 		isFeeds

@@ -20,9 +20,6 @@ import RSCore
 
 final class ArticleNavigationController: CoordinatedNavigationController {
 
-	/// How the dismissal in progress was asked for, for the diagnostics. Nil: by the system’s gestures.
-	var dismissalDescription: String?
-
 	/// True from `viewWillDisappear` while being dismissed until the dismissal ends or is let go.
 	private var isDismissing = false
 
@@ -49,7 +46,6 @@ final class ArticleNavigationController: CoordinatedNavigationController {
 			return
 		}
 		isDismissing = true
-		NavigationLog.log("\(coordinator?.role.logName ?? "?"): article cover dismissing, by \(dismissalDescription ?? "gesture"), animated \(animated)")
 		coordinator?.articleWillClose()
 	}
 
@@ -58,11 +54,7 @@ final class ArticleNavigationController: CoordinatedNavigationController {
 		if isDismissing {
 			// An interactive dismissal let go: the article stays.
 			isDismissing = false
-			dismissalDescription = nil
-			NavigationLog.log("\(coordinator?.role.logName ?? "?"): article cover dismissal cancelled")
 			coordinator?.articleCloseWasCancelled()
-		} else {
-			NavigationLog.log("\(coordinator?.role.logName ?? "?"): article cover appeared")
 		}
 		coordinator?.articleViewController?.focus()
 	}
@@ -78,12 +70,10 @@ final class ArticleNavigationController: CoordinatedNavigationController {
 			coordinator?.articleWillClose()
 		}
 		isDismissing = false
-		dismissalDescription = nil
-		NavigationLog.log("\(coordinator?.role.logName ?? "?"): article cover dismissed")
 		coordinator?.articleWasClosed()
 	}
 
 	@objc func closeArticleFromKeyboard(_ sender: Any?) {
-		coordinator?.closeArticle(by: "Escape")
+		coordinator?.closeArticle()
 	}
 }

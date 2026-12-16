@@ -151,7 +151,7 @@ final class ArticleViewController: UIViewController {
 		navigationItem.largeTitleDisplayMode = .never
 		// Wireloom: the article cover’s close button, at the leading edge (PrePublishDesign.md 7.1).
 		let closeBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in
-			self?.coordinator?.closeArticle(by: "close button")
+			self?.coordinator?.closeArticle()
 		})
 		closeBarButtonItem.accessibilityLabel = NSLocalizedString("Close", comment: "Close")
 		navigationItem.leftBarButtonItem = closeBarButtonItem
@@ -456,7 +456,7 @@ final class ArticleViewController: UIViewController {
 
 	/// Wireloom: the left arrow key closes the article cover, back to the list.
 	@objc func navigateToTimeline(_ sender: Any?) {
-		coordinator.closeArticle(by: "left arrow")
+		coordinator.closeArticle()
 	}
 
 	@objc func scrollLineDown(_ sender: Any?) {

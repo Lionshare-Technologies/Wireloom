@@ -8,282 +8,99 @@
 
 import UIKit
 import UserNotifications
-import Account
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 	var window: UIWindow?
 	var coordinator: SceneCoordinator!
 
-	/// Wireloom: the tab layout. Nil in the classic layout (`WireloomClassicLayout`), which runs as before.
-	/// In the tab layout `coordinator` is the Feeds tab’s.
+	/// Wireloom: the tabs. `coordinator` is the Feeds tab’s.
 	private var router: SceneRouter?
+
+	/// Wireloom: every tab’s coordinator made so far.
+	var coordinators: [SceneCoordinator] {
+		router?.allCoordinators ?? []
+	}
 
 	// UIWindowScene delegate
 
+	/// Wireloom: the window is made here, not from a storyboard (Technotes/iOSNavigation.md).
 	func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-
-		window!.tintColor = Assets.Colors.primaryAccent
-
-		let rootViewController = window!.rootViewController as! RootSplitViewController
-		rootViewController.presentsWithGesture = true
-		rootViewController.showsSecondaryOnlyButton = true
-		rootViewController.preferredDisplayMode = UISplitViewController.DisplayMode(rawValue: AppDefaults.splitViewPreferredDisplayMode) ?? .oneBesideSecondary
-
-		// On first run, show all three columns so the sidebar is visible.
-		if AppDefaults.isFirstRun {
-			rootViewController.preferredDisplayMode = .twoBesideSecondary
-		}
-
-		if SceneRouter.isTabLayout {
-			connectTabLayout(feedsSplitViewController: rootViewController, connectionOptions: connectionOptions)
+		guard let windowScene = scene as? UIWindowScene else {
 			return
 		}
+		let window = UIWindow(windowScene: windowScene)
+		window.tintColor = Assets.Colors.primaryAccent
+		self.window = window
 
-		coordinator = SceneCoordinator(rootSplitViewController: rootViewController)
-		rootViewController.coordinator = coordinator
-		rootViewController.delegate = coordinator
-
-		// An external action (notification tap, URL, shortcut, or user activity)
-		// dictates navigation. Also doing selection restoration — previously selected feed
-		// and article — at the same time would start two competing navigations.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/4638>
-		// Restore the window state, but skip restoring the selection.
-		let hasPendingExternalAction = connectionOptions.notificationResponse != nil ||
-			connectionOptions.urlContexts.first?.url != nil ||
-			connectionOptions.shortcutItem != nil ||
-			!connectionOptions.userActivities.isEmpty
-
-		coordinator.restoreWindowState(restoreSelection: !hasPendingExternalAction)
-
-		updateUserInterfaceStyle()
-
-		NotificationCenter.default.addObserver(self, selector: #selector(handleUserInterfaceColorPaletteDidUpdate(_:)), name: .userInterfaceColorPaletteDidUpdate, object: nil)
-
-		if connectionOptions.urlContexts.first?.url != nil {
-			self.scene(scene, openURLContexts: connectionOptions.urlContexts)
-			return
-		}
-
-		if let shortcutItem = connectionOptions.shortcutItem {
-			handleShortcutItem(shortcutItem)
-			return
-		}
-
-		if let notificationResponse = connectionOptions.notificationResponse {
-			coordinator.handle(notificationResponse)
-			return
-		}
-
-		// Handle activities from external sources (Handoff, Spotlight, Siri Shortcuts).
-		// Skip handling session.stateRestorationActivity since UserDefaults now handles state restoration.
-		if let userActivity = connectionOptions.userActivities.first {
-			coordinator.handle(userActivity)
-		}
+		connectTabs(in: window, connectionOptions: connectionOptions)
 	}
 
 	func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
 		appDelegate.resumeIfNecessary()
-		handleShortcutItem(shortcutItem)
+		router?.handle(shortcutItem)
 		completionHandler(true)
 	}
 
 	func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
 		appDelegate.resumeIfNecessary()
-		if let router {
-			router.handle(userActivity)
-			return
-		}
-		coordinator.handle(userActivity)
+		router?.handle(userActivity)
 	}
 
 	func sceneDidEnterBackground(_ scene: UIScene) {
-		if let router {
-			router.didEnterBackground()
-		} else {
-			coordinator.didEnterBackground()
-		}
+		router?.didEnterBackground()
 		appDelegate.prepareAccountsForBackground()
 	}
 
 	func sceneWillEnterForeground(_ scene: UIScene) {
 		appDelegate.resumeIfNecessary()
 		appDelegate.prepareAccountsForForeground()
-		if let router {
-			router.resetFocus()
-		} else {
-			coordinator.resetFocus()
-		}
+		router?.resetFocus()
 	}
 
 	func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
-		if let router {
-			return router.stateRestorationActivity
-		}
-		return coordinator.stateRestorationActivity
+		router?.stateRestorationActivity
 	}
 
 	// API
 
 	func handle(_ response: UNNotificationResponse) {
 		appDelegate.resumeIfNecessary()
-		if let router {
-			router.handle(response)
-			return
-		}
-		coordinator.handle(response)
+		router?.handle(response)
 	}
 
 	func suspend() {
-		if let router {
-			router.suspend()
-			return
-		}
-		coordinator.suspend()
+		router?.suspend()
 	}
 
 	func cleanUp(conditional: Bool) {
-		if let router {
-			router.cleanUp(conditional: conditional)
-			return
-		}
-		coordinator.cleanUp(conditional: conditional)
+		router?.cleanUp(conditional: conditional)
 	}
 
 	// Handle Opening of URLs
 
 	func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
-		if let router {
-			router.open(urlContexts)
-			return
-		}
-		guard let context = urlContexts.first else { return }
-
-		DispatchQueue.main.async {
-
-			// Theme URLs leave Settings open so the install prompt can appear over it.
-			let filename = context.url.standardizedFileURL.path
-			if filename.hasSuffix(ArticleTheme.nnwThemeSuffix) {
-				self.coordinator.importTheme(filename: filename)
-				return
-			}
-
-			// Handle theme URLs: wireloom://theme/add?url={url}
-			if let urlComponents = URLComponents(url: context.url, resolvingAgainstBaseURL: false), urlComponents.scheme?.lowercased() == "wireloom", urlComponents.host == "theme" {
-				if let providedThemeURL = urlComponents.queryItems?.first(where: { $0.name == "url" })?.value, let themeURL = URL(string: providedThemeURL) {
-					ArticleThemeDownloader.shared.downloadTheme(from: themeURL)
-				}
-				return
-			}
-
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-				self.coordinator.dismissIfLaunchingFromExternalAction()
-			}
-
-			let urlString = context.url.absoluteString
-
-			// Handle the feed: and feeds: schemes
-			if urlString.starts(with: "feed:") || urlString.starts(with: "feeds:") {
-				let normalizedURLString = urlString.normalizedURL
-				if normalizedURLString.mayBeURL {
-					self.coordinator.showAddFeed(initialFeed: normalizedURLString, initialFeedName: nil)
-				}
-				return
-			}
-
-			// Wireloom: show the Stories smart feed, or a story’s article (Top Stories widget)
-			if urlString.contains(WidgetDeepLink.stories.url.absoluteString) {
-				self.coordinator.handleTopStoriesWidgetLink(context.url)
-				return
-			}
-
-			// Show Unread View or Article
-			if urlString.contains(WidgetDeepLink.unread.url.absoluteString) {
-				guard let comps = URLComponents(string: urlString ) else { return  }
-				let id = comps.queryItems?.first(where: { $0.name == "id" })?.value
-				if let id {
-					if AccountManager.shared.isSuspended {
-						AccountManager.shared.resumeAll()
-					}
-					// Wireloom: All Unread is hidden by default, so the article opens in its own feed.
-					guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.unreadFeed) else {
-						self.coordinator.showWidgetArticleInItsFeed(articleID: id, accountID: nil)
-						return
-					}
-					self.coordinator.selectAllUnreadFeed {
-						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-							self.coordinator.selectArticleInCurrentFeed(id, accountID: nil)
-						}
-					}
-				} else {
-					self.coordinator.selectAllUnreadFeed()
-				}
-				return
-			}
-
-			// Show Today View or Article
-			if urlString.contains(WidgetDeepLink.today.url.absoluteString) {
-				guard let comps = URLComponents(string: urlString ) else { return  }
-				let id = comps.queryItems?.first(where: { $0.name == "id" })?.value
-				if let id {
-					if AccountManager.shared.isSuspended {
-						AccountManager.shared.resumeAll()
-					}
-					// Wireloom: Today is hidden by default, so the article opens in its own feed.
-					guard SmartFeedsController.shared.isShown(SmartFeedsController.shared.todayFeed) else {
-						self.coordinator.showWidgetArticleInItsFeed(articleID: id, accountID: nil)
-						return
-					}
-					self.coordinator.selectTodayFeed {
-						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-							self.coordinator.selectArticleInCurrentFeed(id, accountID: nil)
-						}
-					}
-				} else {
-					self.coordinator.selectTodayFeed()
-				}
-				return
-			}
-
-			// Show Starred View or Article
-			if urlString.contains(WidgetDeepLink.starred.url.absoluteString) {
-				guard let comps = URLComponents(string: urlString ) else { return  }
-				let id = comps.queryItems?.first(where: { $0.name == "id" })?.value
-				if let id {
-					if AccountManager.shared.isSuspended {
-						AccountManager.shared.resumeAll()
-					}
-					self .coordinator.selectStarredFeed {
-						DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-							self.coordinator.selectArticleInCurrentFeed(id, accountID: nil)
-						}
-					}
-				} else {
-					self.coordinator.selectStarredFeed()
-				}
-				return
-			}
-		}
+		router?.open(urlContexts)
 	}
 }
 
 private extension SceneDelegate {
 
-	/// Wireloom: the tab layout. The storyboard’s split view becomes the Feeds tab.
-	func connectTabLayout(feedsSplitViewController: RootSplitViewController, connectionOptions: UIScene.ConnectionOptions) {
-		let router = SceneRouter(feedsSplitViewController: feedsSplitViewController)
+	/// Wireloom: the tab bar controller becomes the window’s root.
+	func connectTabs(in window: UIWindow, connectionOptions: UIScene.ConnectionOptions) {
+		let router = SceneRouter()
 		self.router = router
 		coordinator = router.feedsCoordinator
 
-		// As in the classic layout: an external action dictates navigation, so the selection isn’t restored as well.
+		// An external action (notification tap, URL, shortcut, or user activity) dictates navigation, so the
+		// selection isn’t restored as well. <https://github.com/Ranchero-Software/NetNewsWire/issues/4638>
 		let hasPendingExternalAction = connectionOptions.notificationResponse != nil ||
 			connectionOptions.urlContexts.first?.url != nil ||
 			connectionOptions.shortcutItem != nil ||
 			!connectionOptions.userActivities.isEmpty
 
-		if let window {
-			router.start(in: window, restoresFeedsSelection: !hasPendingExternalAction)
-		}
+		router.start(in: window, restoresFeedsSelection: !hasPendingExternalAction)
+		window.makeKeyAndVisible()
 
 		updateUserInterfaceStyle()
 
@@ -306,23 +123,6 @@ private extension SceneDelegate {
 
 		if let userActivity = connectionOptions.userActivities.first {
 			router.handle(userActivity)
-		}
-	}
-
-	func handleShortcutItem(_ shortcutItem: UIApplicationShortcutItem) {
-		if let router {
-			router.handle(shortcutItem)
-			return
-		}
-		switch shortcutItem.type {
-		case "com.ranchero.NetNewsWire.FirstUnread":
-			coordinator.selectFirstUnreadInAllUnread()
-		case "com.ranchero.NetNewsWire.ShowSearch":
-			coordinator.showSearch()
-		case "com.ranchero.NetNewsWire.ShowAdd":
-			coordinator.showAddFeed()
-		default:
-			break
 		}
 	}
 

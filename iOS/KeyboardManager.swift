@@ -20,35 +20,7 @@ enum KeyboardType: String, Sendable {
 	private(set) var _keyCommands: [UIKeyCommand]
 	var keyCommands: [UIKeyCommand] {
 		guard !UIResponder.isFirstResponderTextField else { return [UIKeyCommand]() }
-		let hiddenActions = KeyboardManager.hiddenGoToActions()
-		guard !hiddenActions.isEmpty else {
-			return _keyCommands
-		}
-		return _keyCommands.filter { keyCommand in
-			!hiddenActions.contains { $0 == keyCommand.action }
-		}
-	}
-
-	/// Wireloom: Go To a smart feed is unavailable while that smart feed is hidden in Settings, as on the Mac.
-	private static func hiddenGoToActions() -> [Selector] {
-		let smartFeeds = SmartFeedsController.shared
-		var hiddenActions = [Selector]()
-		if !smartFeeds.isShown(smartFeeds.storiesFeed) {
-			hiddenActions.append(NSSelectorFromString("goToStories:"))
-		}
-		if !smartFeeds.isShown(smartFeeds.coverageGapsFeed) {
-			hiddenActions.append(NSSelectorFromString("goToCoverageGaps:"))
-		}
-		if !smartFeeds.isShown(smartFeeds.starredFeed) {
-			hiddenActions.append(NSSelectorFromString("goToStarred:"))
-		}
-		if !smartFeeds.isShown(smartFeeds.todayFeed) {
-			hiddenActions.append(NSSelectorFromString("goToToday:"))
-		}
-		if !smartFeeds.isShown(smartFeeds.unreadFeed) {
-			hiddenActions.append(NSSelectorFromString("goToAllUnread:"))
-		}
-		return hiddenActions
+		return _keyCommands
 	}
 
 	init(type: KeyboardType) {
@@ -168,23 +140,7 @@ private extension KeyboardManager {
 		let nextUnreadTitle = NSLocalizedString("Next Unread", comment: "Next Unread")
 		keys.append(KeyboardManager.createKeyCommand(title: nextUnreadTitle, action: "nextUnread:", input: "/", modifiers: [.command]))
 
-		// Wireloom: as the Mac’s Go menu, ⌘1 Stories, ⌘2 Coverage Gaps, ⌘3 Starred, ⌘4 Today, ⌘5 All Unread.
-		// In the tab layout these (and ⌘6 Feeds) belong to MainTabBarController, so they work in every tab.
-		// `keyCommands` leaves out the ones whose smart feed is hidden.
-		if SceneRouter.isClassicLayout {
-			let smartFeeds = SmartFeedsController.shared
-			keys.append(KeyboardManager.createKeyCommand(title: smartFeeds.storiesFeed.nameForDisplay, action: "goToStories:", input: "1", modifiers: [.command]))
-			keys.append(KeyboardManager.createKeyCommand(title: smartFeeds.coverageGapsFeed.nameForDisplay, action: "goToCoverageGaps:", input: "2", modifiers: [.command]))
-
-			let goToStarredTitle = NSLocalizedString("Go To Starred", comment: "Go To Starred")
-			keys.append(KeyboardManager.createKeyCommand(title: goToStarredTitle, action: "goToStarred:", input: "3", modifiers: [.command]))
-
-			let goToTodayTitle = NSLocalizedString("Go To Today", comment: "Go To Today")
-			keys.append(KeyboardManager.createKeyCommand(title: goToTodayTitle, action: "goToToday:", input: "4", modifiers: [.command]))
-
-			let goToAllUnreadTitle = NSLocalizedString("Go To All Unread", comment: "Go To All Unread")
-			keys.append(KeyboardManager.createKeyCommand(title: goToAllUnreadTitle, action: "goToAllUnread:", input: "5", modifiers: [.command]))
-		}
+		// Wireloom: the Go To commands (⌘1 to ⌘6) belong to MainTabBarController, so they work in every tab.
 
 		let gotoSettings = NSLocalizedString("Go To Settings", comment: "Go To Settings")
 			keys.append(KeyboardManager.createKeyCommand(title: gotoSettings, action: "goToSettings:", input: ",", modifiers: [.command]))

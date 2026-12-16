@@ -57,26 +57,30 @@ struct SidebarItemNode: Hashable, Sendable {
 @MainActor final class SceneCoordinator: NSObject, UndoableCommandRunner {
 	var undoableCommands = [UndoableCommand]()
 	var undoManager: UndoManager? {
-		return rootSplitViewController.undoManager
+		return navigationController.undoManager
 	}
 
 	private var activityManager = ActivityManager()
 
-	/// Wireloom: the tab layout’s router. Nil in the classic layout.
+	/// Wireloom: the scene’s router, which owns the tabs.
 	weak var router: SceneRouter?
 
-	/// Wireloom: always `.feeds` in the classic layout.
+	/// Wireloom: which tab this coordinator is for.
 	let role: CoordinatorRole
 
-	private var rootSplitViewController: RootSplitViewController!
+	/// Wireloom: the tab’s one navigation stack (SceneCoordinator+Stack.swift).
+	let navigationController: TabNavigationController
 
-	private var mainFeedCollectionViewController: MainFeedCollectionViewController!
-	private var mainTimelineViewController: MainTimelineViewController?
-	private var articleViewController: ArticleViewController?
+	/// Wireloom: a change to the stack waiting for a push or pop in flight to end (SceneCoordinator+Stack.swift).
+	var pendingStackChange: PendingStackChange?
+
+	/// Wireloom: the Feeds tab’s feeds list. Nil in the other tabs, whose first screen is their timeline.
+	private var mainFeedCollectionViewController: MainFeedCollectionViewController?
+	private(set) var mainTimelineViewController: MainTimelineViewController?
+	private(set) var articleViewController: ArticleViewController?
 
 	private let fetchAndMergeArticlesQueue = CoalescingQueue(name: "Fetch and Merge Articles", interval: 0.5)
 	private let rebuildBackingStoresQueue = CoalescingQueue(name: "Rebuild The Backing Stores", interval: 0.5)
-	private let saveColumnWidthsQueue = CoalescingQueue(name: "Save Column Widths", interval: 0.5)
 	private var fetchSerialNumber = 0
 	private let fetchRequestQueue = FetchRequestQueue()
 
@@ -98,21 +102,15 @@ struct SidebarItemNode: Hashable, Sendable {
 	private var savedSearchArticles: ArticleArray?
 	private var savedSearchArticleIDs: Set<String>?
 	private var isRestoringState = false
-	private var hasStartedTabRole = false // Wireloom
 
-	/// Wireloom: the tab bar’s view moving along with a push or pop (`moveTabBar`).
-	private struct TabBarTransition {
-		let serialNumber: Int
-		let isHiding: Bool
-		weak var transitionCoordinator: (any UIViewControllerTransitionCoordinator)?
-	}
+	/// Wireloom: the fetch that restoration waits for, from the moment it has started until restoration ends.
+	/// A newer fetch supersedes it, and its completion would never run, so restoration ends then too.
+	private var restorationFetchSerialNumber: Int?
 
-	/// Wireloom: nil when the tab bar is at rest.
-	private var tabBarTransition: TabBarTransition?
-	private var tabBarTransitionSerialNumber = 0
-
-	var isTimelineViewControllerPending = false
-	var isArticleViewControllerPending = false
+	/// Wireloom: the timeline’s feed and the article when their screens started to leave the stack, so a close clears
+	/// only what still belongs to the screen that closed (`timelineWasClosed`, `articleWasClosed`).
+	private var closingTimelineFeed: AnyObject?
+	private var closingArticle: Article?
 
 	/// `Bool` to track whether a refresh is scheduled.
 	private var isNavigationBarSubtitleRefreshScheduled: Bool = false
@@ -133,8 +131,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	var prefersStatusBarHidden = false
-
 	private let treeControllerDelegate = SidebarTreeControllerDelegate()
 	private let treeController: TreeController
 
@@ -144,11 +140,7 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	var isNavigationDisabled = false
 
-	var isRootSplitCollapsed: Bool {
-		return rootSplitViewController.isCollapsed
-	}
-
-	// In collapsed mode, the article view is in the window only while it’s on top of the navigation stack.
+	// The article view is in the window only while it’s on top of the navigation stack.
 	var isArticleViewControllerShowing: Bool {
 		articleViewController?.viewIfLoaded?.window != nil
 	}
@@ -172,8 +164,14 @@ struct SidebarItemNode: Hashable, Sendable {
 		return treeController.rootNode
 	}
 
-	// At some point we should refactor the current Feed IndexPath out and only use the timeline feed
-	private(set) var currentFeedIndexPath: IndexPath?
+	/// Wireloom: the feeds list’s row for the timeline’s feed, when the list shows it. Feeds tab only.
+	/// The timeline is identified by its `SidebarItem` (`timelineFeed`), not by a row.
+	var currentFeedIndexPath: IndexPath? {
+		guard role.isFeeds, let timelineFeed else {
+			return nil
+		}
+		return indexPathFor(timelineFeed as AnyObject)
+	}
 
 	var timelineIconImage: IconImage? {
 		guard let timelineFeed = timelineFeed else {
@@ -231,54 +229,38 @@ struct SidebarItemNode: Hashable, Sendable {
 		updateShowNamesAndIcons()
 	}
 
-	var prevFeedIndexPath: IndexPath? {
-		guard let indexPath = currentFeedIndexPath else {
-			return nil
+	/// Wireloom: the feeds list’s rows, in the order shown. Empty outside the Feeds tab.
+	private var feedsListNodes: [Node] {
+		guard let mainFeedCollectionViewController else {
+			return []
 		}
-
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-
-		let prevIndexPath: IndexPath? = {
-			if indexPath.row - 1 < 0 {
-				for i in (0..<indexPath.section).reversed() {
-					let numberOfItems = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-					if numberOfItems > 0 {
-						return IndexPath(row: numberOfItems - 1, section: i)
-					}
-				}
-				return nil
-			} else {
-				return IndexPath(row: indexPath.row - 1, section: indexPath.section)
-			}
-		}()
-
-		return prevIndexPath
+		return mainFeedCollectionViewController.currentSidebarSnapshot.itemIdentifiers.map { $0.node }
 	}
 
-	var nextFeedIndexPath: IndexPath? {
-		guard let indexPath = currentFeedIndexPath else {
+	/// Wireloom: where the timeline’s feed is in `feedsListNodes`, when the list shows it.
+	private func feedsListIndexOfTimelineFeed(in nodes: [Node]) -> Int? {
+		guard let timelineFeed else {
 			return nil
 		}
+		return nodes.firstIndex { $0.representedObject === timelineFeed as AnyObject }
+	}
 
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
+	/// The row above the timeline’s feed in the feeds list, without going round.
+	var prevFeedsListItem: SidebarItem? {
+		let nodes = feedsListNodes
+		guard let index = feedsListIndexOfTimelineFeed(in: nodes), index > 0 else {
+			return nil
+		}
+		return nodes[index - 1].representedObject as? SidebarItem
+	}
 
-		let nextIndexPath: IndexPath? = {
-			let numberOfItems = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[indexPath.section])
-			if indexPath.row + 1 >= numberOfItems {
-				for i in indexPath.section + 1..<numberOfSections {
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-					if count > 0 {
-						return IndexPath(row: 0, section: i)
-					}
-				}
-				return nil
-			} else {
-				return IndexPath(row: indexPath.row + 1, section: indexPath.section)
-			}
-		}()
-
-		return nextIndexPath
+	/// The row below the timeline’s feed in the feeds list, without going round.
+	var nextFeedsListItem: SidebarItem? {
+		let nodes = feedsListNodes
+		guard let index = feedsListIndexOfTimelineFeed(in: nodes), index + 1 < nodes.count else {
+			return nil
+		}
+		return nodes[index + 1].representedObject as? SidebarItem
 	}
 
 	var isPrevArticleAvailable: Bool {
@@ -396,97 +378,40 @@ struct SidebarItemNode: Hashable, Sendable {
 		timelineFeed != nil && timelineUnreadCount > 0 && AppDefaults.unreadCountDisplay == .count
 	}
 
-	private static let minimumTimelineWidth: CGFloat = 280
-	private static let maximumTimelineWidth: CGFloat = 440
-
-	private static func clampTimelineWidth(_ width: CGFloat) -> CGFloat {
-		if width < minimumTimelineWidth {
-			return minimumTimelineWidth
-		}
-		if width > maximumTimelineWidth {
-			return maximumTimelineWidth
-		}
-		return width
-	}
-
-	private static let minimumSidebarWidth: CGFloat = 300
-	private static let maximumSidebarWidth: CGFloat = 500
-
-	private static func clampSidebarWidth(_ width: CGFloat) -> CGFloat {
-		if width < minimumSidebarWidth {
-			return minimumSidebarWidth
-		}
-		if width > maximumSidebarWidth {
-			return maximumSidebarWidth
-		}
-		return width
-	}
-
-	/// Wireloom: `role`, `hiddenFeedsList` and `hidingReadArticlesState` are for the tab layout. The Feeds role
-	/// uses the storyboard’s three columns. The other roles use a two-column split view from `TimelineSplitFactory`
-	/// (timeline primary, article secondary) and its `hiddenFeedsList`, which is never shown.
-	init(rootSplitViewController: RootSplitViewController, role: CoordinatorRole = .feeds, hiddenFeedsList: MainFeedCollectionViewController? = nil, hidingReadArticlesState: HidingReadArticlesState? = nil) {
+	/// Wireloom: one coordinator per tab. It makes its tab’s screens from the storyboard and its navigation
+	/// controller, and sets itself as each one’s coordinator before any of their views can load.
+	init(role: CoordinatorRole, hidingReadArticlesState: HidingReadArticlesState) {
 		self.role = role
-		self.hidingReadArticlesState = hidingReadArticlesState ?? HidingReadArticlesState()
-		self.rootSplitViewController = rootSplitViewController
-		if role.isFeeds {
-			self.rootSplitViewController.minimumPrimaryColumnWidth = SceneCoordinator.minimumSidebarWidth
-			self.rootSplitViewController.maximumPrimaryColumnWidth = SceneCoordinator.maximumSidebarWidth
-			self.rootSplitViewController.minimumSupplementaryColumnWidth = SceneCoordinator.minimumTimelineWidth
-			self.rootSplitViewController.maximumSupplementaryColumnWidth = SceneCoordinator.maximumTimelineWidth
-			let restoredTimelineWidth: CGFloat
-			if let savedTimelineWidth = AppDefaults.timelineWidth {
-				restoredTimelineWidth = CGFloat(savedTimelineWidth)
-			} else {
-				restoredTimelineWidth = 400
-			}
-			self.rootSplitViewController.preferredSupplementaryColumnWidth = Self.clampTimelineWidth(restoredTimelineWidth)
-			if let savedSidebarWidth = AppDefaults.sidebarWidth {
-				self.rootSplitViewController.preferredPrimaryColumnWidth = Self.clampSidebarWidth(CGFloat(savedSidebarWidth))
-			}
-		} else {
-			// Wireloom: the timeline is the primary column, at a fixed width that isn’t saved.
-			self.rootSplitViewController.minimumPrimaryColumnWidth = SceneCoordinator.minimumTimelineWidth
-			self.rootSplitViewController.maximumPrimaryColumnWidth = SceneCoordinator.maximumTimelineWidth
-			self.rootSplitViewController.preferredPrimaryColumnWidth = TimelineSplitFactory.listWidth
-		}
-		self.rootSplitViewController.preferredSplitBehavior = .tile
+		self.hidingReadArticlesState = hidingReadArticlesState
 
-		// Wireloom: which rows the feeds list has. The tree is built when the tree controller is created.
-		switch role {
-		case .feeds:
-			if SceneRouter.isTabLayout {
-				let smartFeeds = SmartFeedsController.shared
-				treeControllerDelegate.excludedSmartFeedIDs = Set([smartFeeds.storiesFeed.sidebarItemID, smartFeeds.coverageGapsFeed.sidebarItemID].compactMap { $0 })
-			}
-		case .pinned(let smartFeed):
-			treeControllerDelegate.onlySmartFeed = smartFeed
-		case .search:
-			treeControllerDelegate.isTreeEmpty = true
+		let storyboard = UIStoryboard.main
+		let feedsList: MainFeedCollectionViewController? = role.isFeeds ? storyboard.instantiateController(ofType: MainFeedCollectionViewController.self) : nil
+		let timeline = storyboard.instantiateController(ofType: MainTimelineViewController.self)
+		let article = storyboard.instantiateController(ofType: ArticleViewController.self)
+		// The Feeds tab starts on the feeds list; the others on their timeline. No view is loaded here.
+		let rootViewController: UIViewController = feedsList ?? timeline
+		self.navigationController = TabNavigationController(rootViewController: rootViewController)
+
+		// Wireloom: the Feeds tab’s list leaves out Stories and Coverage Gaps, which have their own tabs.
+		// The tree is built when the tree controller is created. Only the Feeds tab shows it.
+		if role.isFeeds {
+			let smartFeeds = SmartFeedsController.shared
+			treeControllerDelegate.excludedSmartFeedIDs = Set([smartFeeds.storiesFeed.sidebarItemID, smartFeeds.coverageGapsFeed.sidebarItemID].compactMap { $0 })
 		}
 
 		self.treeController = TreeController(delegate: treeControllerDelegate)
 
 		super.init()
 
-		if role.isFeeds {
-			self.mainFeedCollectionViewController = rootSplitViewController.viewController(for: .primary) as? MainFeedCollectionViewController
-		} else {
-			self.mainFeedCollectionViewController = hiddenFeedsList
-		}
-		self.mainFeedCollectionViewController.coordinator = self
-		self.mainFeedCollectionViewController?.navigationController?.delegate = self
+		feedsList?.coordinator = self
+		timeline.coordinator = self
+		article.coordinator = self
+		self.mainFeedCollectionViewController = feedsList
+		self.mainTimelineViewController = timeline
+		self.articleViewController = article
+		navigationController.coordinator = self
+		navigationController.delegate = self
 		updateNavigationBarSubtitles(nil)
-
-		let timelineColumn: UISplitViewController.Column = role.isFeeds ? .supplementary : .primary
-		self.mainTimelineViewController = rootSplitViewController.viewController(for: timelineColumn) as? MainTimelineViewController
-		self.mainTimelineViewController?.coordinator = self
-		self.mainTimelineViewController?.navigationController?.delegate = self
-
-		self.articleViewController = rootSplitViewController.viewController(for: .secondary) as? ArticleViewController
-		self.articleViewController?.coordinator = self
-		self.articleViewController?.navigationController?.delegate = self
-		configureNativeTabBarHiding()
 
 		for sectionNode in treeController.rootNode.childNodes {
 			markExpanded(sectionNode)
@@ -516,6 +441,11 @@ struct SidebarItemNode: Hashable, Sendable {
 				self?.userDefaultsDidChange()
 			}
 		}
+
+		// Wireloom: Stories and Coverage Gaps list their smart feed from the start.
+		if let pinnedSmartFeed = role.pinnedSmartFeed {
+			selectFeed(pinnedSmartFeed)
+		}
 	}
 
 	func restoreWindowState(restoreSelection: Bool) {
@@ -538,7 +468,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		hidingReadArticlesState.copy(from: stateInfo)
 
 		// Ensure the view is loaded so dataSource is initialized before rebuilding
-		_ = mainFeedCollectionViewController.view
+		_ = mainFeedCollectionViewController?.view
 
 		rebuildBackingStores(initialLoad: true)
 
@@ -554,7 +484,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		restoreSelectedSidebarItemAndArticle(stateInfo)
 	}
 
-	/// Wireloom: the tab layout restores the Feeds tab’s selection the first time the tab is on screen,
+	/// Wireloom: the Feeds tab restores its selection the first time the tab is on screen,
 	/// after `restoreWindowState(restoreSelection: false)` at launch.
 	func restoreSelection(_ stateInfo: StateRestorationInfo) {
 		isRestoringState = true
@@ -562,46 +492,28 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	private func restoreSelectedSidebarItemAndArticle(_ stateInfo: StateRestorationInfo) {
-		guard let selectedSidebarItem = stateInfo.selectedSidebarItem else {
-			// Wireloom: first launch selects Stories. In the tab layout Stories is its own tab, so the Feeds tab selects nothing.
-			if AppDefaults.isFirstRun && router == nil {
-				selectDefaultSmartFeedDuringRestoration()
-			} else {
-				isRestoringState = false
-			}
-			return
-		}
-
-		guard let sidebarItemNode = nodeFor(sidebarItemID: selectedSidebarItem),
-			  let indexPath = indexPathFor(sidebarItemNode) else {
-			// Wireloom: a smart feed that is now hidden gives way to Stories. Not in the tab layout (see above).
-			if SmartFeedsController.shared.find(by: selectedSidebarItem) != nil && router == nil {
-				selectDefaultSmartFeedDuringRestoration()
-			} else {
-				isRestoringState = false
-			}
-			return
-		}
-		selectSidebarItem(indexPath: indexPath, animations: []) {
-			self.restoreSelectedArticle(stateInfo)
-		}
-	}
-
-	/// Wireloom: selects Stories, or else the first shown smart feed that lists articles.
-	private func selectDefaultSmartFeedDuringRestoration() {
-		guard let defaultSelection = SmartFeedsController.shared.defaultSelection,
-			  let indexPath = indexPathFor(defaultSelection as AnyObject) else {
+		// Wireloom: Stories is its own tab, so with nothing saved, or a smart feed that is now hidden, the Feeds tab selects nothing.
+		guard let selectedSidebarItem = stateInfo.selectedSidebarItem,
+			  let sidebarItem = nodeFor(sidebarItemID: selectedSidebarItem)?.representedObject as? SidebarItem else {
+			NavigationLog.log("\(role.logName): restoration: no saved feed to select")
 			isRestoringState = false
 			return
 		}
-		selectSidebarItem(indexPath: indexPath, animations: []) {
-			self.isRestoringState = false
+		NavigationLog.log("\(role.logName): restoration: selects the saved feed, timeline loaded \(mainTimelineViewController?.isViewLoaded ?? false)")
+		selectFeed(sidebarItem, animations: []) {
+			self.restoreSelectedArticle(stateInfo)
+		}
+		if isRestoringState {
+			// The feed’s fetch has started; restoration ends with it (`restoreSelectedArticle`), or when a newer
+			// fetch supersedes it (`cancelPendingAsyncFetches`), since its completion then never runs.
+			restorationFetchSerialNumber = fetchSerialNumber
 		}
 	}
 
 	private func restoreSelectedArticle(_ stateInfo: StateRestorationInfo) {
 		defer {
 			isRestoringState = false
+			restorationFetchSerialNumber = nil
 		}
 
 		guard let articleSpecifier = stateInfo.selectedArticle else {
@@ -612,6 +524,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		AccountManager.shared.fetchArticle(accountID: articleSpecifier.accountID,
 										   articleID: articleSpecifier.articleID)
 
+		NavigationLog.log("\(role.logName): restoration: saved article found \(article != nil), article view loaded \(articleViewController?.isViewLoaded ?? false)")
 		if let article {
 			// Disable animation since this function runs only during state restoration on launch.
 			UIView.performWithoutAnimation {
@@ -633,7 +546,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			return
 		}
 
-		selectSidebarItem(indexPath: nil) {
+		selectFeed(nil) {
 			switch activityType {
 			case .selectFeed:
 				self.handleSelectFeed(activity.userInfo)
@@ -701,15 +614,12 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	/// Opens Settings on the Stories screen.
 	func showStoriesSettings() {
-		// Wireloom: in the tab layout the coordinator of the tab on screen presents it.
+		// Wireloom: the coordinator of the tab on screen presents it.
 		if let router, router.presentingCoordinator !== self {
 			router.presentingCoordinator.showStoriesSettings()
 			return
 		}
-		let settingsView = SettingsView(presentingParentController: rootSplitViewController, opensStories: true)
-		let hostingController = UIHostingController(rootView: settingsView)
-		hostingController.modalPresentationStyle = .formSheet
-		rootSplitViewController.present(hostingController, animated: true)
+		presentSettings(opensStories: true)
 	}
 
 	// MARK: Coverage Gaps (Wireloom)
@@ -735,7 +645,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	/// Your Feeds by Side, from the panel and the sidebar’s Coverage Gaps menu: a sheet (design 4.4).
 	func showFeedsBySide() {
-		let presenter = topPresentingViewController
 		var dismissSheet: () -> Void = {}
 		let sheetView = FeedMixSheet(mix: CoverageGapModel.shared.feedMix, labelFeeds: { [weak self] in
 			dismissSheet()
@@ -752,7 +661,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			sheet.detents = [.medium(), .large()]
 			sheet.prefersGrabberVisible = true
 		}
-		presenter.present(hostingController, animated: true)
+		present(hostingController)
 	}
 
 	/// Label Feeds…: Feed Lean Labels in a sheet, showing only the feeds with no label when there are any (design 4.3).
@@ -762,45 +671,24 @@ struct SidebarItemNode: Hashable, Sendable {
 		let hostingController = UIHostingController(rootView: labelsView)
 		hostingController.modalPresentationStyle = .formSheet
 		hostingController.preferredContentSize = UIViewController.formSheetSize
-		topPresentingViewController.present(hostingController, animated: true)
+		present(hostingController)
 	}
 
 	/// Search for This Story: the search field, searching every article for `searchText` (decision 12).
 	func searchAllArticles(for searchText: String) {
-		// Wireloom: in the tab layout searching is the Search tab’s.
-		if let router {
-			router.showSearch(for: searchText)
-			return
-		}
-		selectSidebarItem(indexPath: nil) {
-			self.rootSplitViewController.showColumn(.supplementary)
-			DispatchQueue.main.async {
-				self.mainTimelineViewController?.showSearchAll(for: searchText)
-			}
-		}
+		// Wireloom: searching is the Search tab’s.
+		router?.showSearch(for: searchText)
 	}
 
-	/// The view controller to present a sheet from: whatever is on top.
-	private var topPresentingViewController: UIViewController {
-		var presenter: UIViewController = presentationBase
-		while let presented = presenter.presentedViewController, !presented.isBeingDismissed {
-			presenter = presented
-		}
-		return presenter
-	}
-
-	/// Wireloom: where the search for the frontmost controller starts. In the tab layout that is the
-	/// tab bar controller, so a sheet can go over any tab, even when this coordinator’s tab isn’t on screen.
+	/// Wireloom: where the search for the frontmost controller starts: the tab bar controller, so a sheet can
+	/// go over any tab, even when this coordinator’s tab isn’t on screen.
 	private var presentationBase: UIViewController {
-		if let tabBarController = router?.tabBarController {
-			return tabBarController
-		}
-		return rootSplitViewController
+		router?.tabBarController ?? navigationController
 	}
 
 	/// Wireloom: false while another tab is selected. A coordinator that isn’t on screen doesn’t navigate.
 	private var isOnScreen: Bool {
-		rootSplitViewController.viewIfLoaded?.window != nil
+		navigationController.viewIfLoaded?.window != nil
 	}
 
 	/// After Your Feeds by Side has gone.
@@ -829,11 +717,15 @@ struct SidebarItemNode: Hashable, Sendable {
 		return article
 	}
 
+	/// Wireloom: focuses the screen on top of the tab’s stack.
 	func resetFocus() {
-		if currentArticle != nil || !role.isFeeds { // Wireloom: other roles’ feeds list is never shown
-			mainTimelineViewController?.focus()
+		let topViewController = navigationController.topViewController
+		if let articleViewController, topViewController === articleViewController {
+			articleViewController.focus()
+		} else if let mainFeedCollectionViewController, topViewController === mainFeedCollectionViewController {
+			mainFeedCollectionViewController.focus()
 		} else {
-			mainFeedCollectionViewController?.focus()
+			mainTimelineViewController?.focus()
 		}
 	}
 
@@ -852,17 +744,8 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func showSearch() {
-		// Wireloom: in the tab layout searching is the Search tab’s.
-		if let router {
-			router.showSearch(for: nil)
-			return
-		}
-		selectSidebarItem(indexPath: nil) {
-			self.rootSplitViewController.showColumn(.supplementary)
-			DispatchQueue.main.asyncAfter(deadline: .now()) {
-				self.mainTimelineViewController!.showSearchAll()
-			}
-		}
+		// Wireloom: searching is the Search tab’s.
+		router?.showSearch(for: nil)
 	}
 
 	// MARK: Notifications
@@ -989,8 +872,8 @@ struct SidebarItemNode: Hashable, Sendable {
 			return
 		}
 
-		// Wireloom: in the tab layout only the Feeds tab discloses, and only while it’s on screen.
-		guard router == nil || (role.isFeeds && isOnScreen) else {
+		// Wireloom: only the Feeds tab discloses, and only while it’s on screen.
+		guard role.isFeeds && isOnScreen else {
 			return
 		}
 
@@ -1067,7 +950,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			guard self.role.isFeeds, let timelineFeed = self.timelineFeed, let sidebarItemID = timelineFeed.sidebarItemID, SmartFeedsController.shared.find(by: sidebarItemID) != nil, !SmartFeedsController.shared.isShown(timelineFeed) else {
 				return
 			}
-			self.selectSidebarItem(indexPath: nil)
+			self.selectFeed(nil)
 		})
 	}
 
@@ -1186,48 +1069,11 @@ struct SidebarItemNode: Hashable, Sendable {
 	// MARK: API
 
 	func didEnterBackground() {
-		settleTabBar() // Wireloom
 		guard role.writesSavedState else {
 			return
 		}
 		hidingReadArticlesState.save()
 		saveExpandedContainers()
-	}
-
-	func timelineDidLayout() {
-		saveColumnWidthsQueue.add(self, #selector(saveTimelineWidth))
-	}
-
-	@objc private func saveTimelineWidth() {
-		guard role.writesSavedState, !rootSplitViewController.isCollapsed, rootSplitViewController.displayMode != .secondaryOnly else {
-			return
-		}
-		// The timeline view extends under the sidebar, so its bounds are wider than the column looks.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5401>
-		let width = mainTimelineViewController?.view.safeAreaLayoutGuide.layoutFrame.width ?? 0
-		guard width > 0 else {
-			return
-		}
-		AppDefaults.timelineWidth = Int(SceneCoordinator.clampTimelineWidth(width))
-	}
-
-	func sidebarDidLayout() {
-		saveColumnWidthsQueue.add(self, #selector(saveSidebarWidth))
-	}
-
-	@objc private func saveSidebarWidth() {
-		// The sidebar is only on screen in the "two" display modes. In the others, a layout pass
-		// during a hide animation could measure a transient width that the clamp would floor to the minimum.
-		let displayMode = rootSplitViewController.displayMode
-		let sidebarIsVisible = displayMode == .twoBesideSecondary || displayMode == .twoOverSecondary || displayMode == .twoDisplaceSecondary
-		guard role.writesSavedState, !rootSplitViewController.isCollapsed, sidebarIsVisible else {
-			return
-		}
-		let width = mainFeedCollectionViewController?.view.safeAreaLayoutGuide.layoutFrame.width ?? 0
-		guard width > 0 else {
-			return
-		}
-		AppDefaults.sidebarWidth = Int(SceneCoordinator.clampSidebarWidth(width))
 	}
 
 	func suspend() {
@@ -1283,16 +1129,10 @@ struct SidebarItemNode: Hashable, Sendable {
 
 		// An already-read article isn’t in the filtered fetch, so fetch it individually.
 		let articleFetcher = SingleArticleFetcher(account: account, articleID: articleToSelect.articleID)
-		let articleKey = ArticleIdentityKey(articleToSelect)
 		fetchAndMergeArticlesAsync(animated: true, including: [articleFetcher]) {
 			self.mainTimelineViewController?.reinitializeArticles(resetScroll: false)
-			// In a collapsed layout, reopening would push the article view over the timeline.
-			guard self.currentArticle == nil, !self.isRootSplitCollapsed, let article = self.articles.first(where: { ArticleIdentityKey($0) == articleKey }) else {
-				self.mainTimelineViewController?.restoreSelectionIfNecessary(adjustScroll: false)
-				return
-			}
-			// Restoring isn’t the user opening the article, so it doesn’t mark it read.
-			self.selectArticle(article, markingRead: false)
+			// Wireloom: the article isn’t reopened: in a navigation stack that would push it over the timeline.
+			self.mainTimelineViewController?.restoreSelectionIfNecessary(adjustScroll: false)
 		}
 	}
 
@@ -1327,16 +1167,13 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	/// When only the article view is showing — iPhone layout, or full-screen on iPad — the article stays open, and in the timeline.
+	/// When the article view is showing, or wanted on the stack, the article stays open, and in the timeline.
 	/// During navigation, deselecting would collide with the push that’s underway.
 	private var keepsCurrentArticleInTimeline: Bool {
 		if isNavigationDisabled {
 			return true
 		}
-		if !isRootSplitCollapsed {
-			return rootSplitViewController.displayMode == .secondaryOnly
-		}
-		return isArticleViewControllerShowing || isArticleViewControllerPending
+		return isArticleViewControllerShowing || wantsInStack(articleViewController)
 	}
 
 	private var isTimelineStarredFeed: Bool {
@@ -1390,16 +1227,17 @@ struct SidebarItemNode: Hashable, Sendable {
 		})
 	}
 
+	/// The feeds list’s row’s node. Feeds tab only.
 	func nodeFor(_ indexPath: IndexPath) -> Node? {
-		guard let sidebarItemNode = mainFeedCollectionViewController.sidebarItemNode(for: indexPath) else {
-			return nil
-		}
-		return sidebarItemNode.node
+		mainFeedCollectionViewController?.sidebarItemNode(for: indexPath)?.node
 	}
 
+	/// The feeds list’s row for a node, when the list shows it. Feeds tab only.
 	func indexPathFor(_ node: Node) -> IndexPath? {
-		let sidebarItemNode = SidebarItemNode(node)
-		return mainFeedCollectionViewController.indexPath(for: sidebarItemNode)
+		guard let mainFeedCollectionViewController else {
+			return nil
+		}
+		return mainFeedCollectionViewController.indexPath(for: SidebarItemNode(node))
 	}
 
 	func articleFor(_ articleID: String) -> Article? {
@@ -1519,18 +1357,10 @@ struct SidebarItemNode: Hashable, Sendable {
 		saveExpandedContainers()
 	}
 
-	func mainFeedIndexPathForCurrentTimeline() -> IndexPath? {
-		guard let node = treeController.rootNode.descendantNodeRepresentingObject(timelineFeed as AnyObject) else {
-			return nil
-		}
-		return indexPathFor(node)
-	}
-
 	/// Wireloom: the feeds list changed between its full and filtered forms (design 5.3), so the
 	/// current feed’s row moved, or is no longer in the list.
 	func feedsListLayoutDidChange() {
-		currentFeedIndexPath = mainFeedIndexPathForCurrentTimeline()
-		mainFeedCollectionViewController.updateFeedSelection(animations: [])
+		mainFeedCollectionViewController?.updateFeedSelection(animations: [])
 	}
 
 	/// Wireloom: the Feeds tab’s health filter rebuilds the feeds list. `rebuildBackingStores` is file-private.
@@ -1538,53 +1368,36 @@ struct SidebarItemNode: Hashable, Sendable {
 		rebuildBackingStores(completion: completion)
 	}
 
+	/// The entry point for choosing a timeline: a feed, folder or smart feed, or nil for none. In the Feeds tab
+	/// its timeline is pushed over the feeds list (nil pops back to the list); a row of the list is chosen through
+	/// `MainFeedCollectionViewController.selectSidebarItem(indexPath:animations:)`.
 	func selectFeed(_ sidebarItem: SidebarItem?, animations: Animations = [], deselectArticle: Bool = true, completion: (() -> Void)? = nil) {
+		Self.logger.debug("SceneCoordinator: selectFeed")
+
 		// Wireloom: a feed the Feeds tab’s health filter leaves out is shown by removing the filter first.
-		if let sidebarItem, mainFeedCollectionViewController.isHealthFilterActive, indexPathFor(sidebarItem as AnyObject) == nil {
+		if let sidebarItem, let mainFeedCollectionViewController, mainFeedCollectionViewController.isHealthFilterActive, indexPathFor(sidebarItem as AnyObject) == nil {
 			mainFeedCollectionViewController.setHealthFilter(nil) { [weak self] in
 				self?.selectFeed(sidebarItem, animations: animations, deselectArticle: deselectArticle, completion: completion)
 			}
 			return
 		}
-		let indexPath: IndexPath? = {
-			if let sidebarItem, let indexPath = indexPathFor(sidebarItem as AnyObject) {
-				return indexPath
-			} else {
-				return nil
-			}
-		}()
-		selectSidebarItem(indexPath: indexPath, animations: animations, deselectArticle: deselectArticle, completion: completion)
-		updateNavigationBarSubtitles(nil)
-	}
 
-	func selectSidebarItem(indexPath: IndexPath?, animations: Animations = [], deselectArticle: Bool = true, completion: (() -> Void)? = nil) {
-		Self.logger.debug("SceneCoordinator: selectSidebarItem")
-
-		// Compare by feed identity, not indexPath — indexPath can change when feeds are added/removed
-		var tappedFeed: AnyObject?
-		if let indexPath {
-			tappedFeed = nodeFor(indexPath)?.representedObject as AnyObject?
-		}
-		guard tappedFeed !== timelineFeed as AnyObject? else {
-			// Same feed — just make sure the timeline is showing.
-			if indexPath != nil {
-				rootSplitViewController.showColumn(.supplementary)
+		// Compared by identity: the same feed just makes sure its timeline is showing.
+		guard sidebarItem.map({ $0 as AnyObject }) !== timelineFeed.map({ $0 as AnyObject }) else {
+			if sidebarItem != nil {
+				showTimeline(animated: !isRestoringState)
 			}
 			completion?()
 			return
 		}
 
-		currentFeedIndexPath = indexPath
-		mainFeedCollectionViewController.updateFeedSelection(animations: animations)
-
 		if deselectArticle {
 			selectArticle(nil)
 		}
 
-		if let ip = indexPath, let node = nodeFor(ip), let sidebarItem = node.representedObject as? SidebarItem {
-
-			self.activityManager.selecting(sidebarItem: sidebarItem)
-			self.rootSplitViewController.showColumn(.supplementary)
+		if let sidebarItem {
+			activityManager.selecting(sidebarItem: sidebarItem)
+			showTimeline(animated: !isRestoringState)
 			setTimelineFeed(sidebarItem, animated: false) {
 				if self.isReadFeedsFiltered {
 					self.rebuildBackingStores()
@@ -1594,22 +1407,21 @@ struct SidebarItemNode: Hashable, Sendable {
 				}
 				completion?()
 			}
-
 		} else {
-
 			setTimelineFeed(nil, animated: false) {
 				if self.isReadFeedsFiltered {
 					self.rebuildBackingStores()
 				}
 				self.activityManager.invalidateSelecting()
-				self.rootSplitViewController.showColumn(.primary)
+				self.popToRoot()
 				if self.role.writesSavedState {
 					AppDefaults.selectedSidebarItem = nil
 				}
 				completion?()
 			}
-
 		}
+		// After `setTimelineFeed` has set the timeline’s feed, from which the row is found.
+		mainFeedCollectionViewController?.updateFeedSelection(animations: animations)
 		updateNavigationBarSubtitles(nil)
 	}
 
@@ -1617,8 +1429,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		if handOffToFeeds({ $0.selectPrevFeed() }) {
 			return
 		}
-		if let indexPath = prevFeedIndexPath {
-			selectSidebarItem(indexPath: indexPath, animations: [.navigation, .scroll])
+		if let sidebarItem = prevFeedsListItem {
+			selectFeed(sidebarItem, animations: [.navigation, .scroll])
 		}
 	}
 
@@ -1626,8 +1438,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		if handOffToFeeds({ $0.selectNextFeed() }) {
 			return
 		}
-		if let indexPath = nextFeedIndexPath {
-			selectSidebarItem(indexPath: indexPath, animations: [.navigation, .scroll])
+		if let sidebarItem = nextFeedsListItem {
+			selectFeed(sidebarItem, animations: [.navigation, .scroll])
 		}
 	}
 
@@ -1648,14 +1460,10 @@ struct SidebarItemNode: Hashable, Sendable {
 		selectSmartFeed(SmartFeedsController.shared.storiesFeed, completion: completion)
 	}
 
-	/// Wireloom: ⌘2 in the classic layout, as the Mac’s Go menu.
-	func selectCoverageGapsFeed(completion: (() -> Void)? = nil) {
-		selectSmartFeed(SmartFeedsController.shared.coverageGapsFeed, completion: completion)
-	}
-
 	/// Wireloom: a row of the Feeds group in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
 	/// once the Feeds tab is on screen. A smart feed or folder is selected as a tap in the feeds list selects
-	/// it; an account, which has no timeline on iOS, is expanded and scrolled to. The feeds list stays shown.
+	/// it, so its timeline is pushed over the feeds list; an account, which has no timeline on iOS, pops to
+	/// the feeds list and is expanded and scrolled to.
 	func openFromTabSidebar(_ target: FeedsSidebarTarget) {
 		guard role.isFeeds else {
 			return
@@ -1663,18 +1471,12 @@ struct SidebarItemNode: Hashable, Sendable {
 		if isSearching {
 			mainTimelineViewController?.hideSearch()
 		}
-		let showsFeedsList = { [weak self] in
-			guard let self, !self.rootSplitViewController.isCollapsed else {
-				return
-			}
-			self.rootSplitViewController.showColumn(.primary, bypassDisplayModeRestriction: true)
-		}
 		switch target {
 		case .smartFeed(let sidebarItemID):
 			guard let smartFeed = SmartFeedsController.shared.find(by: sidebarItemID) else {
 				return
 			}
-			selectSmartFeed(smartFeed, completion: showsFeedsList)
+			selectSmartFeed(smartFeed, completion: nil)
 		case .folder(let accountID, let folderID):
 			guard let account = AccountManager.shared.existingAccount(accountID: accountID),
 				  let folder = account.existingFolder(withID: folderID) else {
@@ -1682,7 +1484,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			}
 			markExpanded(account)
 			ensureFeedIsAvailableToSelect(folder) {
-				self.selectFeed(folder, animations: [.navigation, .scroll], completion: showsFeedsList)
+				self.selectFeed(folder, animations: [.navigation, .scroll])
 			}
 		case .account(let accountID):
 			guard let account = AccountManager.shared.existingAccount(accountID: accountID) else {
@@ -1692,10 +1494,10 @@ struct SidebarItemNode: Hashable, Sendable {
 				guard let self else {
 					return
 				}
-				showsFeedsList()
-				self.mainFeedCollectionViewController.expandAndRevealAccount(account)
+				self.popToRoot()
+				self.mainFeedCollectionViewController?.expandAndRevealAccount(account)
 			}
-			if mainFeedCollectionViewController.isHealthFilterActive {
+			if let mainFeedCollectionViewController, mainFeedCollectionViewController.isHealthFilterActive {
 				mainFeedCollectionViewController.setHealthFilter(nil, completion: revealAccount)
 			} else {
 				revealAccount()
@@ -1735,22 +1537,15 @@ struct SidebarItemNode: Hashable, Sendable {
 		activityManager.reading(feed: timelineFeed, article: article)
 
 		if article == nil {
-			isArticleViewControllerPending = false
 			articleViewController?.article = nil
 			if changingColumns {
-				rootSplitViewController.showColumn(.supplementary)
+				popToTimeline()
 			}
 			mainTimelineViewController?.updateArticleSelection(animations: animations)
 			return
 		}
 
-		if !isNavigationDisabled, rootSplitViewController.isCollapsed, !isArticleViewControllerShowing {
-			// A push will follow — set to false in ArticleViewController.viewDidAppear.
-			// <https://github.com/Ranchero-Software/NetNewsWire/issues/5417>
-			isArticleViewControllerPending = true
-		}
-
-		rootSplitViewController.showColumn(.secondary)
+		showArticle(animated: !isRestoringState)
 		mainTimelineViewController?.didPushArticleViewController = true
 
 		// Mark article as read before navigating to it, so the read status does not flash unread/read on display
@@ -1769,7 +1564,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// Selecting the current article while the article view isn’t showing should show it again.
 	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5516>
 	private func isReselectingHiddenArticle(_ article: Article?) -> Bool {
-		article != nil && isRootSplitCollapsed && !isArticleViewControllerShowing
+		article != nil && !isArticleViewControllerShowing
 	}
 
 	/// The current article should have been cleared on returning to the timeline, so log the state for diagnosis.
@@ -1786,7 +1581,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		Article: \(article.title ?? "(no title)") [\(article.articleID)]
 		Feed: \(article.feed?.nameForDisplay ?? "(unknown)")
 		Timeline: \(timelineFeed?.nameForDisplay ?? "(none)")
-		isArticleViewControllerPending: \(isArticleViewControllerPending)
+		Article wanted on the stack: \(wantsInStack(articleViewController))
 		isRestoringState: \(isRestoringState)
 		isNavigationDisabled: \(isNavigationDisabled)
 		Navigation stack depth: \(navigationStackDepth)
@@ -1904,17 +1699,17 @@ struct SidebarItemNode: Hashable, Sendable {
 			isNavigationDisabled = false
 		}
 
-		selectPrevUnreadFeedFetcher()
+		selectPrevUnreadFeed()
 		selectPrevUnreadArticleInTimeline()
 	}
 
 	/// The feed or folder that Next Unread would select after the current timeline, without selecting it.
 	func nextSidebarItemWithUnreadArticles() -> SidebarItem? {
 		// Wireloom: no next feed or folder outside the Feeds role.
-		guard role.isFeeds, let indexPath = indexPathOfNextUnreadFeed() else {
+		guard role.isFeeds else {
 			return nil
 		}
-		return nodeFor(indexPath)?.representedObject as? SidebarItem
+		return nextUnreadFeedsListItem()
 	}
 
 	func selectNextUnread() {
@@ -1951,17 +1746,19 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 
 		selectNextUnreadFeed {
-			// The supplementary push from selectSidebarItem may still be animating when
+			// The timeline’s push from selectFeed may still be animating when
 			// this completion fires — the async data fetch can outrun the push animation
 			// in compact mode. Wait for the in-flight transition before pushing the
 			// article view controller, or UIKit aborts with NSInternalInconsistencyException
 			// from -[UINavigationController pushViewController:transition:forceImmediate:].
-			if let coordinator = self.mainTimelineViewController?.navigationController?.transitionCoordinator {
+			// Wireloom: from the top of the new timeline. The article on screen stays the current article until
+			// another is selected, so with no unread article loaded it stays shown and its commands still act on it.
+			if let coordinator = self.navigationController.transitionCoordinator {
 				coordinator.animate(alongsideTransition: nil) { _ in
-					self.selectNextUnreadArticleInTimeline()
+					_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
 				}
 			} else {
-				self.selectNextUnreadArticleInTimeline()
+				_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
 			}
 		}
 	}
@@ -2019,14 +1816,13 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func markAsReadAndShowSidebar(_ articlesToMark: [Article], completion: (() -> Void)? = nil) {
-		// Wireloom: a two-column split view has no sidebar to show.
+		// Wireloom: only the Feeds tab has a feeds list to go back to.
 		guard role.isFeeds else {
 			markAllAsReadInTimeline(articlesToMark, completion: completion)
 			return
 		}
 		markAllAsReadInTimeline(articlesToMark) {
-			self.rootSplitViewController.preferredDisplayMode = .twoBesideSecondary
-			self.rootSplitViewController.showColumn(.primary, bypassDisplayModeRestriction: true)
+			self.popToRoot()
 			completion?()
 		}
 	}
@@ -2161,7 +1957,7 @@ struct SidebarItemNode: Hashable, Sendable {
 						self.selectFeed(feed, animations: animations, completion: completion)
 					}
 				}
-				if self.rootSplitViewController.traitCollection.horizontalSizeClass == .compact {
+				if self.navigationController.traitCollection.horizontalSizeClass == .compact {
 					DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: ensureAndSelect)
 				} else {
 					ensureAndSelect()
@@ -2170,30 +1966,13 @@ struct SidebarItemNode: Hashable, Sendable {
 		})
 	}
 
-	func showStatusBar() {
-		prefersStatusBarHidden = false
-		UIView.animate(withDuration: 0.15) {
-			self.rootSplitViewController.setNeedsStatusBarAppearanceUpdate()
-		}
-	}
-
-	func hideStatusBar() {
-		prefersStatusBarHidden = true
-		UIView.animate(withDuration: 0.15) {
-			self.rootSplitViewController.setNeedsStatusBarAppearanceUpdate()
-		}
-	}
-
 	func showSettings() {
-		// Wireloom: in the tab layout the coordinator of the tab on screen presents it.
+		// Wireloom: the coordinator of the tab on screen presents it.
 		if let router, router.presentingCoordinator !== self {
 			router.presentingCoordinator.showSettings()
 			return
 		}
-		let settingsView = SettingsView(presentingParentController: rootSplitViewController)
-		let hostingController = UIHostingController(rootView: settingsView)
-		hostingController.modalPresentationStyle = .formSheet
-		rootSplitViewController.present(hostingController, animated: true)
+		presentSettings(opensStories: false)
 	}
 
 	func showCurrentActivity() {
@@ -2202,20 +1981,20 @@ struct SidebarItemNode: Hashable, Sendable {
 			sheet.detents = [.medium(), .large()]
 			sheet.prefersGrabberVisible = true
 		}
-		rootSplitViewController.present(hostingController, animated: true)
+		present(hostingController)
 	}
 
 	func showAccountInspector(for account: Account) {
 		let hostingController = UIHostingController(rootView: NavigationStack { AccountInspectorView(account: account, isModal: true) })
 		hostingController.modalPresentationStyle = .formSheet
 		hostingController.preferredContentSize = UIViewController.formSheetSize
-		rootSplitViewController.present(hostingController, animated: true)
+		present(hostingController)
 	}
 
 	func showNotificationInspector(for account: Account) {
 		let hostingController = UIHostingController(rootView: AccountNotificationInspectorView(account: account))
 		hostingController.modalPresentationStyle = .formSheet
-		rootSplitViewController.present(hostingController, animated: true)
+		present(hostingController)
 	}
 
 	func showFeedInspector() {
@@ -2232,7 +2011,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		feedInspectorNavController.modalPresentationStyle = .formSheet
 		feedInspectorNavController.preferredContentSize = FeedInspectorViewController.preferredContentSizeForFormSheetDisplay
 		feedInspectorController.feed = feed
-		rootSplitViewController.present(feedInspectorNavController, animated: true)
+		present(feedInspectorNavController)
 	}
 
 	func showAddFeed(initialFeed: String? = nil, initialFeedName: String? = nil, initialMode: AddFeedMode? = nil) {
@@ -2247,11 +2026,11 @@ struct SidebarItemNode: Hashable, Sendable {
 
 		// Presenting over an active nav-bar-hosted search bar crashes inside UIKit.
 		guard let mainTimelineViewController else {
-			rootSplitViewController.present(hostingController, animated: true)
+			present(hostingController)
 			return
 		}
 		mainTimelineViewController.hideSearch {
-			self.rootSplitViewController.present(hostingController, animated: true)
+			self.present(hostingController)
 		}
 	}
 
@@ -2265,11 +2044,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		let hostingController = UIHostingController(rootView: AddFolderView())
 		hostingController.modalPresentationStyle = .formSheet
 		hostingController.preferredContentSize = UIViewController.formSheetSize
-		if role.isFeeds {
-			mainFeedCollectionViewController.present(hostingController, animated: true)
-		} else {
-			rootSplitViewController.present(hostingController, animated: true) // Wireloom: the feeds list isn’t shown
-		}
+		present(hostingController)
 	}
 
 	func showFullScreenImage(image: UIImage, imageTitle: String?, transition: ImageTransition) {
@@ -2280,7 +2055,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		let navController = UINavigationController(rootViewController: imageVC)
 		navController.modalPresentationStyle = .currentContext
 		navController.transitioningDelegate = transition
-		rootSplitViewController.present(navController, animated: true)
+		present(navController)
 	}
 
 	func homePageURLForFeed(_ indexPath: IndexPath) -> URL? {
@@ -2316,8 +2091,8 @@ struct SidebarItemNode: Hashable, Sendable {
 	func showInAppBrowser() {
 		if currentArticle != nil {
 			articleViewController?.openInAppBrowser()
-		} else if role.isFeeds { // Wireloom: other roles’ feeds list is never shown
-			mainFeedCollectionViewController.openInAppBrowser()
+		} else {
+			mainFeedCollectionViewController?.openInAppBrowser() // Wireloom: only the Feeds tab has a feeds list
 		}
 	}
 
@@ -2329,19 +2104,14 @@ struct SidebarItemNode: Hashable, Sendable {
 		activityManager.invalidateBrowsing()
 	}
 
-	/// Wireloom: the reader chose, in the tab bar, the tab that is already showing. Below the tab’s first
-	/// screen in a collapsed split view (a feed’s article list in the Feeds tab), this goes back to the first
-	/// screen, as the back button would. On the first screen it scrolls the list to the top.
-	func returnToFirstScreenOrScrollToTop() {
-		guard router != nil, rootSplitViewController.isViewLoaded else {
-			return
-		}
-		if rootSplitViewController.isCollapsed, let stackNavigationController, stackNavigationController.viewControllers.count > 1 {
-			stackNavigationController.popToRootViewController(animated: true)
+	/// Wireloom: the reader chose, in the tab bar, the tab that is already showing. Below the tab’s first screen
+	/// UIKit pops the stack to it. On the first screen this scrolls its list to the top.
+	func scrollRootListToTopIfShown() {
+		guard navigationController.viewControllers.count == 1 else {
 			return
 		}
 		let listView: UIScrollView?
-		if role.isFeeds {
+		if let mainFeedCollectionViewController {
 			listView = mainFeedCollectionViewController.isViewLoaded ? mainFeedCollectionViewController.collectionView : nil
 		} else if let mainTimelineViewController, mainTimelineViewController.isViewLoaded {
 			listView = mainTimelineViewController.collectionView
@@ -2351,43 +2121,48 @@ struct SidebarItemNode: Hashable, Sendable {
 		guard let listView else {
 			return
 		}
+		NavigationLog.log("\(role.logName): reselected at depth 1, scrolls to the top")
 		let topOffset = CGPoint(x: listView.contentOffset.x, y: -listView.adjustedContentInset.top)
 		listView.setContentOffset(topOffset, animated: true)
 	}
 
+	/// Keyboard: back to the feeds list (Feeds tab only), then focus it.
 	func navigateToFeeds() {
-		// Wireloom: a two-column split view’s primary column is the timeline, already to the left.
-		guard role.isFeeds else {
+		// Wireloom: outside the Feeds tab the timeline is the first screen, already on the left.
+		guard role.isFeeds, !isNavigationDisabled else {
 			return
 		}
-		revealColumn(.primary) { [weak self] in
+		popToRoot()
+		focusWhenTransitionCompletes { [weak self] in
 			self?.mainFeedCollectionViewController?.focus()
 		}
 	}
 
+	/// Keyboard: the timeline, then focus it.
 	func navigateToTimeline() {
-		// Only auto-select the first article in three-pane mode, where it populates the
-		// detail pane without hiding the timeline.
-		let displayMode = rootSplitViewController.displayMode
-		let isThreePane = !isRootSplitCollapsed && displayMode != .oneBesideSecondary && displayMode != .secondaryOnly
-		if isThreePane && currentArticle == nil && articles.count > 0 {
-			selectArticle(articles[0])
+		guard !isNavigationDisabled else {
+			return
 		}
-		revealColumn(.supplementary) { [weak self] in
+		showTimeline(animated: true)
+		focusWhenTransitionCompletes { [weak self] in
 			self?.mainTimelineViewController?.focus()
 		}
 	}
 
 	func navigateToDetail() {
-		// If nothing is selected, open the first article so right-arrow reveals the detail even in
-		// collapsed and two-pane layouts. selectArticle reveals/pushes the detail column itself.
+		// If nothing is selected, open the first article so right-arrow reveals the article.
+		// selectArticle pushes the article itself.
 		if currentArticle == nil {
 			guard articles.count > 0 else {
 				return
 			}
 			selectArticle(articles[0])
 		}
-		revealColumn(.secondary) { [weak self] in
+		guard !isNavigationDisabled else {
+			return
+		}
+		showArticle(animated: true)
+		focusWhenTransitionCompletes { [weak self] in
 			self?.articleViewController?.focus()
 		}
 	}
@@ -2417,14 +2192,8 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// `SFSafariViewController` or Settings,
 	/// otherwise, this function does nothing.
 	func dismissIfLaunchingFromExternalAction() {
-		// Wireloom: other roles’ feeds list is never shown.
-		let presentingController: UIViewController
-		if role.isFeeds {
-			presentingController = mainFeedCollectionViewController
-		} else {
-			presentingController = rootSplitViewController
-		}
-		guard let presentedController = presentingController.presentedViewController else {
+		// Wireloom: sheets are presented from the tab bar controller (`present`).
+		guard let presentedController = presentationBase.presentedViewController else {
 			return
 		}
 
@@ -2439,153 +2208,95 @@ struct SidebarItemNode: Hashable, Sendable {
 
 }
 
-// MARK: UISplitViewControllerDelegate
+// MARK: Closing Screens (Wireloom)
 
-extension SceneCoordinator: UISplitViewControllerDelegate {
+extension SceneCoordinator {
 
-	func splitViewController(_ svc: UISplitViewController, topColumnForCollapsingToProposedTopColumn proposedTopColumn: UISplitViewController.Column) -> UISplitViewController.Column {
-		// Wireloom: a two-column split view has no supplementary column: the timeline is primary.
-		guard role.isFeeds else {
-			return currentArticle != nil && proposedTopColumn == .secondary ? .secondary : .primary
+	/// The timeline left the Feeds tab’s stack (MainTimelineViewController.viewDidDisappear, or the article’s when
+	/// both went at once). Only when the coordinator no longer wants the timeline on its stack (`wantsInStack`) did
+	/// the reader go back: then the feed selection and its activities are cleared. When it is wanted (in the stack
+	/// again, or a waiting change will push it), a newer selection replaced it, and that selection stays.
+	/// The other tabs’ timeline is their first screen and never leaves.
+	func timelineWasClosed() {
+		let isWanted = wantsInStack(mainTimelineViewController)
+		let isSameFeed = closingTimelineFeed === timelineFeed.map({ $0 as AnyObject })
+		closingTimelineFeed = nil
+		NavigationLog.log("\(role.logName): timeline closed, still wanted \(isWanted), same feed \(isSameFeed)")
+		guard role.isFeeds, !isWanted, isSameFeed else {
+			return
 		}
-		switch proposedTopColumn {
-		case .supplementary:
-			if currentFeedIndexPath != nil {
-				return .supplementary
-			} else {
-				return .primary
-			}
-		case .secondary:
-			if currentArticle != nil {
-				return .secondary
-			} else {
-				if currentFeedIndexPath != nil {
-					return .supplementary
-				} else {
-					return .primary
-				}
-			}
-		default:
-			return .primary
+		activityManager.invalidateCurrentActivities()
+		selectFeed(nil, animations: [.scroll, .select, .navigation])
+	}
+
+	/// The article left the stack (ArticleViewController.viewDidDisappear). Only when the coordinator no longer wants
+	/// the article on its stack did the reader go back: then the current article, its row’s selection and the
+	/// reading activity are cleared, and the bars the article may have hidden are shown again. When it is wanted
+	/// (in the stack again, or a waiting change will push it), a newer article replaced it, and that article stays.
+	func articleWasClosed() {
+		let isWanted = wantsInStack(articleViewController)
+		NavigationLog.log("\(role.logName): article closed, still wanted \(isWanted)")
+		guard !isWanted else {
+			return
+		}
+		if role.isFeeds && !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
+			// Popped straight to the feeds list: the timeline went too, without appearing.
+			timelineWasClosed()
+		}
+
+		// The article’s toolbar belongs to the article: the lists have none.
+		navigationController.setToolbarHidden(true, animated: true)
+
+		// A newer article chosen while this one was leaving stays.
+		let isSameArticle = closingArticle.map { isCurrentArticle($0) } ?? (currentArticle == nil)
+		closingArticle = nil
+		guard isSameArticle else {
+			return
+		}
+		currentArticle = nil
+		mainTimelineViewController?.updateArticleSelection(animations: [.scroll, .select, .navigation])
+		activityManager.invalidateReading()
+	}
+
+	/// The timeline starts to leave the stack (MainTimelineViewController.viewWillDisappear with
+	/// `isMovingFromParent`): the feed it shows, for `timelineWasClosed`.
+	func timelineWillClose() {
+		closingTimelineFeed = timelineFeed.map { $0 as AnyObject }
+	}
+
+	/// The article starts to leave the stack (ArticleViewController.viewWillDisappear with `isMovingFromParent`):
+	/// the article it shows, and the timeline’s feed when the timeline leaves with it, for `articleWasClosed`.
+	func articleWillClose() {
+		closingArticle = currentArticle
+		if !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
+			closingTimelineFeed = timelineFeed.map { $0 as AnyObject }
 		}
 	}
 
-	func splitViewController(_ svc: UISplitViewController, willChangeTo displayMode: UISplitViewController.DisplayMode) {
-		// Save only user-initiated changes. UIKit also changes the display mode during
-		// rotation, window resizes, and background snapshots, and those must not be saved.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5524>
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5602>
-		let isSceneActive = svc.view.window?.windowScene?.activationState == .foregroundActive
-		if role.writesSavedState && isSceneActive && !svc.isCollapsed && !rootSplitViewController.isSizeChanging {
-			AppDefaults.splitViewPreferredDisplayMode = displayMode.rawValue
-		}
-		mainTimelineViewController?.updateToolbarProgressView(for: displayMode)
-		mainTimelineViewController?.preserveScrollPosition(alongside: svc.transitionCoordinator)
+	/// The timeline’s Mark All as Read button, for the keyboard command’s confirmation to point at.
+	var timelineMarkAllAsReadButton: UIBarButtonItem? {
+		mainTimelineViewController?.markAllAsReadButton
 	}
-
-	func splitViewControllerDidCollapse(_ svc: UISplitViewController) {
-		mainFeedCollectionViewController?.splitViewStateDidChange()
-		mainTimelineViewController?.splitViewStateDidChange()
-		settleTabBar() // Wireloom
-	}
-
-	func splitViewControllerDidExpand(_ svc: UISplitViewController) {
-		mainFeedCollectionViewController?.splitViewStateDidChange()
-		mainTimelineViewController?.splitViewStateDidChange()
-		settleTabBar() // Wireloom
-	}
-
 }
 
 // MARK: UINavigationControllerDelegate
 
+/// Wireloom: logged only, to confirm that the calls arrive with a navigation controller directly in a tab.
+/// Nothing depends on them: closing a screen is handled from its own `viewDidDisappear`.
 extension SceneCoordinator: UINavigationControllerDelegate {
 
-	/// Wireloom: in the tab layout the tab bar is hidden below the tab’s first screen in a collapsed split view
-	/// (design 6.5). Its view moves and fades along with the push or pop (`moveTabBar`).
 	func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-		guard router != nil, !SceneRouter.usesNativeTabBarHiding else {
-			return
-		}
-		// A column’s own navigation controller, pushed inside the stack’s, doesn’t know what the stack shows,
-		// and the transition is the stack’s.
-		let isStack = navigationController === stackNavigationController
-		let shownViewController = isStack ? viewController : stackNavigationController?.topViewController
-		let transitionCoordinator = stackNavigationController?.transitionCoordinator ?? navigationController.transitionCoordinator
-		guard isStack || transitionCoordinator != nil else {
-			return // `didShow` follows
-		}
-		moveTabBar(toHidden: shouldHideTabBar(showing: shownViewController), alongside: transitionCoordinator)
+		NavigationLog.log("\(role.logName): willShow \(type(of: viewController)), depth \(navigationController.viewControllers.count), animated \(animated)")
 	}
 
 	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
-		updateTabBarVisibility()
-		if router != nil {
-			// Again once UIKit has finished its own work at the end of the transition, and once more after the
-			// feeds list has cleared its selection, which follows a pop back to it.
-			DispatchQueue.main.async { [weak self] in
-				self?.updateTabBarVisibility()
-			}
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-				self?.updateTabBarVisibility()
-			}
-		}
-
-		guard UIApplication.shared.applicationState != .background else {
-			return
-		}
-
-		guard rootSplitViewController.isCollapsed else {
-			return
-		}
-
-		// If we are showing the Feeds and only the feeds start clearing stuff
-		if viewController === mainFeedCollectionViewController && !isTimelineViewControllerPending {
-			activityManager.invalidateCurrentActivities()
-			selectFeed(nil, animations: [.scroll, .select, .navigation])
-			return
-		}
-
-		// If we are using a phone and navigate away from the detail, clear up the article resources (including activity).
-		// Don’t clear it if we have pushed an ArticleViewController, but don’t yet see it on the navigation stack.
-		// This happens when we are going to the next unread and we need to grab another timeline to continue.  The
-		// ArticleViewController will be pushed, but we will briefly show the Timeline.  Don’t clear things out when that happens.
-		// Also skip during state restoration so we don’t clear the restored article.
-		if viewController === mainTimelineViewController && rootSplitViewController.isCollapsed && !isArticleViewControllerPending && !isRestoringState {
-			currentArticle = nil
-			mainTimelineViewController?.updateArticleSelection(animations: [.scroll, .select, .navigation])
-			activityManager.invalidateReading()
-
-			// Restore any bars hidden by the article controller
-			showStatusBar()
-			navigationController.setNavigationBarHidden(false, animated: true)
-			navigationController.setToolbarHidden(SceneRouter.hidesTimelineToolbar(in: rootSplitViewController), animated: true) // Wireloom: false in the classic layout
-			return
-		}
+		NavigationLog.log("\(role.logName): didShow \(type(of: viewController)), depth \(navigationController.viewControllers.count)")
 	}
-
 }
 
 // MARK: Tab Layout (Wireloom)
 
 extension SceneCoordinator {
-
-	/// A Stories, Coverage Gaps or Search tab, the first time it is on screen: builds its list, and Stories and
-	/// Coverage Gaps then show their smart feed. Nothing else is restored, and nothing is saved.
-	func startTabRoleIfNeeded() {
-		guard !role.isFeeds, !hasStartedTabRole else {
-			return
-		}
-		hasStartedTabRole = true
-		// The feeds list is never shown. Load its view so its data source exists before the snapshot.
-		_ = mainFeedCollectionViewController.view
-		markExpanded(SmartFeedsController.shared)
-		rebuildBackingStores(initialLoad: true, completion: { [weak self] in
-			// In case the snapshot wasn’t in the data source yet when selecting below.
-			self?.selectPinnedSmartFeedIfNeeded()
-		})
-		selectPinnedSmartFeedIfNeeded()
-	}
 
 	/// The Search tab: back to the results and into the search field, searching every article for `searchText`
 	/// when given. Without text, a search the user left is left as it is.
@@ -2596,7 +2307,7 @@ extension SceneCoordinator {
 		if searchText == nil && isSearching {
 			return
 		}
-		rootSplitViewController.showColumn(.primary)
+		popToRoot()
 		DispatchQueue.main.async {
 			if let searchText {
 				self.mainTimelineViewController?.showSearchAll(for: searchText)
@@ -2625,14 +2336,6 @@ extension SceneCoordinator {
 		}
 	}
 
-	/// The list of a Stories or Coverage Gaps tab is its smart feed, at the first row.
-	private func selectPinnedSmartFeedIfNeeded() {
-		guard timelineFeed == nil, let pinnedSmartFeed = role.pinnedSmartFeed, let indexPath = indexPathFor(pinnedSmartFeed as AnyObject) else {
-			return
-		}
-		selectSidebarItem(indexPath: indexPath, animations: [])
-	}
-
 	/// In a Stories, Coverage Gaps or Search tab, commands about feeds and folders go to the Feeds tab:
 	/// the router selects it, then runs `action` on its coordinator. True when handed off.
 	private func handOffToFeeds(_ action: @escaping (SceneCoordinator) -> Void) -> Bool {
@@ -2643,7 +2346,7 @@ extension SceneCoordinator {
 		return true
 	}
 
-	/// The one coordinator that handles theme downloads: in the tab layout, the one on screen.
+	/// The one coordinator that handles theme downloads: the one on screen.
 	private var isPresentingCoordinator: Bool {
 		guard let router else {
 			return true
@@ -2651,288 +2354,30 @@ extension SceneCoordinator {
 		return router.presentingCoordinator === self
 	}
 
-	/// Design 6.5: the tab bar shows on the tab’s first screen (the feeds list, or the Stories, Coverage Gaps or
-	/// Search list) and is hidden on any screen below it in a collapsed split view. For the router after it
-	/// selects this coordinator’s tab, and after a push, pop, collapse or expand.
-	///
-	/// While the bar is moving along with a push or pop this does nothing: that transition’s end sets the bar.
-	func updateTabBarVisibility() {
-		guard let router, !SceneRouter.usesNativeTabBarHiding else {
-			return
-		}
-		if let tabBarTransition {
-			// Still running while its transition coordinator is alive and the stack is in a transition.
-			guard tabBarTransition.transitionCoordinator == nil || stackNavigationController?.transitionCoordinator == nil else {
-				return
-			}
-			// The transition has gone without its completion running.
-			self.tabBarTransition = nil
-		}
-		guard isOnScreen else {
-			return
-		}
-		// Reset before the bar is set, in the same turn, so that nothing of ours is changed on a hidden bar.
-		router.resetTabBarAppearance()
-		setTabBarHidden(prefersTabBarHidden, animated: false)
-	}
-
-	/// Ends a tab bar animation at once, for what the stack shows now: the split view expanded or collapsed,
-	/// or the scene went to the background, during a push or pop.
-	func settleTabBar() {
-		tabBarTransition = nil
-		updateTabBarVisibility()
-	}
-
-	/// The router is about to set the tab bar itself (a tab was selected) and has reset the bar’s view: an
-	/// animation still in flight here is forgotten, and its completion then does nothing.
-	func abandonTabBarTransition() {
-		tabBarTransition = nil
-	}
-
-	/// Whether the tab bar should be hidden for what this coordinator’s stack shows now (`updateTabBarVisibility`).
-	/// The router reads it when it selects this coordinator’s tab, before the tab is on screen.
-	var prefersTabBarHidden: Bool {
-		shouldHideTabBar(showing: stackNavigationController?.topViewController)
-	}
-
-	/// The navigation controller that holds the stack when collapsed: the feeds list’s, or in two columns the timeline’s.
-	private var stackNavigationController: UINavigationController? {
-		role.isFeeds ? mainFeedCollectionViewController?.navigationController : mainTimelineViewController?.navigationController
-	}
-
-	/// True when `viewController`, as the stack’s top, is below the tab’s first screen of a collapsed split view.
-	/// Collapsed, a column’s navigation controller can be pushed inside the stack’s, so the screen is found by
-	/// following nested navigation controllers to their top.
-	private func shouldHideTabBar(showing viewController: UIViewController?) -> Bool {
-		guard router != nil, rootSplitViewController.isViewLoaded, rootSplitViewController.isCollapsed, var screen = viewController else {
-			return false
-		}
-		while let navigationController = screen as? UINavigationController, let topViewController = navigationController.topViewController {
-			screen = topViewController
-		}
-		// The owner’s decision (16 December 2026): only the article hides the bar. A feed’s article list in the
-		// Feeds tab keeps it, like the lists that are a tab’s first screen.
-		guard let articleViewController else {
-			return false
-		}
-		return screen === articleViewController
-	}
-
-	/// Design 6.5, the motion: the tab bar slides down off the bottom edge and fades out with a push below a tab’s
-	/// first screen, and slides up and fades in with a pop back to it, as part of that transition, so it follows
-	/// a back swipe and returns if the swipe is let go. With Reduce Motion it only fades. Only the bar’s view is
-	/// animated (`SceneRouter.moveTabBarAway(by:)`); UIKit’s own hidden state changes only at rest: after a
-	/// push, and before a pop with the bar’s view already away. Called from `willShow`.
-	private func moveTabBar(toHidden hidden: Bool, alongside transitionCoordinator: (any UIViewControllerTransitionCoordinator)?) {
-		guard isOnScreen, let router else {
-			return
-		}
-		let tabBarController = router.tabBarController
-		if let tabBarTransition {
-			// `willShow` comes more than once for one transition: from a column’s navigation controller inside
-			// the stack’s, and again when a back swipe is let go (the transition then reverses the bar itself).
-			let inFlightCoordinator = tabBarTransition.transitionCoordinator
-			if tabBarTransition.isHiding == hidden || inFlightCoordinator?.isCancelled == true || (inFlightCoordinator != nil && inFlightCoordinator === transitionCoordinator) {
-				return
-			}
-			// Another transition began before the first one’s completion ran.
-			self.tabBarTransition = nil
-			router.resetTabBarAppearance()
-		}
-		let usesBottomTabBar = rootSplitViewController.isCollapsed && tabBarController.traitCollection.horizontalSizeClass == .compact
-		guard let transitionCoordinator, transitionCoordinator.isAnimated, usesBottomTabBar else {
-			// Not animated, or not the bottom bar of a compact width: the end state at once.
-			router.resetTabBarAppearance()
-			setTabBarHidden(hidden, animated: false)
-			return
-		}
-		guard tabBarController.isTabBarHidden != hidden else {
-			// Between two screens below the first, or the bar is already as wanted: checked when it ends.
-			transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
-				self?.updateTabBarVisibility()
-			}
-			return
-		}
-
-		tabBarTransitionSerialNumber += 1
-		let serialNumber = tabBarTransitionSerialNumber
-		tabBarTransition = TabBarTransition(serialNumber: serialNumber, isHiding: hidden, transitionCoordinator: transitionCoordinator)
-
-		// Far enough for a floating bar to clear the bottom edge.
-		let tabBarSlideMargin: CGFloat = 8
-		let offset = UIAccessibility.isReduceMotionEnabled ? 0 : tabBarController.tabBar.bounds.height + tabBarController.view.safeAreaInsets.bottom + tabBarSlideMargin
-
-		if !hidden {
-			// The bar is there again for UIKit, with its view away, and comes in with the pop.
-			setTabBarHidden(false, animated: false)
-			router.revealTabBarView()
-			UIView.performWithoutAnimation {
-				router.moveTabBarAway(by: offset)
-			}
-		}
-		// The bar isn’t inside the navigation transition’s container view, so its view is named.
-		let isQueued = transitionCoordinator.animateAlongsideTransition(in: tabBarController.view, animation: { [weak router] _ in
-			if hidden {
-				router?.moveTabBarAway(by: offset)
-			} else {
-				router?.moveTabBarBack()
-			}
-		}, completion: { [weak self] context in
-			self?.tabBarTransitionDidEnd(serialNumber, isCancelled: context.isCancelled)
-		})
-		if !isQueued {
-			tabBarTransitionDidEnd(serialNumber, isCancelled: false)
+	/// The one way the coordinator presents a sheet or an alert: from the topmost presented controller that isn’t
+	/// being dismissed, starting at the tab bar controller, once any presentation in flight has ended.
+	func present(_ viewController: UIViewController) {
+		withFrontmostController { [weak self] presenter in
+			NavigationLog.log("\(self?.role.logName ?? "?"): present \(type(of: viewController)) from \(type(of: presenter))")
+			presenter.present(viewController, animated: true)
 		}
 	}
 
-	/// One of this coordinator’s screens is about to appear. Wireloom: the tab bar’s motion (design 6.5) starts
-	/// here as well as in `willShow`, because on a device the navigation controller’s delegate calls did not
-	/// arrive in the tab layout. `moveTabBar` ignores a second call for the same transition.
-	func screenWillAppear(_ viewController: UIViewController) {
-		guard router != nil, !SceneRouter.usesNativeTabBarHiding else {
-			return
+	/// Settings, with its Done button, as a sheet. What Settings hands off to is presented from the same presenter.
+	private func presentSettings(opensStories: Bool) {
+		withFrontmostController { [weak self] presenter in
+			NavigationLog.log("\(self?.role.logName ?? "?"): present Settings from \(type(of: presenter))")
+			let settingsView = SettingsView(presentingParentController: presenter, coordinator: self, opensStories: opensStories)
+			let hostingController = UIHostingController(rootView: settingsView)
+			hostingController.modalPresentationStyle = .formSheet
+			presenter.present(hostingController, animated: true)
 		}
-		let transitionCoordinator = viewController.transitionCoordinator
-		let wantsHidden = shouldHideTabBar(showing: viewController)
-		moveTabBar(toHidden: wantsHidden, alongside: transitionCoordinator)
-	}
-
-	/// The push or pop that moved the tab bar has ended: completed, or cancelled (a back swipe let go).
-	private func tabBarTransitionDidEnd(_ serialNumber: Int, isCancelled: Bool) {
-		guard let tabBarTransition, tabBarTransition.serialNumber == serialNumber else {
-			return // reset or replaced since
-		}
-		self.tabBarTransition = nil
-		Self.logger.debug("SceneCoordinator: tab bar transition ended, hiding: \(tabBarTransition.isHiding), cancelled: \(isCancelled)")
-		if tabBarTransition.isHiding != isCancelled {
-			// A completed push, or a cancelled pop: below the first screen. The bar is hidden for UIKit and its
-			// view hidden at once, and only then put back in its place, so it is never seen there in between.
-			setTabBarHidden(true, animated: false)
-			router?.concealTabBarView()
-			router?.resetTabBarAppearance()
-		} else {
-			// A completed pop, or a cancelled push: brings the bar back if UIKit and the screen are out of step.
-			router?.resetTabBarAppearance()
-			updateTabBarVisibility()
-		}
-	}
-
-	/// The experiment `SceneRouter.usesNativeTabBarHiding`: UIKit hides the tab bar for the screens pushed below a
-	/// tab’s first screen in a collapsed split view. Collapsed, a column is pushed onto the stack as its own
-	/// navigation controller, so the property is set on that and on its root. Properties only: no view is loaded.
-	private func configureNativeTabBarHiding() {
-		guard SceneRouter.usesNativeTabBarHiding else {
-			return
-		}
-		articleViewController?.hidesBottomBarWhenPushed = true
-		articleViewController?.navigationController?.hidesBottomBarWhenPushed = true
-		if role.isFeeds {
-			// The feeds list is the first screen; the timeline is pushed below it.
-			mainTimelineViewController?.hidesBottomBarWhenPushed = true
-			mainTimelineViewController?.navigationController?.hidesBottomBarWhenPushed = true
-		}
-	}
-
-	/// Only the tab on screen changes the tab bar. Hiding is applied even when `isTabBarHidden` already says
-	/// hidden: a navigation transition can bring the bar back without that flag changing.
-	private func setTabBarHidden(_ hidden: Bool, animated: Bool) {
-		guard isOnScreen, let tabBarController = router?.tabBarController else {
-			return
-		}
-		let isChange = tabBarController.isTabBarHidden != hidden
-		if !hidden && !isChange {
-			// UIKit says the bar is shown. If it isn’t actually on screen, a transition left the two out of
-			// step, and showing it again would do nothing: so it is hidden first, then shown.
-			guard tabBarIsOffScreen(tabBarController) else {
-				return
-			}
-			Self.logger.debug("SceneCoordinator: tab bar shown again after falling out of step")
-			tabBarController.setTabBarHidden(true, animated: false)
-			tabBarController.setTabBarHidden(false, animated: false)
-			return
-		}
-		Self.logger.debug("SceneCoordinator: tab bar hidden: \(hidden)")
-		tabBarController.setTabBarHidden(hidden, animated: animated && isChange)
-	}
-
-	/// True when the bottom tab bar of a compact, collapsed layout is not actually visible. Never true at
-	/// regular width, where the tabs are at the top or in the sidebar and the bottom bar is not used.
-	private func tabBarIsOffScreen(_ tabBarController: UITabBarController) -> Bool {
-		guard rootSplitViewController.isCollapsed, tabBarController.traitCollection.horizontalSizeClass == .compact else {
-			return false
-		}
-		let tabBar = tabBarController.tabBar
-		if tabBar.isHidden || tabBar.alpha < 0.01 {
-			return true
-		}
-		guard let containerView = tabBarController.viewIfLoaded else {
-			return false
-		}
-		return tabBar.convert(tabBar.bounds, to: containerView).minY >= containerView.bounds.maxY
 	}
 }
 
 // MARK: Private
 
 private extension SceneCoordinator {
-
-	// Reveal the destination column, then focus it. Works across collapsed (iPhone),
-	// two-pane, and three-pane layouts, so arrow-key navigation isn’t limited to the
-	// case where all columns are already visible.
-	// <https://github.com/Ranchero-Software/NetNewsWire/issues/3138>
-	func revealColumn(_ column: UISplitViewController.Column, thenFocus focus: @escaping @MainActor () -> Void) {
-		if isRootSplitCollapsed {
-			revealColumnInCollapsedMode(column, thenFocus: focus)
-		} else {
-			rootSplitViewController.showColumn(column, bypassDisplayModeRestriction: true)
-			// Defer focus so becomeFirstResponder targets the revealed column, not the outgoing one.
-			Task { @MainActor in
-				focus()
-			}
-		}
-	}
-
-	func revealColumnInCollapsedMode(_ column: UISplitViewController.Column, thenFocus focus: @escaping @MainActor () -> Void) {
-		// Wireloom: in a two-column split view the timeline is primary and its navigation controller holds the stack.
-		let stackNavigationController = role.isFeeds ? mainFeedCollectionViewController.navigationController : mainTimelineViewController?.navigationController
-		guard !isNavigationDisabled, let navController = stackNavigationController else {
-			return
-		}
-		let targetViewController: UIViewController?
-		switch column {
-		case .primary:
-			if role.isFeeds {
-				targetViewController = mainFeedCollectionViewController
-			} else {
-				targetViewController = mainTimelineViewController
-			}
-		case .supplementary:
-			targetViewController = mainTimelineViewController
-		case .secondary:
-			targetViewController = articleViewController
-		default:
-			targetViewController = nil
-		}
-		guard let targetViewController else {
-			return
-		}
-
-		if navController.topViewController === targetViewController {
-			// Already on the destination column — just move focus.
-			Task { @MainActor in
-				focus()
-			}
-		} else if navController.viewControllers.contains(targetViewController) {
-			// Backward navigation. The pop fires navigationController(_:didShow:), which performs
-			// the existing collapsed-mode cleanup. Don’t duplicate that here.
-			navController.popToViewController(targetViewController, animated: true)
-			focusWhenTransitionCompletes(in: navController, thenFocus: focus)
-		} else {
-			// Forward navigation — push the destination column onto the stack.
-			rootSplitViewController.showColumn(column, bypassDisplayModeRestriction: true)
-			focusWhenTransitionCompletes(in: navController, thenFocus: focus)
-		}
-	}
 
 	/// Calls `handler` with the frontmost presented controller (such as Settings), so
 	/// alerts can be presented over it. Waits for any presentation transition to finish.
@@ -2952,9 +2397,9 @@ private extension SceneCoordinator {
 	}
 
 	// Focus once the navigation transition finishes, so becomeFirstResponder lands on the
-	// revealed column rather than firing mid-animation. Falls back to the next runloop.
-	func focusWhenTransitionCompletes(in navController: UINavigationController, thenFocus focus: @escaping @MainActor () -> Void) {
-		if let transitionCoordinator = navController.transitionCoordinator {
+	// revealed screen rather than firing mid-animation. Falls back to the next runloop.
+	func focusWhenTransitionCompletes(_ focus: @escaping @MainActor () -> Void) {
+		if let transitionCoordinator = navigationController.transitionCoordinator {
 			transitionCoordinator.animate(alongsideTransition: nil) { _ in
 				focus()
 			}
@@ -3037,7 +2482,9 @@ private extension SceneCoordinator {
 	}
 
 	func addVisibleSidebarItemsToFilterExceptions() {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
+		guard let snapshot = mainFeedCollectionViewController?.currentSidebarSnapshot else {
+			return
+		}
 		for sidebarItemNode in snapshot.itemIdentifiers {
 			if let feed = sidebarItemNode.node.representedObject as? SidebarItem, let sidebarItemID = feed.sidebarItemID {
 				treeControllerDelegate.addFilterException(sidebarItemID)
@@ -3058,6 +2505,11 @@ private extension SceneCoordinator {
 	static var rebuildCount = 0
 
 	func rebuildBackingStores(initialLoad: Bool = false, updateExpandedNodes: (() -> Void)? = nil, completion: (() -> Void)? = nil) {
+		// Wireloom: only the Feeds tab has a feeds list to rebuild.
+		guard let mainFeedCollectionViewController else {
+			completion?()
+			return
+		}
 #if DEBUG
 		if initialLoad {
 			Self.logger.debug("SceneCoordinator: rebuildBackingStores: #\(Self.rebuildCount) initialLoad == true")
@@ -3076,15 +2528,8 @@ private extension SceneCoordinator {
 		lastExpandedContainers = expandedContainers
 
 		let snapshot = createSidebarSnapshot()
-		mainFeedCollectionViewController.applySnapshot(snapshot, animatingDifferences: !initialLoad) { [weak self] in
-			guard let self else {
-				return
-			}
-			// The data source reflects the new snapshot only after the apply
-			// completes — recomputing earlier would read the old layout.
-			if self.currentFeedIndexPath != nil {
-				self.currentFeedIndexPath = self.indexPathFor(self.timelineFeed as AnyObject)
-			}
+		mainFeedCollectionViewController.applySnapshot(snapshot, animatingDifferences: !initialLoad) {
+			// The data source reflects the new snapshot only after the apply completes.
 			completion?()
 		}
 	}
@@ -3118,6 +2563,9 @@ private extension SceneCoordinator {
 	}
 
 	func reconfigureSidebarItem(_ sidebarItem: SidebarItem) {
+		guard let mainFeedCollectionViewController else {
+			return
+		}
 		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
 
 		// Find all nodes that represent this sidebar item
@@ -3137,7 +2585,9 @@ private extension SceneCoordinator {
 	}
 
 	func sidebarContains(_ sidebarItem: SidebarItem) -> Bool {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
+		guard let snapshot = mainFeedCollectionViewController?.currentSidebarSnapshot else {
+			return false
+		}
 		for sidebarItemNode in snapshot.itemIdentifiers {
 			if let nodeSidebarItem = sidebarItemNode.node.representedObject as? SidebarItem, nodeSidebarItem.sidebarItemID == sidebarItem.sidebarItemID {
 				return true
@@ -3147,7 +2597,8 @@ private extension SceneCoordinator {
 	}
 
 	func clearTimelineIfNoLongerAvailable() {
-		if let feed = timelineFeed, !sidebarContains(feed) {
+		// Wireloom: only the Feeds tab’s timeline comes from its feeds list.
+		if role.isFeeds, let feed = timelineFeed, !sidebarContains(feed) {
 			selectFeed(nil, deselectArticle: true)
 		}
 	}
@@ -3272,86 +2723,30 @@ private extension SceneCoordinator {
 
 	}
 
-	func selectPrevUnreadFeedFetcher() {
-
-		let indexPath: IndexPath = {
-			if currentFeedIndexPath == nil {
-				return IndexPath(row: 0, section: 0)
-			} else {
-				return currentFeedIndexPath!
-			}
-		}()
-
-		// Increment or wrap around the IndexPath
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
-		let nextIndexPath: IndexPath = {
-			if indexPath.row - 1 < 0 {
-				if indexPath.section - 1 < 0 {
-					let lastSection = numberOfSections - 1
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[lastSection])
-					return IndexPath(row: count - 1, section: lastSection)
-				} else {
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[indexPath.section - 1])
-					return IndexPath(row: count - 1, section: indexPath.section - 1)
-				}
-			} else {
-				return IndexPath(row: indexPath.row - 1, section: indexPath.section)
-			}
-		}()
-
-		if selectPrevUnreadFeedFetcher(startingWith: nextIndexPath) {
+	/// Wireloom: walks the feeds list up from the timeline’s feed, going round from the bottom, to the first row
+	/// with unread articles that isn’t an expanded folder, and selects it. Feeds tab only.
+	func selectPrevUnreadFeed() {
+		let nodes = feedsListNodes
+		guard !nodes.isEmpty else {
 			return
 		}
-		let lastSection = numberOfSections - 1
-		let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[lastSection])
-		let maxIndexPath = IndexPath(row: count - 1, section: lastSection)
-		selectPrevUnreadFeedFetcher(startingWith: maxIndexPath)
-
+		let startIndex = (feedsListIndexOfTimelineFeed(in: nodes) ?? 0) - 1
+		for offset in 0..<nodes.count {
+			let index = ((startIndex - offset) % nodes.count + nodes.count) % nodes.count
+			if let sidebarItem = unreadSidebarItem(nodes[index]) {
+				selectFeed(sidebarItem, animations: [.scroll, .navigation])
+				return
+			}
+		}
 	}
 
-	@discardableResult
-	func selectPrevUnreadFeedFetcher(startingWith indexPath: IndexPath) -> Bool {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-
-		for i in (0...indexPath.section).reversed() {
-
-			let startingRow: Int = {
-				if indexPath.section == i {
-					return indexPath.row
-				} else {
-					let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-					return count - 1
-				}
-			}()
-
-			guard startingRow >= 0 else {
-				continue
-			}
-
-			for j in (0...startingRow).reversed() {
-
-				let prevIndexPath = IndexPath(row: j, section: i)
-				guard let node = nodeFor(prevIndexPath), let unreadCountProvider = node.representedObject as? UnreadCountProvider else {
-					assertionFailure()
-					return true
-				}
-
-				if isExpanded(node) {
-					continue
-				}
-
-				if unreadCountProvider.unreadCount > 0 {
-					selectSidebarItem(indexPath: prevIndexPath, animations: [.scroll, .navigation])
-					return true
-				}
-
-			}
-
+	/// Wireloom: the row’s feed, folder or smart feed when it has unread articles and isn’t an expanded folder,
+	/// whose feeds are the rows below it.
+	func unreadSidebarItem(_ node: Node) -> SidebarItem? {
+		guard !isExpanded(node), let sidebarItem = node.representedObject as? SidebarItem, let unreadCountProvider = node.representedObject as? UnreadCountProvider, unreadCountProvider.unreadCount > 0 else {
+			return nil
 		}
-
-		return false
-
+		return sidebarItem
 	}
 
 	// MARK: Select Next Unread
@@ -3393,83 +2788,29 @@ private extension SceneCoordinator {
 	}
 
 	func selectNextUnreadFeed(completion: @escaping () -> Void) {
-		guard let indexPath = indexPathOfNextUnreadFeed() else {
+		guard let sidebarItem = nextUnreadFeedsListItem() else {
 			completion()
 			return
 		}
-		selectSidebarItem(indexPath: indexPath, animations: [.scroll, .navigation], deselectArticle: false) {
-			self.currentArticle = nil
+		selectFeed(sidebarItem, animations: [.scroll, .navigation], deselectArticle: false) {
 			completion()
 		}
 	}
 
-	/// Searches from the row after the current feed, then wraps around to the top.
-	func indexPathOfNextUnreadFeed() -> IndexPath? {
-
-		let indexPath: IndexPath = {
-			if currentFeedIndexPath == nil {
-				return IndexPath(row: -1, section: 0)
-			} else {
-				return currentFeedIndexPath!
-			}
-		}()
-
-		// Increment or wrap around the IndexPath
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
-		let nextIndexPath: IndexPath = {
-			let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[indexPath.section])
-			if indexPath.row + 1 >= count {
-				if indexPath.section + 1 >= numberOfSections {
-					return IndexPath(row: 0, section: 0)
-				} else {
-					return IndexPath(row: 0, section: indexPath.section + 1)
-				}
-			} else {
-				return IndexPath(row: indexPath.row + 1, section: indexPath.section)
-			}
-		}()
-
-		return indexPathOfUnreadFeed(startingWith: nextIndexPath) ?? indexPathOfUnreadFeed(startingWith: IndexPath(row: 0, section: 0))
-	}
-
-	func indexPathOfUnreadFeed(startingWith indexPath: IndexPath) -> IndexPath? {
-		let snapshot = mainFeedCollectionViewController.currentSidebarSnapshot
-		let numberOfSections = snapshot.numberOfSections
-
-		for i in indexPath.section..<numberOfSections {
-
-			let startingRow: Int = {
-				if indexPath.section == i {
-					return indexPath.row
-				} else {
-					return 0
-				}
-			}()
-
-			let count = snapshot.numberOfItems(inSection: snapshot.sectionIdentifiers[i])
-			for j in startingRow..<count {
-
-				let nextIndexPath = IndexPath(row: j, section: i)
-				guard let node = nodeFor(nextIndexPath), let unreadCountProvider = node.representedObject as? UnreadCountProvider else {
-					assertionFailure()
-					return nil
-				}
-
-				if isExpanded(node) {
-					continue
-				}
-
-				if unreadCountProvider.unreadCount > 0 {
-					return nextIndexPath
-				}
-
-			}
-
+	/// Wireloom: walks the feeds list down from the row after the timeline’s feed, going round to the top, to the
+	/// first row with unread articles that isn’t an expanded folder. Feeds tab only.
+	func nextUnreadFeedsListItem() -> SidebarItem? {
+		let nodes = feedsListNodes
+		guard !nodes.isEmpty else {
+			return nil
 		}
-
+		let startIndex = (feedsListIndexOfTimelineFeed(in: nodes) ?? -1) + 1
+		for offset in 0..<nodes.count {
+			if let sidebarItem = unreadSidebarItem(nodes[(startIndex + offset) % nodes.count]) {
+				return sidebarItem
+			}
+		}
 		return nil
-
 	}
 
 	// MARK: Fetching Articles
@@ -3554,6 +2895,12 @@ private extension SceneCoordinator {
 	func cancelPendingAsyncFetches() {
 		fetchSerialNumber += 1
 		fetchRequestQueue.cancelAllRequests()
+		if let restorationFetchSerialNumber, fetchSerialNumber > restorationFetchSerialNumber {
+			// Wireloom: the fetch restoration waited for is superseded, so restoration ends here.
+			NavigationLog.log("\(role.logName): restoration ended by a newer fetch")
+			self.restorationFetchSerialNumber = nil
+			isRestoringState = false
+		}
 	}
 
 	func fetchAndReplaceArticlesAsync(animated: Bool, emptyFirst: Bool = true, keepingCurrentArticle: Bool = false, completion: @escaping () -> Void) {
@@ -3660,10 +3007,8 @@ private extension SceneCoordinator {
 			markExpanded(SmartFeedsController.shared)
 			rebuildBackingStores(initialLoad: true, completion: {
 				self.treeControllerDelegate.resetFilterExceptions()
-				if let indexPath = self.indexPathFor(smartFeed) {
-					self.selectSidebarItem(indexPath: indexPath) {
-						self.mainFeedCollectionViewController.focus()
-					}
+				self.selectFeed(smartFeed) {
+					self.mainFeedCollectionViewController?.focus()
 				}
 			})
 
@@ -3678,9 +3023,9 @@ private extension SceneCoordinator {
 			rebuildBackingStores(initialLoad: true, completion: {
 				self.treeControllerDelegate.resetFilterExceptions()
 
-				if let folderNode = self.findFolderNode(folderName: folderName, beginningAt: accountNode), let indexPath = self.indexPathFor(folderNode) {
-					self.selectSidebarItem(indexPath: indexPath) {
-						self.mainFeedCollectionViewController.focus()
+				if let folder = self.findFolderNode(folderName: folderName, beginningAt: accountNode)?.representedObject as? Folder {
+					self.selectFeed(folder) {
+						self.mainFeedCollectionViewController?.focus()
 					}
 				}
 			})
@@ -3693,7 +3038,7 @@ private extension SceneCoordinator {
 			}
 
 			self.discloseFeed(feed, initialLoad: true) {
-				self.mainFeedCollectionViewController.focus()
+				self.mainFeedCollectionViewController?.focus()
 			}
 		}
 	}
@@ -3796,11 +3141,11 @@ private extension SceneCoordinator {
 	}
 
 	func selectSidebarItemAndArticle(sidebarItemID: SidebarItemIdentifier, accountID: String, articleID: String) -> Bool {
-		guard let sidebarItemNode = nodeFor(sidebarItemID: sidebarItemID), let sidebarItemIndexPath = indexPathFor(sidebarItemNode) else {
+		guard let sidebarItem = nodeFor(sidebarItemID: sidebarItemID)?.representedObject as? SidebarItem else {
 			return false
 		}
 
-		selectSidebarItem(indexPath: sidebarItemIndexPath) {
+		selectFeed(sidebarItem) {
 			self.selectArticleInCurrentFeed(articleID, accountID: accountID)
 		}
 

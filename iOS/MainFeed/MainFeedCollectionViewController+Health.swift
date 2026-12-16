@@ -45,9 +45,9 @@ enum FeedsListSection {
 
 extension MainFeedCollectionViewController {
 
-	/// True for the Feeds tab’s list in the tab layout.
+	/// True for the Feeds tab’s list.
 	var usesFeedsTabDesign: Bool {
-		SceneRouter.isTabLayout && (coordinator?.role.isFeeds ?? true)
+		coordinator?.role.isFeeds ?? true
 	}
 
 	var isHealthFilterActive: Bool {

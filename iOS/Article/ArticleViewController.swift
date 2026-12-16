@@ -71,7 +71,6 @@ final class ArticleViewController: UIViewController {
 	let coverageGapPanelPresenter = CoverageGapPanelPresenter()
 	var isCoverageGapPending = false
 
-	private let fullScreenTapZone = UIView()
 	private var horizontalToolbarItems: [UIBarButtonItem]?
 	private var horizontalRightBarButtonItems: [UIBarButtonItem]?
 	/// Wireloom: the top bar's own items (the article arrows), before Share joins them on a narrow screen.
@@ -115,6 +114,7 @@ final class ArticleViewController: UIViewController {
 						} else {
 							self.pageViewController.setViewControllers([controller], direction: .forward, animated: false, completion: nil)
 							self.syncArticleExtractorButtonState()
+							self.updateContentScrollView()
 						}
 					}
 				}
@@ -171,7 +171,6 @@ final class ArticleViewController: UIViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(statusesDidChange(_:)), name: .StatusesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(contentSizeCategoryDidChange(_:)), name: UIContentSizeCategory.didChangeNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleArticleSwipeNavigationEnabledDidChange(_:)), name: .articleSwipeNavigationEnabledDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(willEnterForeground(_:)), name: UIApplication.willEnterForegroundNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSummaryDidChange(_:)), name: .StorySummaryDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSummaryDidChange(_:)), name: .StoriesDidChange, object: nil)
 
@@ -181,16 +180,9 @@ final class ArticleViewController: UIViewController {
 		navigationItem.scrollEdgeAppearance = appearance
 		navigationItem.compactAppearance = appearance
 
-		NSLayoutConstraint.activate([
-			fullScreenTapZone.widthAnchor.constraint(equalToConstant: 150),
-			fullScreenTapZone.heightAnchor.constraint(equalToConstant: 44)
-		])
-		fullScreenTapZone.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(didTapNavigationBar)))
-		updateFullScreenTapZone()
 		#if compiler(>=6.4.2)
 		if #available(iOS 27.1, *) {
 			registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
-				self.updateFullScreenTapZone()
 				self.updateBarItemsForVerticalBar()
 			}
 		}
@@ -285,9 +277,6 @@ final class ArticleViewController: UIViewController {
 		articleExtractorButton.buttonState = controller.articleExtractorButtonState
 
 		self.pageViewController.setViewControllers([controller], direction: .forward, animated: false, completion: nil)
-		if AppDefaults.logicalArticleFullscreenEnabled {
-			controller.hideBars()
-		}
 
 		NotificationCenter.default.addObserver(self, selector: #selector(handleFindInArticle(_:)), name: .FindInArticle, object: nil)
 
@@ -295,12 +284,9 @@ final class ArticleViewController: UIViewController {
 	}
 
 	override func viewWillAppear(_ animated: Bool) {
-		coordinator?.screenWillAppear(self) // Wireloom: the tab bar moves with the transition
-		let hideToolbars = AppDefaults.logicalArticleFullscreenEnabled
-		if hideToolbars {
-			currentWebViewController?.hideBars()
-		} else {
-			currentWebViewController?.showBars()
+		// The article’s toolbar is the only one in its tab’s stack; the lists hide it.
+		if let navigationController, navigationController.isToolbarHidden {
+			navigationController.setToolbarHidden(false, animated: animated)
 		}
 		super.viewWillAppear(animated)
 	}
@@ -310,8 +296,6 @@ final class ArticleViewController: UIViewController {
 		if #available(iOS 26, *) {
 			navigationController?.navigationBar.topItem?.subtitle = nil
 		}
-		coordinator.isArticleViewControllerPending = false
-		coordinator.updateTabBarVisibility() // Wireloom: design 6.5, once the push has finished
 		if let scope = pendingSummaryScope {
 			// Wireloom: a Summarize command from a timeline row, now that the article is on screen.
 			pendingSummaryScope = nil
@@ -323,26 +307,32 @@ final class ArticleViewController: UIViewController {
 			showCoverageGap(from: nil, in: nil)
 		}
 		// Scoped to the article screen — restored in viewDidDisappear.
-		if let parentNavController = navigationController?.parent as? UINavigationController,
-			let gestureRecognizer = parentNavController.interactivePopGestureRecognizer {
+		// Wireloom: the article is pushed directly onto its tab’s navigation controller.
+		if let navigationController, let gestureRecognizer = navigationController.interactivePopGestureRecognizer {
 			if gestureRecognizer.delegate !== poppableDelegate {
 				originalPopGestureRecognizerDelegate = gestureRecognizer.delegate
 			}
-			poppableDelegate.navigationController = parentNavController
+			poppableDelegate.navigationController = navigationController
 			gestureRecognizer.delegate = poppableDelegate
 		}
+		updateContentScrollView()
 	}
 
 	override func viewWillDisappear(_ animated: Bool) {
 		super.viewWillDisappear(animated)
-		// Pass animated: false — animating the nav bar / toolbar visibility change during the
-		// disappear transition triggers an Auto Layout assertion (NSISEngine) and crashes.
-		currentWebViewController?.restoreBars(animated: false)
+		if isMovingFromParent {
+			// Wireloom: what the article shows as it starts to leave (SceneCoordinator.articleWasClosed).
+			coordinator?.articleWillClose()
+		}
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {
 		super.viewDidDisappear(animated)
 		restoreOriginalPopGestureRecognizerDelegate()
+		if isMovingFromParent {
+			// Wireloom: popped off its tab’s stack.
+			coordinator?.articleWasClosed()
+		}
 	}
 
 	override func viewSafeAreaInsetsDidChange() {
@@ -351,6 +341,11 @@ final class ArticleViewController: UIViewController {
 	}
 
 	func updateUI() {
+		// Wireloom: the coordinator can set the article before the article is pushed and its outlets exist.
+		// viewDidLoad calls this again.
+		guard isViewLoaded else {
+			return
+		}
 
 		guard let article = article else {
 			articleExtractorButton.isEnabled = false
@@ -433,22 +428,7 @@ final class ArticleViewController: UIViewController {
 		updateSummarizeButton()
 	}
 
-	@objc func willEnterForeground(_ note: Notification) {
-		// The toolbar will come back on you if you don't hide it again
-		if AppDefaults.logicalArticleFullscreenEnabled {
-			currentWebViewController?.hideBars()
-		}
-	}
-
 	// MARK: Actions
-
-	@objc func didTapNavigationBar() {
-		currentWebViewController?.hideBars()
-	}
-
-	@objc func showBars(_ sender: Any) {
-		currentWebViewController?.showBars()
-	}
 
 	@IBAction func toggleArticleExtractor(_ sender: Any) {
 		currentWebViewController?.toggleArticleExtractor()
@@ -623,6 +603,13 @@ extension ArticleViewController: WebViewControllerDelegate {
 		syncArticleExtractorButtonState()
 	}
 
+	func webViewControllerDidInstallWebView(_ webViewController: WebViewController) {
+		guard webViewController === currentWebViewController else {
+			return
+		}
+		updateContentScrollView()
+	}
+
 }
 
 // MARK: UIPageViewControllerDataSource
@@ -670,6 +657,7 @@ extension ArticleViewController: UIPageViewControllerDelegate {
 				} else {
 					self.pageViewController.setViewControllers([pending], direction: .forward, animated: false, completion: nil)
 					self.syncArticleExtractorButtonState()
+					self.updateContentScrollView()
 				}
 			}
 		}
@@ -677,6 +665,7 @@ extension ArticleViewController: UIPageViewControllerDelegate {
 		syncArticleExtractorButtonState()
 
 		guard finished, completed else { return }
+		updateContentScrollView()
 		guard let article = currentWebViewController?.article else { return }
 
 		coordinator.selectArticle(article, animations: [.select, .scroll, .navigation])
@@ -724,15 +713,6 @@ private extension ArticleViewController {
 		controller.delegate = self
 		controller.setArticle(article, updateView: updateView)
 		return controller
-	}
-
-	/// No tap zone with a vertical bar (Duo) — it would be the only thing in the top bar.
-	func updateFullScreenTapZone() {
-		let titleView = hasVerticalBar ? nil : fullScreenTapZone
-		guard navigationItem.titleView !== titleView else {
-			return
-		}
-		navigationItem.titleView = titleView
 	}
 
 	/// With a vertical bar (Duo), Next Unread moves up below Previous and Next Article, near mid-column where the thumb rests.
@@ -785,6 +765,19 @@ private extension ArticleViewController {
 		}
 		#endif
 		return false
+	}
+
+	/// Wireloom: on iOS 26 the tab bar minimises as the article’s page scrolls down (`tabBarMinimizeBehavior`).
+	/// The bars are told which scroll view is the page’s, since the article’s view holds a page view controller
+	/// of web views. The one place this is set: called whenever the page shown changes.
+	func updateContentScrollView() {
+		guard #available(iOS 26.0, *) else {
+			return
+		}
+		guard isViewLoaded else {
+			return
+		}
+		setContentScrollView(currentWebViewController?.scrollView, for: .bottom)
 	}
 
 	func syncArticleExtractorButtonState() {

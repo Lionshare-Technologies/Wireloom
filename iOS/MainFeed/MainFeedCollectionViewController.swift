@@ -66,7 +66,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		return didResignFirstResponder
 	}
 
-	private let refreshProgressView = RefreshProgressView(frame: .zero)
 	private var currentActivityButton: UIBarButtonItem?
 
 	var undoableCommands = [UndoableCommand]()
@@ -77,7 +76,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	/// The value is set to `true` in `viewWillAppear(_:)` if a feed is selected, and reset to `false` in
 	/// `viewDidAppear(_:)` after a delay to allow the deselection animation to complete.
 	private var isAnimating: Bool = false
-	private var isToolbarConfigured: Bool = false
 
 	// Serialized snapshot updates — see enqueueSidebarUpdate below.
 	private var isApplyingSnapshot = false
@@ -132,57 +130,29 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		collectionView.dropDelegate = self
 		configureNavigationBarForTabLayout()
 		configureFeedHealth()
-		// Wireloom: a Stories, Coverage Gaps or Search tab keeps a feeds list that is never shown.
-		if coordinator?.role.isFeeds ?? true {
-			becomeFirstResponder()
-		}
+		becomeFirstResponder()
     }
 
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
 		sidebarWidth = view.bounds.width
-		coordinator?.sidebarDidLayout()
 	}
 
 	func configureCurrentActivityButton() {
-		if SceneRouter.isTabLayout {
-			// Wireloom: in the tab layout the button is in the navigation bar on every iOS version
-			// (see configureNavigationBarForTabLayout), so the progress view needs no tap.
-			let button = UIBarButtonItem(image: Assets.Images.currentActivity, style: .plain, target: self, action: #selector(showCurrentActivity(_:)))
-			button.accessibilityLabel = NSLocalizedString("Current Activity", comment: "Current Activity")
-			currentActivityButton = button
-			NotificationCenter.default.addObserver(self, selector: #selector(activityDidChange(_:)), name: .activityDidChange, object: nil)
-			updateCurrentActivityButtonState()
-			return
-		}
-		if #available(iOS 26, *) {
-			// Toolbar button to open Current Activity. It lights up while activity is happening.
-			let settingsButtonIndex = 0
-			let button = UIBarButtonItem(image: Assets.Images.currentActivity, style: .plain, target: self, action: #selector(showCurrentActivity(_:)))
-			button.accessibilityLabel = NSLocalizedString("Current Activity", comment: "Current Activity")
-			toolbarItems?.insert(button, at: settingsButtonIndex + 1)
-			currentActivityButton = button
-			NotificationCenter.default.addObserver(self, selector: #selector(activityDidChange(_:)), name: .activityDidChange, object: nil)
-			updateCurrentActivityButtonState()
-		} else {
-			// Tap progress view in the toolbar to open Current Activity.
-			refreshProgressView.isUserInteractionEnabled = true
-			refreshProgressView.accessibilityTraits = .button
-			refreshProgressView.accessibilityHint = NSLocalizedString("Shows current activity", comment: "Current Activity accessibility hint")
-			let tapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(showCurrentActivity(_:)))
-			refreshProgressView.addGestureRecognizer(tapGestureRecognizer)
-		}
+		// Wireloom: the button is in the navigation bar on every iOS version (see configureNavigationBarForTabLayout).
+		let button = UIBarButtonItem(image: Assets.Images.currentActivity, style: .plain, target: self, action: #selector(showCurrentActivity(_:)))
+		button.accessibilityLabel = NSLocalizedString("Current Activity", comment: "Current Activity")
+		currentActivityButton = button
+		NotificationCenter.default.addObserver(self, selector: #selector(activityDidChange(_:)), name: .activityDidChange, object: nil)
+		updateCurrentActivityButtonState()
 	}
 
-	/// Wireloom: in the tab layout the bottom toolbar would stack above the tab bar, so its items move to the
+	/// Wireloom: the bottom toolbar would stack above the tab bar, so its items move to the
 	/// navigation bar: Settings leading, with Current Activity to its right (the only way to see what a refresh is
 	/// doing, and its errors), and Add trailing (a menu, see configureContextMenu) with the health filter to its left.
 	/// The read-feeds filter isn’t in the bar: the health filter of design 5.3 takes its place. The refresh text
 	/// is the navigation bar’s subtitle on iOS 26 (SceneCoordinator.updateNavigationBarSubtitles); on iOS 18 it isn’t shown.
 	func configureNavigationBarForTabLayout() {
-		guard SceneRouter.isTabLayout else {
-			return
-		}
 		let settingsButton = UIBarButtonItem(image: UIImage(systemName: "gearshape"), style: .plain, target: self, action: #selector(settings(_:)))
 		settingsButton.accessibilityLabel = NSLocalizedString("Settings", comment: "Settings")
 		// The first item is at the leading edge.
@@ -214,11 +184,9 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 
 	override func viewWillAppear(_ animated: Bool) {
 		Self.logger.debug("MainFeedCollectionViewController: viewWillAppear")
-		navigationController?.isToolbarHidden = SceneRouter.isTabLayout // Wireloom: its items are in the navigation bar
-		configureToolbarWithProgressView()
+		navigationController?.isToolbarHidden = true // Wireloom: its items are in the navigation bar
 		updateUI()
 		super.viewWillAppear(animated)
-		coordinator?.screenWillAppear(self) // Wireloom: the tab bar moves with the transition
 
 		if traitCollection.userInterfaceIdiom == .phone {
 			self.navigationController?.navigationBar.prefersLargeTitles = true
@@ -233,9 +201,9 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 				self.navigationController?.navigationBar.sizeToFit()
 			}
 
-			/// On iPhone, we want to deselect the feed when the user navigates
-			/// back to the feeds view. To prevent the user from selecting a new feed while
-			/// the current feed is being deselected, set `isAnimating` to true.
+			/// On iPhone, the feed is deselected when the user navigates back to the feeds view
+			/// (Wireloom: `SceneCoordinator.timelineWasClosed`). To prevent the user from selecting a new feed
+			/// while the current feed is being deselected, set `isAnimating` to true until the view has appeared.
 			///
 			/// `shouldSelectItemAt()` will not allow selection when `isAnimating`
 			/// is `true.`
@@ -251,34 +219,13 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
-		self.deselectIfNeccessary()
+		isAnimating = false
 		startShowingFeedHealth()
-		coordinator?.updateTabBarVisibility() // Wireloom: design 6.5, back on the tab’s first screen
 	}
 
 	override func viewDidDisappear(_ animated: Bool) {
 		super.viewDidDisappear(animated)
 		stopShowingFeedHealth()
-	}
-
-	func deselectIfNeccessary() {
-		guard traitCollection.userInterfaceIdiom == .phone else {
-			return
-		}
-
-		defer {
-			self.isAnimating = false
-		}
-
-		// Rotating a Pro Max to landscape expands the split view — wait for the transition to settle.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5043>
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-			// Deselect only when the feeds list is full screen.
-			// <https://github.com/Ranchero-Software/NetNewsWire/issues/4691>
-			if self.coordinator.isRootSplitCollapsed, self.collectionView.indexPathsForSelectedItems?.first != nil {
-				self.coordinator.selectSidebarItem(indexPath: nil, animations: [.select])
-			}
-		}
 	}
 
 	func registerForNotifications() {
@@ -667,7 +614,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	// Fires on every tap — even on the already-selected feed, which doesn’t get didSelectItemAt.
 	override func collectionView(_ collectionView: UICollectionView, performPrimaryActionForItemAt indexPath: IndexPath) {
 		becomeFirstResponder()
-		coordinator.selectSidebarItem(indexPath: indexPath, animations: [.navigation, .select, .scroll])
+		selectSidebarItem(indexPath: indexPath, animations: [.navigation, .select, .scroll])
 	}
 
 	override func collectionView(_ collectionView: UICollectionView, canPerformPrimaryActionForItemAt indexPath: IndexPath) -> Bool {
@@ -805,6 +752,14 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		configureContextMenu()
 	}
 
+	/// Wireloom: a row chosen in this list. The coordinator chooses timelines by item (`SceneCoordinator.selectFeed`).
+	func selectSidebarItem(indexPath: IndexPath, animations: Animations) {
+		guard let sidebarItem = sidebarItemNode(for: indexPath)?.node.representedObject as? SidebarItem else {
+			return
+		}
+		coordinator.selectFeed(sidebarItem, animations: animations)
+	}
+
 	func updateFeedSelection(animations: Animations) {
 		if let indexPath = coordinator.currentFeedIndexPath {
 			collectionView.selectItemAndScrollIfNotVisible(at: indexPath, animations: animations)
@@ -842,10 +797,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 				completion(cell, indexPath)
 			}
 		}
-	}
-
-	func splitViewStateDidChange() {
-		updateVisibleCellConfigurations()
 	}
 
 	private func updateVisibleCellConfigurations() {
@@ -906,7 +857,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	func restoreSelectionIfNecessary(adjustScroll: Bool) {
-		if let indexPath = coordinator.mainFeedIndexPathForCurrentTimeline() {
+		if let indexPath = coordinator.currentFeedIndexPath {
 			if adjustScroll {
 				collectionView.selectItemAndScrollIfNotVisible(at: indexPath, animations: [])
 			} else {
@@ -916,35 +867,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	// MARK: - Private
-
-	func configureToolbarWithProgressView() {
-		if #available(iOS 26, *) {
-			return
-		}
-		if SceneRouter.isTabLayout {
-			return
-		}
-
-		guard !isToolbarConfigured else {
-			return
-		}
-
-		// Expect three items: left button, flex space, right button.
-		let expectedItemCount = 3
-		guard var items = toolbarItems, items.count == expectedItemCount else {
-			return
-		}
-
-		// Replace the middle flex space with: flex, progress, flex
-		// to center the progress view between the two buttons.
-		let middleIndex = 1
-		isToolbarConfigured = true
-		let refreshBarItem = UIBarButtonItem(customView: refreshProgressView)
-		items[middleIndex] = UIBarButtonItem.flexibleSpace()
-		items.insert(refreshBarItem, at: middleIndex + 1)
-		items.insert(UIBarButtonItem.flexibleSpace(), at: middleIndex + 2)
-		toolbarItems = items
-	}
 
 	/// Configure feed cell.
 	func configure(_ cell: MainFeedCollectionViewCell, sidebarItemNode: SidebarItemNode) {
@@ -1116,34 +1038,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	// MARK: - Actions
 
 	@objc func configureContextMenu(_: Any? = nil) {
-		if SceneRouter.isTabLayout {
-			configureAddMenuForTabLayout()
-			return
-		}
-		/*
-			Context Menu Order:
-			1. Add Feed
-			2. Add Folder
-		*/
-
-		var menuItems: [UIAction] = []
-
-		let addFeedActionTitle = NSLocalizedString("Add Feed", comment: "Add Feed")
-		let addFeedAction = UIAction(title: addFeedActionTitle, image: Assets.Images.plus) { _ in
-			self.coordinator.showAddFeed()
-		}
-		menuItems.append(addFeedAction)
-
-		let addFolderActionTitle = NSLocalizedString("Add Folder", comment: "Add Folder")
-		let addFolderAction = UIAction(title: addFolderActionTitle, image: Assets.Images.folderOutlinePlus) { _ in
-			self.coordinator.showAddFolder()
-		}
-
-		menuItems.append(addFolderAction)
-
-		let contextMenu = UIMenu(title: "", image: nil, identifier: nil, options: [], children: menuItems.reversed())
-
-		self.addNewItemButton.menu = contextMenu
+		configureAddMenuForTabLayout()
 	}
 
 	/// Wireloom: the Feeds tab’s Add menu (design 5.3): Browse Sources, Add Feed by Address, Add Folder.
@@ -1719,7 +1614,7 @@ extension MainFeedCollectionViewController {
 		}
 
 		if indexPath == coordinator.currentFeedIndexPath {
-			coordinator.selectSidebarItem(indexPath: nil)
+			coordinator.selectFeed(nil)
 		}
 
 		pushUndoableCommand(deleteCommand)

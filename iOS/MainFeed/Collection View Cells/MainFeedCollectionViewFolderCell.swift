@@ -100,9 +100,7 @@ class MainFeedCollectionViewFolderCell: UICollectionViewCell {
 			faviconView.isAccessibilityElement = false
 			disclosureButton.isAccessibilityElement = false
 			disclosureButton.addInteraction(UIPointerInteraction())
-			if SceneRouter.isTabLayout {
-				healthSymbolView.install(in: contentView, after: folderTitle, before: unreadCountLabel)
-			}
+			healthSymbolView.install(in: contentView, after: folderTitle, before: unreadCountLabel)
 		}
 	}
 

@@ -14,7 +14,9 @@ import Account
 struct SettingsView: View {
 
 	/// Presents Settings, and presents what Settings hands off to after dismissing itself.
-	let presentingParentController: RootSplitViewController?
+	let presentingParentController: UIViewController?
+	/// Wireloom: the coordinator of the tab Settings was opened from, which a dinosaur’s feed is shown by.
+	let coordinator: SceneCoordinator?
 	/// Wireloom: true when Settings opens on the Stories screen, from the AI Summary panel.
 	var opensStories = false
 
@@ -276,7 +278,7 @@ private extension SettingsView {
 		case .dinosaurs:
 			DinosaursView(dismissAndPresent: { dinosaur in
 				presentingParentController?.dismiss(animated: true) {
-					presentingParentController?.coordinator.discloseFeed(dinosaur.feed, animations: [.scroll, .navigation])
+					coordinator?.discloseFeed(dinosaur.feed, animations: [.scroll, .navigation])
 				}
 			})
 		case .cloudKitStats:

@@ -6,10 +6,10 @@
 //  Starred, Today and All Unread when shown, then each active account with its
 //  folders beneath it. Sidebar only: never a tab in the tab bar.
 //
-//  Its tabs own no view controllers. A view controller can’t be shared between
-//  tabs, and the Feeds tab’s stack is the one that shows these items, so the
-//  router refuses every selection in this group and opens the item in the Feeds
-//  tab instead (SceneRouter.shouldSelect).
+//  Its tabs show nothing of their own. A view controller can’t be shared between
+//  tabs, and the Feeds tab’s stack is the one that shows these items, so each row
+//  has only a placeholder, and the router refuses every selection in this group
+//  and opens the item in the Feeds tab instead (SceneRouter.shouldSelect).
 //
 
 import UIKit
@@ -114,7 +114,7 @@ private extension FeedsSidebarGroup {
 		for account in AccountManager.shared.sortedActiveAccounts {
 			var folderTabs = [UITab]()
 			for folder in account.sortedFolders ?? [] {
-				let identifier = "\(Self.identifier).folder.\(account.accountID).\(folder.nameForDisplay)"
+				let identifier = "\(Self.identifier).folder.\(account.accountID).\(folder.folderID)"
 				let tab = rowTab(identifier: identifier, title: folder.nameForDisplay, image: folder.smallIcon?.image)
 				newTargets[identifier] = .folder(accountID: account.accountID, folderID: folder.folderID)
 				newTabs[identifier] = tab

@@ -545,12 +545,20 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 			return
 		}
 		// Down Arrow from the last article moves on to the Next button, when it’s showing.
-		if coordinator.currentArticle != nil, !coordinator.isNextArticleAvailable, nextSidebarItemWithUnreadArticles != nil {
+		if isLastRowSelected, nextSidebarItemWithUnreadArticles != nil {
 			isNextUnreadButtonFocused = true
 			scrollNextUnreadButtonToVisible()
 			return
 		}
 		coordinator.selectNextArticle()
+	}
+
+	/// True when the selected row is the last one in the timeline.
+	private var isLastRowSelected: Bool {
+		guard let selectedIndexPath = collectionView.indexPathsForSelectedItems?.first else {
+			return false
+		}
+		return selectedIndexPath.item == collectionView.numberOfItems(inSection: selectedIndexPath.section) - 1
 	}
 
 	@objc func activateNextUnreadButton(_ sender: Any?) {

@@ -116,6 +116,9 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// only what still belongs to the screen that closed (`timelineWasClosed`, `articleWasClosed`).
 	private var closingTimelineFeed: AnyObject?
 	private var closingArticle: Article?
+	/// What the reader last closed, so the arrow keys carry on from its row, which is no longer selected.
+	private var lastClosedArticle: Article?
+	private weak var lastClosedFeed: AnyObject?
 
 	/// `Bool` to track whether a refresh is scheduled.
 	private var isNavigationBarSubtitleRefreshScheduled: Bool = false
@@ -2250,6 +2253,8 @@ private extension SceneCoordinator {
 		let index: Int
 		if let selectedIndex {
 			index = min(max(selectedIndex + offset, 0), nodes.count - 1)
+		} else if let lastClosedFeed, let closedIndex = nodes.firstIndex(where: { $0.representedObject === lastClosedFeed }) {
+			index = min(max(closedIndex + offset, 0), nodes.count - 1)
 		} else {
 			index = offset > 0 ? 0 : nodes.count - 1
 		}
@@ -2268,6 +2273,8 @@ private extension SceneCoordinator {
 		let row: Int
 		if let selectedRow = collectionView.indexPathsForSelectedItems?.first?.item {
 			row = min(max(selectedRow + offset, 0), articles.count - 1)
+		} else if let lastClosedArticle, let closedRow = articles.firstIndex(where: { $0.articleID == lastClosedArticle.articleID && $0.accountID == lastClosedArticle.accountID }) {
+			row = min(max(closedRow + offset, 0), articles.count - 1)
 		} else {
 			row = offset > 0 ? 0 : articles.count - 1
 		}
@@ -2292,6 +2299,7 @@ extension SceneCoordinator {
 			return
 		}
 		activityManager.invalidateCurrentActivities()
+		lastClosedFeed = timelineFeed.map { $0 as AnyObject }
 		selectFeed(nil, animations: [.scroll, .select, .navigation])
 	}
 
@@ -2318,6 +2326,7 @@ extension SceneCoordinator {
 		guard isSameArticle else {
 			return
 		}
+		lastClosedArticle = closingArticle ?? currentArticle
 		currentArticle = nil
 		mainTimelineViewController?.updateArticleSelection(animations: [.scroll, .select, .navigation])
 		activityManager.invalidateReading()

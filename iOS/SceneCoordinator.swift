@@ -1369,7 +1369,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 
 		// Compared by identity: the same feed just makes sure its timeline is showing.
-		guard sidebarItem as AnyObject? !== timelineFeed as AnyObject? else {
+		guard sidebarItem.map({ $0 as AnyObject }) !== timelineFeed.map({ $0 as AnyObject }) else {
 			if sidebarItem != nil {
 				showTimeline(animated: !isRestoringState)
 			}

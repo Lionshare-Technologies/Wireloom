@@ -2486,6 +2486,7 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 		let isStack = navigationController === stackNavigationController
 		let shownViewController = isStack ? viewController : stackNavigationController?.topViewController
 		let transitionCoordinator = stackNavigationController?.transitionCoordinator ?? navigationController.transitionCoordinator
+		logTabBarDiagnostics("willShow \(type(of: viewController)) isStack=\(isStack) animated=\(animated) coordinator=\(transitionCoordinator != nil) coordinatorAnimated=\(transitionCoordinator?.isAnimated ?? false) interactive=\(transitionCoordinator?.isInteractive ?? false) wantsHidden=\(shouldHideTabBar(showing: shownViewController))")
 		guard isStack || transitionCoordinator != nil else {
 			return // `didShow` follows
 		}
@@ -2493,6 +2494,7 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 	}
 
 	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+		logTabBarDiagnostics("didShow \(type(of: viewController)) isStack=\(navigationController === stackNavigationController)")
 		updateTabBarVisibility()
 		if router != nil {
 			// Again once UIKit has finished its own work at the end of the transition, and once more after the
@@ -2716,12 +2718,14 @@ extension SceneCoordinator {
 		}
 		let usesBottomTabBar = rootSplitViewController.isCollapsed && tabBarController.traitCollection.horizontalSizeClass == .compact
 		guard let transitionCoordinator, transitionCoordinator.isAnimated, usesBottomTabBar else {
+			logTabBarDiagnostics("moveTabBar: no animation (usesBottomTabBar=\(usesBottomTabBar)), end state at once, hidden=\(hidden)")
 			// Not animated, or not the bottom bar of a compact width: the end state at once.
 			router.resetTabBarAppearance()
 			setTabBarHidden(hidden, animated: false)
 			return
 		}
 		guard tabBarController.isTabBarHidden != hidden else {
+			logTabBarDiagnostics("moveTabBar: bar already hidden=\(hidden), nothing to animate")
 			// Between two screens below the first, or the bar is already as wanted: checked when it ends.
 			transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
 				self?.updateTabBarVisibility()
@@ -2754,9 +2758,42 @@ extension SceneCoordinator {
 		}, completion: { [weak self] context in
 			self?.tabBarTransitionDidEnd(serialNumber, isCancelled: context.isCancelled)
 		})
+		logTabBarDiagnostics("moveTabBar: animating toHidden=\(hidden) offset=\(offset) queued=\(isQueued)")
 		if !isQueued {
 			tabBarTransitionDidEnd(serialNumber, isCancelled: false)
 		}
+	}
+
+	/// Temporary, while the tab bar’s motion is being worked out on a device: one line per event in the
+	/// console, each starting TABBAR, with where the bar’s view is and what UIKit says about it. The first
+	/// line also lists the views around the bar.
+	private func logTabBarDiagnostics(_ event: String) {
+		guard let tabBarController = router?.tabBarController else {
+			return
+		}
+		let tabBar = tabBarController.tabBar
+		let frame = tabBar.frame
+		let state = "uikitHidden=\(tabBarController.isTabBarHidden) viewHidden=\(tabBar.isHidden) alpha=\(tabBar.alpha) frame=(\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height))) inWindow=\(tabBar.window != nil) superview=\(tabBar.superview.map { String(describing: type(of: $0)) } ?? "none")"
+		Self.logger.info("TABBAR \(event, privacy: .public) | \(state, privacy: .public)")
+		guard !Self.didLogTabBarHierarchy, let containerView = tabBarController.viewIfLoaded else {
+			return
+		}
+		Self.didLogTabBarHierarchy = true
+		Self.logger.info("TABBAR hierarchy: \(Self.viewHierarchyDescription(of: containerView, depth: 0, maximumDepth: 3), privacy: .public)")
+	}
+
+	private static var didLogTabBarHierarchy = false
+
+	private static func viewHierarchyDescription(of view: UIView, depth: Int, maximumDepth: Int) -> String {
+		let frame = view.frame
+		var description = "\(String(repeating: ">", count: depth))\(type(of: view))(\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height)))"
+		guard depth < maximumDepth else {
+			return description
+		}
+		for subview in view.subviews {
+			description += " " + viewHierarchyDescription(of: subview, depth: depth + 1, maximumDepth: maximumDepth)
+		}
+		return description
 	}
 
 	/// The push or pop that moved the tab bar has ended: completed, or cancelled (a back swipe let go).

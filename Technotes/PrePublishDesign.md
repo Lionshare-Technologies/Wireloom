@@ -255,3 +255,18 @@ On iPhone and at compact width the tab bar is hidden below a tab's first screen.
 - Changed by the owner on 16 December 2026: only an article or a story hides the tab bar. A feed's or folder's article list in the Feeds tab keeps it. The bar slides down and fades with the push to the article and slides up with the pop, following a swipe-back.
 - The article's bottom toolbar is unchanged, and an article list has no bottom toolbar in the tab layout, as before.
 - First launch also has no feeds added for the reader any more: sources are chosen on the Choose Your Sources page.
+
+---
+
+## 7. Navigation restructure (owner, 16 December 2026)
+
+Decided after device testing showed that a split view inside each tab loses the system's own behaviour (the navigation delegate's calls, hiding and showing the tab bar, tapping the current tab), and after checking Apple's current guidance: a split view controller "is typically the root view controller of your app's window" and nesting one in another container "isn't recommended in most cases"; a tab's root is a navigation controller; layout follows size class, not device; the tab bar stays visible during navigation within a tab. Mock-ups: https://claude.ai/artifact/F4BZoH1A6NGk1DwkD1NqYS.
+
+The owner chose:
+
+- **Option A: tabs with one navigation stack each, on iPhone and iPad alike.** No split views on iOS or iPadOS. On iPad the tabs sit in the bar at the top and can become the sidebar, with the Feeds group (Starred and, when on, Today and All Unread; then each account with its folders) under them. Choosing a row in that group shows its article list in the Feeds tab's stack. The list is not beside the article on iPad.
+- **An article is pushed within its tab, on iPhone and iPad.** The tab bar stays on screen and minimises when the article is scrolled down. The aim is one row at the bottom after scrolling: the tab button, the article's actions, Search. Nothing hides or animates the tab bar by hand any more.
+
+Consequences accepted with the choice: the three-pane iPad layout goes; the classic layout and its `WireloomClassicLayout` switch go with the split views; on a wide iPad lists sit in a centred column about 700 pt wide.
+
+The wiring is in `iOSNavigation.md`, which replaces `iOSTabBarWiring.md` when the work lands.

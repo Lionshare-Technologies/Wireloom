@@ -2775,11 +2775,13 @@ extension SceneCoordinator {
 		let frame = tabBar.frame
 		let state = "uikitHidden=\(tabBarController.isTabBarHidden) viewHidden=\(tabBar.isHidden) alpha=\(tabBar.alpha) frame=(\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height))) inWindow=\(tabBar.window != nil) superview=\(tabBar.superview.map { String(describing: type(of: $0)) } ?? "none")"
 		Self.logger.info("TABBAR \(event, privacy: .public) | \(state, privacy: .public)")
+		print("TABBAR \(event) | \(state)") // plain output too, in case the console is filtering log levels
 		guard !Self.didLogTabBarHierarchy, let containerView = tabBarController.viewIfLoaded else {
 			return
 		}
 		Self.didLogTabBarHierarchy = true
 		Self.logger.info("TABBAR hierarchy: \(Self.viewHierarchyDescription(of: containerView, depth: 0, maximumDepth: 3), privacy: .public)")
+		print("TABBAR hierarchy: \(Self.viewHierarchyDescription(of: containerView, depth: 0, maximumDepth: 3))")
 	}
 
 	private static var didLogTabBarHierarchy = false

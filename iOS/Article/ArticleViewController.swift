@@ -755,7 +755,8 @@ private extension ArticleViewController {
 		var buttonWidth: CGFloat = 0.0
 		if !hasVerticalBar {
 			let sideInsets = view.safeAreaInsets.left + view.safeAreaInsets.right + (Self.toolbarSideMargin * 2.0)
-			let availableWidth = view.bounds.width - sideInsets
+			// On a wide screen the row is as wide as the lists’ column, and the end spaces centre it.
+			let availableWidth = min(view.bounds.width - sideInsets, ListColumnLayout.maximumWidth)
 			buttonWidth = max(Self.minimumToolbarButtonWidth, (availableWidth / CGFloat(buttonItems.count)).rounded(.down))
 		}
 		for item in buttonItems where item.width != buttonWidth {

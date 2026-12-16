@@ -33,6 +33,9 @@ extension SceneCoordinator {
 			AccountManager.shared.resumeAll()
 		}
 
+		// An open article cover stays up while the list finds the article, which then replaces it.
+		holdArticleCoverForLink()
+
 		// In the tab layout the Stories tab always has its list.
 		let storiesFeed = SmartFeedsController.shared.storiesFeed
 		guard role.pinnedSmartFeed === storiesFeed || SmartFeedsController.shared.isShown(storiesFeed) else {

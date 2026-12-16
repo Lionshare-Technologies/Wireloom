@@ -65,7 +65,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		return button
 	}()
 	private var dataSource: UICollectionViewDiffableDataSource<Int, Article>?
-	var didPushArticleViewController = false
 
 	private var timelineFeed: SidebarItem? {
 		assert(coordinator != nil)
@@ -267,7 +266,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 		super.viewWillAppear(animated)
 		// Wireloom: the toolbar’s controls are in the navigation bar.
-		updateToolbarPlacement()
+		updateNavigationBarTrailingItems()
 
 		// Re-assert small title in case the shared iPhone nav bar was left in large mode.
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5141>
@@ -288,16 +287,8 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		Self.logger.debug("MainTimelineViewController: viewDidAppear")
 
 		super.viewDidAppear(animated)
-
-		// Deselect only when returning from article navigation, and not while
-		// another article push is in flight (Wireloom: the article is still wanted on the stack).
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5417>
-		if let coordinator,
-		   didPushArticleViewController,
-		   !coordinator.wantsInStack(coordinator.articleViewController) {
-			didPushArticleViewController = false
-			self.deselectIfNecessary()
-		}
+		// Wireloom: also when the article cover has gone, so the rows under it count as shown again.
+		// The row’s selection is cleared by the cover’s close (SceneCoordinator.articleWasClosed).
 		updateRowsShown()
 	}
 
@@ -315,25 +306,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		if isMovingFromParent {
 			// Wireloom: popped off the Feeds tab’s stack.
 			coordinator?.timelineWasClosed()
-		}
-	}
-
-	func deselectIfNecessary() {
-		Self.logger.debug("MainTimelineViewController: deselectIfNecessary")
-
-		guard traitCollection.userInterfaceIdiom == .phone else {
-			return
-		}
-		guard let coordinator else {
-			return
-		}
-
-		if coordinator.currentArticle != nil {
-			Self.logger.debug("MainTimelineViewController: deselectIfNecessary deselecting")
-			if let indexPath = collectionView?.indexPathsForSelectedItems?.first {
-				collectionView?.deselectItem(at: indexPath, animated: true)
-			}
-			coordinator.selectArticle(nil)
 		}
 	}
 
@@ -1170,36 +1142,14 @@ private extension MainTimelineViewController {
 		coordinator?.searchArticles(searchString, searchScope)
 	}
 
-	/// Wireloom: the timeline has no bottom toolbar, at any width: Mark All as Read and the filter are in the
-	/// navigation bar, and Next Unread is in the article’s toolbar and on the keyboard. A bar button item can be
-	/// in one bar only, so the storyboard’s toolbar items are removed before Mark All as Read joins the navigation bar.
+	/// Wireloom: the timeline has no bottom toolbar, at any width, and its tab’s stack shows none: Mark All as Read
+	/// and the filter are in the navigation bar, and Next Unread is in the article cover’s toolbar and on the keyboard.
+	/// A bar button item can be in one bar only, so the storyboard’s toolbar items are removed before Mark All as
+	/// Read joins the navigation bar.
 	func configureToolbar() {
 		markAllAsReadButton?.image = Assets.Images.markAllAsRead
 		setToolbarItems(nil, animated: false)
-		updateToolbarPlacement()
-	}
-
-	/// Wireloom: the navigation bar’s items, and no toolbar while the timeline is on top of its stack.
-	func updateToolbarPlacement() {
-		guard isViewLoaded else {
-			return
-		}
 		updateNavigationBarTrailingItems()
-		guard let navigationController, navigationController.topViewController === self, !navigationController.isToolbarHidden else {
-			return
-		}
-		// Wireloom: during a back swipe from the article the toolbar is the article’s until the swipe completes; if
-		// it is let go, the article stays and so does its toolbar. Otherwise it goes now, as the timeline appears.
-		if let transitionCoordinator = navigationController.transitionCoordinator, transitionCoordinator.isInteractive {
-			transitionCoordinator.animate(alongsideTransition: nil) { [weak navigationController] context in
-				guard !context.isCancelled, let navigationController, navigationController.topViewController === self else {
-					return
-				}
-				navigationController.setToolbarHidden(true, animated: false)
-			}
-			return
-		}
-		navigationController.setToolbarHidden(true, animated: false)
 	}
 
 	/// Mark All as Read at the trailing end, with the filter to its left when the timeline can filter.
@@ -1277,12 +1227,37 @@ private extension MainTimelineViewController {
 
 }
 
+// MARK: - Article cover (Wireloom)
+
+extension MainTimelineViewController {
+
+	/// Wireloom: the row showing `article`, for the article cover’s zoom transition to grow out of and shrink back
+	/// into: the cell’s content view, the whole row. Nil unless the list is loaded, on top of its tab’s stack in the
+	/// selected tab, and the row is in the part of the list not under the bars. Not required to be in a window:
+	/// under a full-screen cover the list leaves the window until the cover’s dismissal starts.
+	func rowView(for article: Article) -> UIView? {
+		guard isViewLoaded, let collectionView, let dataSource, let navigationController,
+			  navigationController.topViewController === self,
+			  navigationController.tabBarController?.selectedViewController === navigationController,
+			  let indexPath = dataSource.indexPath(for: article),
+			  let cell = collectionView.cellForItem(at: indexPath) else {
+			return nil
+		}
+		let visibleRect = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+		guard visibleRect.intersects(cell.frame) else {
+			return nil
+		}
+		return cell.contentView
+	}
+}
+
 // MARK: - Mark Read When Shown
 
 private extension MainTimelineViewController {
 
 	/// True while the reader can see the list: its scene is active, it is in a window (a tab that isn’t
-	/// selected has none), it is the top of its navigation stack, and nothing is presented over it.
+	/// selected has none, nor a list under the full-screen article cover), it is the top of its navigation
+	/// stack, and nothing is presented over it (the article cover is presented by the window’s root).
 	var isListInView: Bool {
 		guard isViewLoaded, let window = view.window, window.windowScene?.activationState == .foregroundActive else {
 			return false
@@ -1310,8 +1285,9 @@ private extension MainTimelineViewController {
 	/// shown for `MarkReadWhenShown.interval`. Called on scrolling, when the articles change, and when the
 	/// list comes into view; one scheduled check covers a list that stays still.
 	func updateRowsShown() {
-		// Wireloom: during a push or pop, including a back swipe that may be let go, no row counts as shown.
-		// Checked again when the transition ends.
+		// Wireloom: during a push or pop, or the article cover’s presentation or dismissal (including a drag that
+		// may be let go), no row counts as shown. Checked again when the transition ends, and when the list
+		// appears again after the cover has gone (`viewDidAppear`).
 		if let transitionCoordinator = navigationController?.transitionCoordinator ?? transitionCoordinator {
 			stopTrackingRowsShown()
 			guard !isRowsShownCheckWaitingForTransition else {

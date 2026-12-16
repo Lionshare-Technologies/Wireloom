@@ -71,8 +71,18 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// Wireloom: the tab’s one navigation stack (SceneCoordinator+Stack.swift).
 	let navigationController: TabNavigationController
 
-	/// Wireloom: a change to the stack waiting for a push or pop in flight to end (SceneCoordinator+Stack.swift).
-	var pendingStackChange: PendingStackChange?
+	/// Wireloom: a change waiting for a push, pop, presentation or dismissal in flight to end (SceneCoordinator+Stack.swift).
+	var pendingNavigationChange: PendingNavigationChange?
+
+	/// Wireloom: the article cover, presented full screen over the tab bar controller (SceneCoordinator+Stack.swift).
+	let articleNavigationController: ArticleNavigationController
+
+	/// Wireloom: while a link to an article is followed, the cover stays up (`holdArticleCoverForLink`).
+	var isArticleCoverHeld = false
+	var articleCoverHoldSerialNumber = 0
+
+	/// Wireloom: the cover’s presentation was asked for and may be waiting for a sheet’s transition to end.
+	var isArticleCoverPresentationRequested = false
 
 	/// Wireloom: the Feeds tab’s feeds list. Nil in the other tabs, whose first screen is their timeline.
 	private var mainFeedCollectionViewController: MainFeedCollectionViewController?
@@ -140,7 +150,7 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	var isNavigationDisabled = false
 
-	// The article view is in the window only while it’s on top of the navigation stack.
+	// The article view is in the window only while its cover is presented.
 	var isArticleViewControllerShowing: Bool {
 		articleViewController?.viewIfLoaded?.window != nil
 	}
@@ -391,6 +401,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		// The Feeds tab starts on the feeds list; the others on their timeline. No view is loaded here.
 		let rootViewController: UIViewController = feedsList ?? timeline
 		self.navigationController = TabNavigationController(rootViewController: rootViewController)
+		// The article is never in the tab’s stack: it is the root of its own navigation controller, presented over the tabs.
+		self.articleNavigationController = ArticleNavigationController(rootViewController: article)
 
 		// Wireloom: the Feeds tab’s list leaves out Stories and Coverage Gaps, which have their own tabs.
 		// The tree is built when the tree controller is created. Only the Feeds tab shows it.
@@ -411,6 +423,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		self.articleViewController = article
 		navigationController.coordinator = self
 		navigationController.delegate = self
+		articleNavigationController.coordinator = self
+		configureArticleCover()
 		updateNavigationBarSubtitles(nil)
 
 		for sectionNode in treeController.rootNode.childNodes {
@@ -544,6 +558,11 @@ struct SidebarItemNode: Hashable, Sendable {
 		if activityType == .addFeedIntent {
 			showAddFeed()
 			return
+		}
+
+		if activityType == .readArticle {
+			// Wireloom: an open article cover stays up while the activity finds its article.
+			holdArticleCoverForLink()
 		}
 
 		selectFeed(nil) {
@@ -686,9 +705,33 @@ struct SidebarItemNode: Hashable, Sendable {
 		router?.tabBarController ?? navigationController
 	}
 
+	/// Wireloom: the topmost presented controller that isn’t being dismissed, from the tab bar controller up:
+	/// the presenter of every sheet, alert and the article cover.
+	var frontmostPresenter: UIViewController {
+		var controller: UIViewController = presentationBase
+		while let presentedController = controller.presentedViewController, !presentedController.isBeingDismissed {
+			controller = presentedController
+		}
+		return controller
+	}
+
+	/// Wireloom: the article cover’s presentation (PrePublishDesign.md 7.1): full screen over everything, zooming
+	/// out of the current article’s row and back into it, or the system’s default transition when the row isn’t on
+	/// screen. Anything presented with `.currentContext` from the cover (the image viewer) covers the cover.
+	private func configureArticleCover() {
+		articleNavigationController.modalPresentationStyle = .fullScreen
+		articleNavigationController.definesPresentationContext = true
+		articleNavigationController.preferredTransition = .zoom { [weak self] _ in
+			MainActor.assumeIsolated {
+				self?.articleCoverZoomSourceView()
+			}
+		}
+	}
+
 	/// Wireloom: false while another tab is selected. A coordinator that isn’t on screen doesn’t navigate.
-	private var isOnScreen: Bool {
-		navigationController.viewIfLoaded?.window != nil
+	/// Its stack leaves the window while its article cover is up, so the cover counts too.
+	var isTabOnScreen: Bool {
+		navigationController.viewIfLoaded?.window != nil || articleNavigationController.viewIfLoaded?.window != nil
 	}
 
 	/// After Your Feeds by Side has gone.
@@ -717,10 +760,10 @@ struct SidebarItemNode: Hashable, Sendable {
 		return article
 	}
 
-	/// Wireloom: focuses the screen on top of the tab’s stack.
+	/// Wireloom: focuses the article when its cover is up, else the screen on top of the tab’s stack.
 	func resetFocus() {
 		let topViewController = navigationController.topViewController
-		if let articleViewController, topViewController === articleViewController {
+		if let articleViewController, isArticleCoverUp {
 			articleViewController.focus()
 		} else if let mainFeedCollectionViewController, topViewController === mainFeedCollectionViewController {
 			mainFeedCollectionViewController.focus()
@@ -873,7 +916,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 
 		// Wireloom: only the Feeds tab discloses, and only while it’s on screen.
-		guard role.isFeeds && isOnScreen else {
+		guard role.isFeeds && isTabOnScreen else {
 			return
 		}
 
@@ -1167,13 +1210,13 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	/// When the article view is showing, or wanted on the stack, the article stays open, and in the timeline.
-	/// During navigation, deselecting would collide with the push that’s underway.
+	/// When the article view is showing, or its cover is wanted, the article stays open, and in the timeline.
+	/// During navigation, deselecting would collide with the change that’s underway.
 	private var keepsCurrentArticleInTimeline: Bool {
 		if isNavigationDisabled {
 			return true
 		}
-		return isArticleViewControllerShowing || wantsInStack(articleViewController)
+		return isArticleViewControllerShowing || wantsArticleCover
 	}
 
 	private var isTimelineStarredFeed: Bool {
@@ -1527,6 +1570,11 @@ struct SidebarItemNode: Hashable, Sendable {
 	func selectArticle(_ article: Article?, animations: Animations = [], markingRead: Bool = true, changingColumns: Bool = true, isShowingExtractedArticle: Bool? = nil, articleWindowScrollY: Int? = nil) {
 		guard article != currentArticle || isReselectingHiddenArticle(article) else {
 			showCurrentArticleInArticleView() // Wireloom: selecting the same row again while another source is shown
+			if article != nil && !wantsArticleCover {
+				// Wireloom: the row of the current article always shows it, also while its cover is leaving
+				// or when it was never presented.
+				showArticle(animated: true)
+			}
 			return
 		}
 		if article == currentArticle {
@@ -1537,7 +1585,10 @@ struct SidebarItemNode: Hashable, Sendable {
 		activityManager.reading(feed: timelineFeed, article: article)
 
 		if article == nil {
-			articleViewController?.article = nil
+			// Wireloom: while a link is followed the cover stays up, showing its article until the next one.
+			if !isArticleCoverHeld {
+				articleViewController?.article = nil
+			}
 			if changingColumns {
 				popToTimeline()
 			}
@@ -1546,7 +1597,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 
 		showArticle(animated: !isRestoringState)
-		mainTimelineViewController?.didPushArticleViewController = true
 
 		// Mark article as read before navigating to it, so the read status does not flash unread/read on display
 		// Wireloom: in Stories and Coverage Gaps opening a row marks every source’s article in its story, as Mark All as Read does.
@@ -1581,7 +1631,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		Article: \(article.title ?? "(no title)") [\(article.articleID)]
 		Feed: \(article.feed?.nameForDisplay ?? "(unknown)")
 		Timeline: \(timelineFeed?.nameForDisplay ?? "(none)")
-		Article wanted on the stack: \(wantsInStack(articleViewController))
+		Article cover wanted: \(wantsArticleCover)
 		isRestoringState: \(isRestoringState)
 		isNavigationDisabled: \(isNavigationDisabled)
 		Navigation stack depth: \(navigationStackDepth)
@@ -1745,6 +1795,10 @@ struct SidebarItemNode: Hashable, Sendable {
 			self.mainTimelineViewController?.hideSearch()
 		}
 
+		// Wireloom: an open article cover stays up across the hop, also when the next feed is selected later
+		// (a feed the health filter hides); showing the next article ends the hold.
+		holdArticleCoverForLink()
+
 		selectNextUnreadFeed {
 			// The timeline’s push from selectFeed may still be animating when
 			// this completion fires — the async data fetch can outrun the push animation
@@ -1755,11 +1809,19 @@ struct SidebarItemNode: Hashable, Sendable {
 			// another is selected, so with no unread article loaded it stays shown and its commands still act on it.
 			if let coordinator = self.navigationController.transitionCoordinator {
 				coordinator.animate(alongsideTransition: nil) { _ in
-					_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
+					self.selectNextArticleAfterUnreadFeedHop()
 				}
 			} else {
-				_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
+				self.selectNextArticleAfterUnreadFeedHop()
 			}
+		}
+	}
+
+	/// Wireloom: the first article of the feed Next Unread moved to. With none, the cover’s hold ends and the article
+	/// on screen stays.
+	private func selectNextArticleAfterUnreadFeedHop() {
+		if !selectNextArticleInTimeline(startingRow: 0, animated: false) {
+			endArticleCoverHold()
 		}
 	}
 
@@ -2192,15 +2254,13 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// `SFSafariViewController` or Settings,
 	/// otherwise, this function does nothing.
 	func dismissIfLaunchingFromExternalAction() {
-		// Wireloom: sheets are presented from the tab bar controller (`present`).
-		guard let presentedController = presentationBase.presentedViewController else {
+		// Wireloom: sheets are presented from the frontmost controller (`present`), which is the article cover
+		// while it is up, so the one looked at is the frontmost. Something under another sheet stays.
+		let presentedController = frontmostPresenter
+		guard presentedController.presentingViewController != nil else {
 			return
 		}
-
-		if presentedController.isKind(of: SFSafariViewController.self) {
-			presentedController.dismiss(animated: true, completion: nil)
-		}
-		guard presentedController is UIHostingController<SettingsView> else {
+		guard presentedController.isKind(of: SFSafariViewController.self) || presentedController is UIHostingController<SettingsView> else {
 			return
 		}
 		presentedController.dismiss(animated: true, completion: nil)
@@ -2229,27 +2289,28 @@ extension SceneCoordinator {
 		selectFeed(nil, animations: [.scroll, .select, .navigation])
 	}
 
-	/// The article left the stack (ArticleViewController.viewDidDisappear). Only when the coordinator no longer wants
-	/// the article on its stack did the reader go back: then the current article, its row’s selection and the
-	/// reading activity are cleared, and the bars the article may have hidden are shown again. When it is wanted
-	/// (in the stack again, or a waiting change will push it), a newer article replaced it, and that article stays.
+	/// The article cover was dismissed (ArticleNavigationController.viewDidDisappear), once per real close, by the
+	/// close button, Escape, the system’s gestures or the coordinator. Only when the coordinator no longer wants the
+	/// cover did the reader close it: then the current article, its row’s selection and the reading activity are
+	/// cleared. When it is wanted (a waiting change will present it again), a newer article replaced it, and that
+	/// article stays.
 	func articleWasClosed() {
-		let isWanted = wantsInStack(articleViewController)
+		// Whatever happens below, the record of what closed is used up.
+		defer {
+			closingArticle = nil
+		}
+		let isWanted = wantsArticleCover
 		NavigationLog.log("\(role.logName): article closed, still wanted \(isWanted)")
 		guard !isWanted else {
 			return
 		}
 		if role.isFeeds && !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
-			// Popped straight to the feeds list: the timeline went too, without appearing.
+			// The stack went straight to the feeds list under the cover: the timeline went too, without appearing.
 			timelineWasClosed()
 		}
 
-		// The article’s toolbar belongs to the article: the lists have none.
-		navigationController.setToolbarHidden(true, animated: true)
-
 		// A newer article chosen while this one was leaving stays.
 		let isSameArticle = closingArticle.map { isCurrentArticle($0) } ?? (currentArticle == nil)
-		closingArticle = nil
 		guard isSameArticle else {
 			return
 		}
@@ -2264,13 +2325,29 @@ extension SceneCoordinator {
 		closingTimelineFeed = timelineFeed.map { $0 as AnyObject }
 	}
 
-	/// The article starts to leave the stack (ArticleViewController.viewWillDisappear with `isMovingFromParent`):
-	/// the article it shows, and the timeline’s feed when the timeline leaves with it, for `articleWasClosed`.
+	/// The article cover starts to be dismissed (ArticleNavigationController.viewWillDisappear): the article it shows,
+	/// and the timeline’s feed when the timeline has left the stack under it, for `articleWasClosed`.
 	func articleWillClose() {
 		closingArticle = currentArticle
 		if !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
 			closingTimelineFeed = timelineFeed.map { $0 as AnyObject }
 		}
+	}
+
+	/// The reader let go of an interactive dismissal of the article cover: it stays, and so does its article.
+	func articleCloseWasCancelled() {
+		closingArticle = nil
+		closingTimelineFeed = nil
+	}
+
+	/// The close button, Escape and the left arrow key: the article cover goes, and the list under it shows.
+	func closeArticle(by how: String) {
+		guard !isNavigationDisabled else {
+			return
+		}
+		// The reader’s close wins over a link holding the cover.
+		endArticleCoverHold()
+		popToTimeline(how)
 	}
 
 	/// The timeline’s Mark All as Read button, for the keyboard command’s confirmation to point at.
@@ -2323,6 +2400,10 @@ extension SceneCoordinator {
 		guard let pinnedSmartFeed = role.pinnedSmartFeed else {
 			return
 		}
+		if articleUserInfo != nil {
+			// An open article cover stays up while the list finds the article.
+			holdArticleCoverForLink()
+		}
 		selectFeed(pinnedSmartFeed, animations: [.navigation, .scroll]) {
 			guard let articlePath = articleUserInfo?[UserInfoKey.articlePath] as? [AnyHashable: Any],
 				  let articleID = articlePath[ArticlePathKey.articleID] as? String else {
@@ -2354,12 +2435,22 @@ extension SceneCoordinator {
 		return router.presentingCoordinator === self
 	}
 
-	/// The one way the coordinator presents a sheet or an alert: from the topmost presented controller that isn’t
-	/// being dismissed, starting at the tab bar controller, once any presentation in flight has ended.
-	func present(_ viewController: UIViewController) {
+	/// The one way the coordinator presents a sheet, an alert or the article cover: from the topmost presented
+	/// controller that isn’t being dismissed, starting at the tab bar controller, once any presentation in flight
+	/// has ended. While the article cover is up, that is the cover, or what it presented.
+	/// `isStillWanted`, when given, is asked at the moment of presenting, after any wait.
+	func present(_ viewController: UIViewController, animated: Bool = true, isStillWanted: (@MainActor () -> Bool)? = nil) {
 		withFrontmostController { [weak self] presenter in
+			if let isStillWanted, !isStillWanted() {
+				return
+			}
+			// Never present a controller twice: UIKit raises an exception.
+			guard viewController.presentingViewController == nil else {
+				NavigationLog.log("\(self?.role.logName ?? "?"): \(type(of: viewController)) already presented")
+				return
+			}
 			NavigationLog.log("\(self?.role.logName ?? "?"): present \(type(of: viewController)) from \(type(of: presenter))")
-			presenter.present(viewController, animated: true)
+			presenter.present(viewController, animated: animated)
 		}
 	}
 
@@ -2382,11 +2473,7 @@ private extension SceneCoordinator {
 	/// Calls `handler` with the frontmost presented controller (such as Settings), so
 	/// alerts can be presented over it. Waits for any presentation transition to finish.
 	func withFrontmostController(_ handler: @escaping @MainActor (UIViewController) -> Void) {
-		var controller: UIViewController = presentationBase
-		while let presentedController = controller.presentedViewController, !presentedController.isBeingDismissed {
-			controller = presentedController
-		}
-
+		let controller = frontmostPresenter
 		if let transitionCoordinator = controller.transitionCoordinator {
 			transitionCoordinator.animate(alongsideTransition: nil) { _ in
 				handler(controller)
@@ -2399,7 +2486,7 @@ private extension SceneCoordinator {
 	// Focus once the navigation transition finishes, so becomeFirstResponder lands on the
 	// revealed screen rather than firing mid-animation. Falls back to the next runloop.
 	func focusWhenTransitionCompletes(_ focus: @escaping @MainActor () -> Void) {
-		if let transitionCoordinator = navigationController.transitionCoordinator {
+		if let transitionCoordinator = navigationTransitionCoordinator {
 			transitionCoordinator.animate(alongsideTransition: nil) { _ in
 				focus()
 			}
@@ -3055,6 +3142,9 @@ private extension SceneCoordinator {
 
 		// A deep link supersedes any in-flight state restoration.
 		isRestoringState = false
+
+		// Wireloom: an open article cover stays up while the link finds its article, which then replaces it.
+		holdArticleCoverForLink()
 
 		guard let articlePathUserInfo = userInfo[UserInfoKey.articlePath] as? [AnyHashable: Any],
 			  let accountID = articlePathUserInfo[ArticlePathKey.accountID] as? String,

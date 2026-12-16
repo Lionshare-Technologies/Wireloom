@@ -295,6 +295,7 @@ final class ArticleViewController: UIViewController {
 	}
 
 	override func viewWillAppear(_ animated: Bool) {
+		coordinator?.screenWillAppear(self) // Wireloom: the tab bar moves with the transition
 		let hideToolbars = AppDefaults.logicalArticleFullscreenEnabled
 		if hideToolbars {
 			currentWebViewController?.hideBars()

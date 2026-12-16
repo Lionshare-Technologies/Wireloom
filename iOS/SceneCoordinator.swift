@@ -2764,12 +2764,29 @@ extension SceneCoordinator {
 		}
 	}
 
+	/// One of this coordinator’s screens is about to appear. Wireloom: the tab bar’s motion (design 6.5) starts
+	/// here as well as in `willShow`, because on a device the navigation controller’s delegate calls did not
+	/// arrive in the tab layout. `moveTabBar` ignores a second call for the same transition.
+	func screenWillAppear(_ viewController: UIViewController) {
+		guard router != nil, !SceneRouter.usesNativeTabBarHiding else {
+			return
+		}
+		let transitionCoordinator = viewController.transitionCoordinator
+		let wantsHidden = shouldHideTabBar(showing: viewController)
+		logTabBarDiagnostics("viewWillAppear \(type(of: viewController)) coordinator=\(transitionCoordinator != nil) coordinatorAnimated=\(transitionCoordinator?.isAnimated ?? false) interactive=\(transitionCoordinator?.isInteractive ?? false) wantsHidden=\(wantsHidden)")
+		moveTabBar(toHidden: wantsHidden, alongside: transitionCoordinator)
+	}
+
 	/// Temporary, while the tab bar’s motion is being worked out on a device: one line per event in the
 	/// console, each starting TABBAR, with where the bar’s view is and what UIKit says about it. The first
 	/// line also lists the views around the bar.
 	private func logTabBarDiagnostics(_ event: String) {
 		guard let tabBarController = router?.tabBarController else {
 			return
+		}
+		if !Self.didLogTabBarMarker {
+			Self.didLogTabBarMarker = true
+			print("TABBAR diagnostics are on (build 12)")
 		}
 		let tabBar = tabBarController.tabBar
 		let frame = tabBar.frame
@@ -2785,6 +2802,7 @@ extension SceneCoordinator {
 	}
 
 	private static var didLogTabBarHierarchy = false
+	private static var didLogTabBarMarker = false
 
 	private static func viewHierarchyDescription(of view: UIView, depth: Int, maximumDepth: Int) -> String {
 		let frame = view.frame

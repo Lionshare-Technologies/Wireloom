@@ -301,6 +301,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		Self.logger.debug("MainTimelineViewController: viewWillAppear")
 
 		super.viewWillAppear(animated)
+		coordinator?.screenWillAppear(self) // Wireloom: the tab bar moves with the transition
 		// Wireloom: in the tab layout at compact width the toolbar’s controls are in the navigation bar.
 		if SceneRouter.isTabLayout {
 			updateToolbarPlacement()

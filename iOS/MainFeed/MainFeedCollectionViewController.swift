@@ -218,6 +218,7 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		configureToolbarWithProgressView()
 		updateUI()
 		super.viewWillAppear(animated)
+		coordinator?.screenWillAppear(self) // Wireloom: the tab bar moves with the transition
 
 		if traitCollection.userInterfaceIdiom == .phone {
 			self.navigationController?.navigationBar.prefersLargeTitles = true

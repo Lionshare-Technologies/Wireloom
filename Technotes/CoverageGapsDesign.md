@@ -282,6 +282,8 @@ The iPhone has no toolbar button (decision 6); the badge's nearest paths there a
 
 ### 8.1 Gap card (in the page, Coverage Gaps only)
 
+> **Superseded on 2026-12-16.** The card at the top of the article is gone. The gap is now part of the Coverage section below the article (`Shared/Stories/ArticleCoverageSection+Gap.swift`): the title with its strength capsule and the sentence sit above the section's plot; the plot shows a ring for each followed source that has not covered the story, "4 of 5" under each side, and the gap side with a dashed outline and an outlined total; **Show Details** is a button under the plot and still opens the native panel; the gap side's group comes first in the list and names the sources that have not covered the story. The block is shown for an open gap in every list, and for a closed gap in an article opened from Coverage Gaps. The "about 2 expected" tick is in the panel only. The rest of this section describes the card as it was first built.
+
 Plain HTML/CSS like the Coverage section (inherits theme fonts and colours; 1 px border at 18% text colour; 12 px radius; 3 px leading bar in the primary side's colour): title "Coverage Gap on the Right" / "Coverage Gap in the Center" / "Coverage Gap on the Left" with a strength capsule; one sentence; the three-row dot chart (CSS); **Show Details**. Opens the native panel. Not shown while locked (the list is empty then anyway).
 
 ### 8.2 Coverage Gap panel
@@ -390,6 +392,8 @@ Link: "Show Details". Capsules: "Strong", "Clear", "Slight", "Closed".
 As 8.3 and: section headers "Your Sources", "When Each Side Reported", "Headlines by Side", "Words and Names", "What the Coverage Emphasises", "Sources That Covered It", "Your Center Sources That Haven't" (Left/Right variants); "Your Feeds by Side…"; "about 2 expected if coverage matched your mix of sources"; "+ 3 sources with no lean label"; buttons "Search for This Story", "Label Feeds…", "Compare Coverage with AI", "Open AI Summary", "Try Again"; "No AI comparison was written for this story."; "This story's summary was written without a comparison."; "Add an Anthropic API key in Settings › Stories to use Claude."; footnote "Compared with the sources you follow that were publishing at the time. It says nothing about outlets you don't follow. A source may also have covered this in an article Wireloom grouped as another story."
 
 ### 10.4 Coverage section
+
+> **Superseded on 2026-12-16.** The section has no first line of links and no **Show Coverage Gap** link. **Show Details** and **Summarize Story** are buttons under the plot. New wording: "Reading now", "All", "Rings are sources you follow that haven’t covered it.", and a relative time such as "7h ago" on each source. The empty-side wording below is unchanged.
 
 First line "Summarize Story · Show Coverage Gap" (or "Show Story Summary · Show Coverage Gap"); empty column "None of your 3 Center sources has covered this story." when testable, otherwise the current wording; nothing about gaps while locked.
 

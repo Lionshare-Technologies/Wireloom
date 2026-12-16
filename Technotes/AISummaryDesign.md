@@ -106,6 +106,8 @@ The setting never means summarising when an article is merely opened or selected
 
 ### 3.3 The Coverage section link
 
+> **Changed on 2026-12-16.** The link is now a button under the Coverage section's plot, with the same two titles and the same behaviour. Beside **Show Details** it is the plain button; on its own it is tinted with the theme's link colour.
+
 The HTML summary block is removed. In its place, as the first line of the Coverage section, is one link in the theme's own link style:
 
 - **Summarize Story** when no story summary is stored

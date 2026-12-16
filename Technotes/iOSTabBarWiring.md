@@ -119,3 +119,13 @@ Built 15 December 2026, not yet compiled or run by the owner. iPad only (`SceneR
 | `iOS/RootSplitViewController.swift` | `goToStories`, `goToCoverageGaps` | ⌘1, ⌘2 in the classic layout |
 | `iOS/Base.lproj/Main.storyboard` | Timeline scene | `storyboardIdentifier="MainTimelineViewController"` |
 | `iOS/Tabs/*` | new | Router, tab bar controller, role, split factory, iPad sidebar Feeds group (`FeedsSidebarGroup`, `SceneRouter.shouldSelect`, `MainTabBarController.tabBarController(_:shouldSelectTab:)`); the tab bar while reading (`SceneRouter.setTabBarHidden(for:)`, `moveTabBarAway(by:)`, `moveTabBarBack`, `resetTabBarAppearance`, `usesNativeTabBarHiding`) |
+
+## Tab bar motion: what a device showed (15 December 2026)
+
+Found with console lines on the simulator and confirmed by the owner; keep these in mind before changing this code.
+
+- In the tab layout the navigation controller delegate's `willShow` and `didShow` did not arrive, so anything hung on them never ran. The motion starts from `SceneCoordinator.screenWillAppear(_:)`, called from `viewWillAppear` of the feeds list, the article list and the article, with that view controller's own `transitionCoordinator`.
+- After `setTabBarHidden(false, animated: false)`, UIKit reports the bar as shown but leaves the bar's view `isHidden` until later. A bar animated in during a pop is therefore invisible unless its view is shown first: `SceneRouter.revealTabBarView()`.
+- After a push, the bar is hidden for UIKit and its view hidden (`concealTabBarView()`) before it is put back in its resting place.
+- `hidesBottomBarWhenPushed` does nothing in this hierarchy (the switch `WireloomNativeTabBarHiding` remains only as a record of that; with it on, the bar never hides).
+- The visible bar is the `UITabBar` itself, inside `_UITabBarContainerView`; moving and fading that view works.

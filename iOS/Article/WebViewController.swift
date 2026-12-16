@@ -213,20 +213,18 @@ final class WebViewController: UIViewController {
 
 	// MARK: API
 
-	func setArticle(_ article: Article?, updateView: Bool = true) {
+	func setArticle(_ article: Article?) {
 		stopArticleExtractor()
 
 		if article != self.article {
 			// The find bar must not stay attached to the previous article.
 			findInteraction?.dismissFindNavigator()
 			self.article = article
-			if updateView {
-				if article?.feed?.readerViewAlwaysEnabled == true {
-					startArticleExtractor()
-				}
-				windowScrollY = 0
-				loadWebView()
+			if article?.feed?.readerViewAlwaysEnabled == true {
+				startArticleExtractor()
 			}
+			windowScrollY = 0
+			loadWebView()
 		}
 	}
 

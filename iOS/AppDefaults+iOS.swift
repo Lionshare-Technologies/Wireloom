@@ -7,7 +7,7 @@
 //
 
 import RSCore
-import UIKit
+import Foundation
 import os
 import Account
 import Articles
@@ -25,13 +25,10 @@ extension AppDefaults.Key {
 	static let smartFeedsHidingReadArticles = "smartFeedsHidingReadArticles"
 	static let feedsHidingReadArticles = "feedsHidingReadArticles"
 	static let foldersShowingReadArticles = "foldersShowingReadArticles"
-	static let splitViewPreferredDisplayMode = "splitViewPreferredDisplayMode"
-	static let timelineWidth = "timelineWidth"
-	static let sidebarWidth = "sidebarWidth"
 	static let didMigrateAppGroupDefaults = "didMigrateAppGroupDefaults"
 
 	// Keys that used to be stored in the app-group suite.
-	static let appGroupKeys = [userInterfaceColorPalette, firstRunDate, timelineGroupByFeed, refreshClearsReadArticles, timelineNumberOfLines, timelineIconDimension, timelineSortDirection, confirmMarkAllAsRead, articleContentJavascriptEnabled, splitViewPreferredDisplayMode, lastRefresh]
+	static let appGroupKeys = [userInterfaceColorPalette, firstRunDate, timelineGroupByFeed, refreshClearsReadArticles, timelineNumberOfLines, timelineIconDimension, timelineSortDirection, confirmMarkAllAsRead, articleContentJavascriptEnabled, lastRefresh]
 }
 
 extension AppDefaults {
@@ -100,43 +97,6 @@ extension AppDefaults {
 		set {
 			UserDefaults.standard.set(newValue, forKey: Key.articleSwipeNavigationEnabled)
 			NotificationCenter.default.post(name: .articleSwipeNavigationEnabledDidChange, object: nil)
-		}
-	}
-
-	static var splitViewPreferredDisplayMode: Int {
-		get {
-			UserDefaults.standard.integer(forKey: Key.splitViewPreferredDisplayMode)
-		}
-		set {
-			UserDefaults.standard.set(newValue, forKey: Key.splitViewPreferredDisplayMode)
-		}
-	}
-
-	// The iPad timeline column width. nil until the user has resized it.
-	static var timelineWidth: Int? {
-		get {
-			UserDefaults.standard.object(forKey: Key.timelineWidth) as? Int
-		}
-		set {
-			if let newValue {
-				UserDefaults.standard.set(newValue, forKey: Key.timelineWidth)
-			} else {
-				UserDefaults.standard.removeObject(forKey: Key.timelineWidth)
-			}
-		}
-	}
-
-	// The iPad sidebar column width. nil until the user has resized it.
-	static var sidebarWidth: Int? {
-		get {
-			UserDefaults.standard.object(forKey: Key.sidebarWidth) as? Int
-		}
-		set {
-			if let newValue {
-				UserDefaults.standard.set(newValue, forKey: Key.sidebarWidth)
-			} else {
-				UserDefaults.standard.removeObject(forKey: Key.sidebarWidth)
-			}
 		}
 	}
 
@@ -220,8 +180,7 @@ extension AppDefaults {
 			Key.timelineIconDimension: IconSize.medium.rawValue,
 			Key.confirmMarkAllAsRead: true,
 			Key.showPreviewInTimelineContextMenu: false,
-			Key.articleSwipeNavigationEnabled: true,
-			Key.splitViewPreferredDisplayMode: UISplitViewController.DisplayMode.oneBesideSecondary.rawValue
+			Key.articleSwipeNavigationEnabled: true
 		]
 
 		let defaults = commonRegisteredDefaults.merging(platformDefaults) { _, platformValue in platformValue }

@@ -15,14 +15,8 @@ import Account
 import Articles
 import Symbols
 import StorySummarizer
-import ArticleExtractor
 
 final class ArticleViewController: UIViewController {
-
-	typealias State = (extractedArticle: ExtractedArticle?,
-		isShowingExtractedArticle: Bool,
-		articleExtractorButtonState: ArticleExtractorButtonState,
-		windowScrollY: Int)
 
 	@IBOutlet private weak var nextUnreadBarButtonItem: UIBarButtonItem!
 	@IBOutlet private weak var prevArticleBarButtonItem: UIBarButtonItem!
@@ -126,16 +120,6 @@ final class ArticleViewController: UIViewController {
 			}
 		}
 	}
-
-	var currentState: State? {
-		guard let controller = currentWebViewController else { return nil}
-		return State(extractedArticle: controller.extractedArticle,
-					 isShowingExtractedArticle: controller.isShowingExtractedArticle,
-					 articleExtractorButtonState: controller.articleExtractorButtonState,
-					 windowScrollY: controller.windowScrollY)
-	}
-
-	var restoreState: State?
 
 	private let keyboardManager = KeyboardManager(type: .detail)
 	override var keyCommands: [UIKeyCommand]? {
@@ -248,16 +232,7 @@ final class ArticleViewController: UIViewController {
 			view.bottomAnchor.constraint(equalTo: pageViewController.view.bottomAnchor)
 		])
 
-		let controller: WebViewController
-		if let state = restoreState {
-			controller = createWebViewController(article, updateView: false)
-			controller.extractedArticle = state.extractedArticle
-			controller.isShowingExtractedArticle = state.isShowingExtractedArticle
-			controller.articleExtractorButtonState = state.articleExtractorButtonState
-			controller.windowScrollY = state.windowScrollY
-		} else {
-			controller = createWebViewController(article, updateView: true)
-		}
+		let controller = createWebViewController(article)
 
 		articleExtractorButton.buttonState = controller.articleExtractorButtonState
 
@@ -645,11 +620,11 @@ private extension ArticleViewController {
 		currentWebViewController?.findInteraction?.presentFindNavigator(showingReplace: false)
 	}
 
-	func createWebViewController(_ article: Article?, updateView: Bool = true) -> WebViewController {
+	func createWebViewController(_ article: Article?) -> WebViewController {
 		let controller = WebViewController()
 		controller.coordinator = coordinator
 		controller.delegate = self
-		controller.setArticle(article, updateView: updateView)
+		controller.setArticle(article)
 		return controller
 	}
 

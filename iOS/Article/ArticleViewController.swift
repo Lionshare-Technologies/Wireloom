@@ -88,12 +88,6 @@ final class ArticleViewController: UIViewController {
 		didSet {
 			Self.logger.debug("ArticleViewController: article didSet: \(self.article?.accountID ?? "nil") \(self.article?.articleID ?? "nil") \(self.article?.title ?? "nil")")
 
-			if oldValue != article {
-				// The launch-restoration scroll position belongs only to the restored article.
-				// <https://github.com/Ranchero-Software/NetNewsWire/issues/5243>
-				restoreScrollPosition = nil
-			}
-
 			if let controller = currentWebViewController, controller.article != article {
 				controller.setArticle(article)
 				if isPageTransitionInProgress {
@@ -129,14 +123,6 @@ final class ArticleViewController: UIViewController {
 				summaryPanelPresenter.articleDidChange(article)
 				coverageGapPanelPresenter.articleDidChange(article)
 				isCoverageGapPending = false
-			}
-		}
-	}
-
-	var restoreScrollPosition: (isShowingExtractedArticle: Bool, articleWindowScrollY: Int)? {
-		didSet {
-			if let rsp = restoreScrollPosition {
-				currentWebViewController?.setScrollPosition(isShowingExtractedArticle: rsp.isShowingExtractedArticle, articleWindowScrollY: rsp.articleWindowScrollY)
 			}
 		}
 	}
@@ -271,10 +257,6 @@ final class ArticleViewController: UIViewController {
 			controller.windowScrollY = state.windowScrollY
 		} else {
 			controller = createWebViewController(article, updateView: true)
-		}
-
-		if let rsp = restoreScrollPosition {
-			controller.setScrollPosition(isShowingExtractedArticle: rsp.isShowingExtractedArticle, articleWindowScrollY: rsp.articleWindowScrollY)
 		}
 
 		articleExtractorButton.buttonState = controller.articleExtractorButtonState
@@ -514,10 +496,6 @@ final class ArticleViewController: UIViewController {
 
 	func openInAppBrowser() {
 		currentWebViewController?.openInAppBrowser()
-	}
-
-	func setScrollPosition(isShowingExtractedArticle: Bool, articleWindowScrollY: Int) {
-		currentWebViewController?.setScrollPosition(isShowingExtractedArticle: isShowingExtractedArticle, articleWindowScrollY: articleWindowScrollY)
 	}
 }
 

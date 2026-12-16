@@ -52,8 +52,7 @@ import Foundation
 		}
 	}
 
-	/// Only the Feeds role writes what launch restores: the selection, the column widths and display mode,
-	/// the expanded folders, the article’s scroll position and Reader View state, and the hide-read state.
+	/// Only the Feeds role writes the feeds list’s saved state: the expanded folders and the hide-read state.
 	var writesSavedState: Bool {
 		isFeeds
 	}

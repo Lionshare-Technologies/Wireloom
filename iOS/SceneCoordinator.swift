@@ -111,11 +111,6 @@ struct SidebarItemNode: Hashable, Sendable {
 	private(set) var isSearching: Bool = false
 	private var savedSearchArticles: ArticleArray?
 	private var savedSearchArticleIDs: Set<String>?
-	private var isRestoringState = false
-
-	/// Wireloom: the fetch that restoration waits for, from the moment it has started until restoration ends.
-	/// A newer fetch supersedes it, and its completion would never run, so restoration ends then too.
-	private var restorationFetchSerialNumber: Int?
 
 	/// Wireloom: the timeline’s feed and the article when their screens started to leave the stack, so a close clears
 	/// only what still belongs to the screen that closed (`timelineWasClosed`, `articleWasClosed`).
@@ -143,10 +138,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	private let treeControllerDelegate = SidebarTreeControllerDelegate()
 	private let treeController: TreeController
-
-	var stateRestorationActivity: NSUserActivity {
-		activityManager.stateRestorationActivity
-	}
 
 	var isNavigationDisabled = false
 
@@ -312,13 +303,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	var currentArticle: Article? {
 		didSet {
-			if role.writesSavedState { // Wireloom: only the Feeds role saves the selection
-				if let article = currentArticle {
-					AppDefaults.selectedArticle = ArticleSpecifier(article: article)
-				} else {
-					AppDefaults.selectedArticle = nil
-				}
-			}
 			if oldValue?.articleID != currentArticle?.articleID || oldValue?.accountID != currentArticle?.accountID {
 				storySourceArticle = nil // Wireloom: the article view shows the current article again
 			}
@@ -462,12 +446,13 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	func restoreWindowState(restoreSelection: Bool) {
-		Self.logger.debug("SceneCoordinator: restoreWindowState")
+	/// Wireloom: the Feeds tab’s list as it was left: expanded folders, the hide-read state and the read-feeds
+	/// filter, and the list built from them. Called once at launch. Nothing reopens the feed or article that
+	/// was showing: a launch starts every tab on its first screen.
+	func loadSavedFeedsListState() {
+		Self.logger.debug("SceneCoordinator: loadSavedFeedsListState")
 
 		let stateInfo = StateRestorationInfo()
-
-		isRestoringState = true
 
 		if AppDefaults.isFirstRun {
 			// Expand top-level items on first run.
@@ -487,64 +472,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		rebuildBackingStores(initialLoad: true)
 
 		// You can’t assign the Feeds Read Filter until we’ve built the backing stores at least once or there is nothing
-		// for state restoration to work with while we are waiting for the unread counts to initialize.
+		// for the filter to work with while we are waiting for the unread counts to initialize.
 		treeControllerDelegate.isReadFiltered = stateInfo.hideReadFeeds
-
-		guard restoreSelection else {
-			isRestoringState = false
-			return
-		}
-
-		restoreSelectedSidebarItemAndArticle(stateInfo)
-	}
-
-	/// Wireloom: the Feeds tab restores its selection the first time the tab is on screen,
-	/// after `restoreWindowState(restoreSelection: false)` at launch.
-	func restoreSelection(_ stateInfo: StateRestorationInfo) {
-		isRestoringState = true
-		restoreSelectedSidebarItemAndArticle(stateInfo)
-	}
-
-	private func restoreSelectedSidebarItemAndArticle(_ stateInfo: StateRestorationInfo) {
-		// Wireloom: Stories is its own tab, so with nothing saved, or a smart feed that is now hidden, the Feeds tab selects nothing.
-		guard let selectedSidebarItem = stateInfo.selectedSidebarItem,
-			  let sidebarItem = nodeFor(sidebarItemID: selectedSidebarItem)?.representedObject as? SidebarItem else {
-			NavigationLog.log("\(role.logName): restoration: no saved feed to select")
-			isRestoringState = false
-			return
-		}
-		NavigationLog.log("\(role.logName): restoration: selects the saved feed, timeline loaded \(mainTimelineViewController?.isViewLoaded ?? false)")
-		selectFeed(sidebarItem, animations: []) {
-			self.restoreSelectedArticle(stateInfo)
-		}
-		if isRestoringState {
-			// The feed’s fetch has started; restoration ends with it (`restoreSelectedArticle`), or when a newer
-			// fetch supersedes it (`cancelPendingAsyncFetches`), since its completion then never runs.
-			restorationFetchSerialNumber = fetchSerialNumber
-		}
-	}
-
-	private func restoreSelectedArticle(_ stateInfo: StateRestorationInfo) {
-		defer {
-			isRestoringState = false
-			restorationFetchSerialNumber = nil
-		}
-
-		guard let articleSpecifier = stateInfo.selectedArticle else {
-			return
-		}
-
-		let article = articles.article(matching: articleSpecifier) ??
-		AccountManager.shared.fetchArticle(accountID: articleSpecifier.accountID,
-										   articleID: articleSpecifier.articleID)
-
-		NavigationLog.log("\(role.logName): restoration: saved article found \(article != nil), article view loaded \(articleViewController?.isViewLoaded ?? false)")
-		if let article {
-			// Disable animation since this function runs only during state restoration on launch.
-			UIView.performWithoutAnimation {
-				selectArticle(article, isShowingExtractedArticle: stateInfo.isShowingExtractedArticle, articleWindowScrollY: stateInfo.articleWindowScrollY)
-			}
-		}
 	}
 
 	func handle(_ activity: NSUserActivity) {
@@ -1428,7 +1357,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		// Compared by identity: the same feed just makes sure its timeline is showing.
 		guard sidebarItem.map({ $0 as AnyObject }) !== timelineFeed.map({ $0 as AnyObject }) else {
 			if sidebarItem != nil {
-				showTimeline(animated: !isRestoringState)
+				showTimeline(animated: true)
 			}
 			completion?()
 			return
@@ -1440,13 +1369,10 @@ struct SidebarItemNode: Hashable, Sendable {
 
 		if let sidebarItem {
 			activityManager.selecting(sidebarItem: sidebarItem)
-			showTimeline(animated: !isRestoringState)
+			showTimeline(animated: true)
 			setTimelineFeed(sidebarItem, animated: false) {
 				if self.isReadFeedsFiltered {
 					self.rebuildBackingStores()
-				}
-				if self.role.writesSavedState {
-					AppDefaults.selectedSidebarItem = sidebarItem.sidebarItemID
 				}
 				completion?()
 			}
@@ -1457,9 +1383,6 @@ struct SidebarItemNode: Hashable, Sendable {
 				}
 				self.activityManager.invalidateSelecting()
 				self.popToRoot()
-				if self.role.writesSavedState {
-					AppDefaults.selectedSidebarItem = nil
-				}
 				completion?()
 			}
 		}
@@ -1567,7 +1490,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	func selectArticle(_ article: Article?, animations: Animations = [], markingRead: Bool = true, changingColumns: Bool = true, isShowingExtractedArticle: Bool? = nil, articleWindowScrollY: Int? = nil) {
+	func selectArticle(_ article: Article?, animations: Animations = [], markingRead: Bool = true, changingColumns: Bool = true) {
 		guard article != currentArticle || isReselectingHiddenArticle(article) else {
 			showCurrentArticleInArticleView() // Wireloom: selecting the same row again while another source is shown
 			if article != nil && !wantsArticleCover {
@@ -1596,7 +1519,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			return
 		}
 
-		showArticle(animated: !isRestoringState)
+		showArticle(animated: true)
 
 		// Mark article as read before navigating to it, so the read status does not flash unread/read on display
 		// Wireloom: in Stories and Coverage Gaps opening a row marks every source’s article in its story, as Mark All as Read does.
@@ -1606,9 +1529,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 		mainTimelineViewController?.updateArticleSelection(animations: animations)
 		articleViewController?.article = article
-		if let isShowingExtractedArticle = isShowingExtractedArticle, let articleWindowScrollY = articleWindowScrollY {
-			articleViewController?.restoreScrollPosition = (isShowingExtractedArticle, articleWindowScrollY)
-		}
 	}
 
 	/// Selecting the current article while the article view isn’t showing should show it again.
@@ -1632,7 +1552,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		Feed: \(article.feed?.nameForDisplay ?? "(unknown)")
 		Timeline: \(timelineFeed?.nameForDisplay ?? "(none)")
 		Article cover wanted: \(wantsArticleCover)
-		isRestoringState: \(isRestoringState)
 		isNavigationDisabled: \(isNavigationDisabled)
 		Navigation stack depth: \(navigationStackDepth)
 		Selected item count: \(selectedItemCount)
@@ -2230,9 +2149,9 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	// Widget deep links have no account ID, so a nil accountID matches any account.
-	func selectArticleInCurrentFeed(_ articleID: String, accountID: String?, isShowingExtractedArticle: Bool? = nil, articleWindowScrollY: Int? = nil) {
+	func selectArticleInCurrentFeed(_ articleID: String, accountID: String?) {
 		if let article = self.articles.first(where: { $0.articleID == articleID && (accountID == nil || $0.accountID == accountID) }) {
-			self.selectArticle(article, isShowingExtractedArticle: isShowingExtractedArticle, articleWindowScrollY: articleWindowScrollY)
+			self.selectArticle(article)
 		}
 	}
 
@@ -2925,8 +2844,7 @@ private extension SceneCoordinator {
 		// Update currentArticle to the new instance if it’s still in the timeline.
 		// If the article is no longer in the timeline, keep showing it anyway -
 		// don’t blank the user’s screen just because the article filtered out.
-		// Skip during state restoration so the restored article stays open.
-		if !isRestoringState, let newArticle = sortedArticles.first(where: isCurrentArticle), newArticle !== currentArticle {
+		if let newArticle = sortedArticles.first(where: isCurrentArticle), newArticle !== currentArticle {
 			currentArticle = newArticle
 		}
 
@@ -2982,12 +2900,6 @@ private extension SceneCoordinator {
 	func cancelPendingAsyncFetches() {
 		fetchSerialNumber += 1
 		fetchRequestQueue.cancelAllRequests()
-		if let restorationFetchSerialNumber, fetchSerialNumber > restorationFetchSerialNumber {
-			// Wireloom: the fetch restoration waited for is superseded, so restoration ends here.
-			NavigationLog.log("\(role.logName): restoration ended by a newer fetch")
-			self.restorationFetchSerialNumber = nil
-			isRestoringState = false
-		}
 	}
 
 	func fetchAndReplaceArticlesAsync(animated: Bool, emptyFirst: Bool = true, keepingCurrentArticle: Bool = false, completion: @escaping () -> Void) {
@@ -3140,9 +3052,6 @@ private extension SceneCoordinator {
 			return
 		}
 
-		// A deep link supersedes any in-flight state restoration.
-		isRestoringState = false
-
 		// Wireloom: an open article cover stays up while the link finds its article, which then replaces it.
 		holdArticleCoverForLink()
 
@@ -3179,9 +3088,6 @@ private extension SceneCoordinator {
 			return false
 		}
 
-		// A handoff or deep link opens the article at the top — the persisted scroll
-		// position belongs to launch state restoration, not to this article.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5243>
 		switch sidebarItemID {
 
 		case .smartFeed, .folder:

@@ -29,7 +29,7 @@ import Account
 	private var isHandlingReselection = false
 
 	/// The Feeds tab’s coordinator, created at launch.
-	/// It is the only coordinator that restores and saves state.
+	/// It is the only coordinator that loads and saves the feeds list’s state (expanded folders, filters).
 	let feedsCoordinator: SceneCoordinator
 
 	private var tabs = [Tab: UITab]()
@@ -40,11 +40,8 @@ import Account
 	/// Stories, Coverage Gaps and Search: created the first time their tab is needed.
 	private var articleTabCoordinators = [Tab: SceneCoordinator]()
 
-	/// One for every coordinator. Only the Feeds coordinator restores and saves it.
+	/// One for every coordinator. Only the Feeds coordinator loads and saves it.
 	private let hidingReadArticlesState: HidingReadArticlesState
-
-	/// The saved selection, restored the first time the Feeds tab is on screen (iPad only).
-	private var pendingFeedsRestorationInfo: StateRestorationInfo?
 
 	private struct PendingAction {
 		let tab: Tab
@@ -76,22 +73,15 @@ import Account
 		updateBadges()
 	}
 
-	/// Restores the Feeds tab’s window state and puts the tab bar controller in the window.
-	/// On iPhone the Feeds tab opens on the feeds list. On iPad it restores its selection the
-	/// first time it is on screen, unless an external action is about to navigate.
-	func start(in window: UIWindow, restoresFeedsSelection: Bool) {
-		feedsCoordinator.restoreWindowState(restoreSelection: false)
-		if restoresFeedsSelection && UIDevice.current.userInterfaceIdiom == .pad {
-			pendingFeedsRestorationInfo = StateRestorationInfo()
-		}
+	/// Loads the feeds list’s saved state (expanded folders, filters) and puts the tab bar controller in the
+	/// window. A launch opens on the first shown tab with every tab on its first screen: nothing reopens where
+	/// the reader was (PrePublishDesign.md 7).
+	func start(in window: UIWindow) {
+		feedsCoordinator.loadSavedFeedsListState()
 		window.rootViewController = tabBarController
 	}
 
 	// MARK: - Scene Lifecycle
-
-	var stateRestorationActivity: NSUserActivity {
-		presentingCoordinator.stateRestorationActivity
-	}
 
 	func didEnterBackground() {
 		for coordinator in allCoordinators {
@@ -180,12 +170,6 @@ import Account
 		return false
 	}
 
-	/// A tab’s navigation controller is on screen (`TabNavigationController.viewDidAppear`). A tab’s first
-	/// appearance doesn’t depend on a pending action running in time, however long launch takes.
-	func tabDidAppear(_ coordinator: SceneCoordinator) {
-		prepareForFirstAppearance(coordinator)
-	}
-
 	/// The Search tab, searching every article for `searchText` when given.
 	func showSearch(for searchText: String?) {
 		show(.search) { coordinator in
@@ -198,10 +182,6 @@ import Account
 	/// on screen). A hidden Stories or Coverage Gaps tab gives way to Feeds; callers that care check `isVisible` first.
 	func show(_ requestedTab: Tab, then action: @escaping (SceneCoordinator) -> Void) {
 		let tab = isVisible(requestedTab) ? requestedTab : .feeds
-		if tab == .feeds {
-			// An external action navigates, so the saved selection isn’t restored as well.
-			pendingFeedsRestorationInfo = nil
-		}
 		closeArticleCovers(except: tab) { [weak self] in
 			self?.select(tab)
 		}
@@ -417,7 +397,6 @@ private extension SceneRouter {
 	}
 
 	/// A Stories, Coverage Gaps or Search tab’s navigation controller, made the first time it’s asked for.
-	/// Its coordinator starts once the navigation controller is on screen (`prepareForFirstAppearance`).
 	func articleTab(_ tab: Tab, role: CoordinatorRole) -> TabNavigationController {
 		if let existingCoordinator = articleTabCoordinators[tab] {
 			return existingCoordinator.navigationController
@@ -542,16 +521,6 @@ private extension SceneRouter {
 		}
 	}
 
-	/// The first time the Feeds tab is on screen, its saved selection (iPad). Also called by every later action,
-	/// so it does its work once. Stories and Coverage Gaps list their smart feed from their coordinator’s start.
-	func prepareForFirstAppearance(_ coordinator: SceneCoordinator) {
-		if coordinator === feedsCoordinator, let stateInfo = pendingFeedsRestorationInfo {
-			pendingFeedsRestorationInfo = nil
-			NavigationLog.log("restoring the Feeds tab’s selection, feeds list loaded \(coordinator.navigationController.viewControllers.first?.isViewLoaded ?? false)")
-			coordinator.restoreSelection(stateInfo)
-		}
-	}
-
 	// MARK: Pending Actions
 
 	/// Runs `action` once the tab’s navigation controller is in the window. Selecting a tab adds its view
@@ -578,7 +547,6 @@ private extension SceneRouter {
 		var stillWaiting = [PendingAction]()
 		for var pendingAction in actions {
 			if let coordinator = onScreenCoordinator(for: pendingAction.tab) {
-				prepareForFirstAppearance(coordinator)
 				pendingAction.action(coordinator)
 			} else if pendingAction.attemptsLeft > 0 {
 				pendingAction.attemptsLeft -= 1

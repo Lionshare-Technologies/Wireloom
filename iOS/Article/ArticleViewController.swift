@@ -809,7 +809,10 @@ private extension ArticleViewController {
 	/// The bars are told which scroll view is the page’s, since the article’s view holds a page view controller
 	/// of web views. The one place this is set: called whenever the page shown changes.
 	func updateContentScrollView() {
-		guard #available(iOS 26.0, *), isViewLoaded else {
+		guard #available(iOS 26.0, *) else {
+			return
+		}
+		guard isViewLoaded else {
 			return
 		}
 		setContentScrollView(currentWebViewController?.scrollView, for: .bottom)

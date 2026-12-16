@@ -86,7 +86,7 @@ extension SceneCoordinator {
 		if let pendingNavigationChange {
 			return wantedState(of: pendingNavigationChange)
 		}
-		return NavigationState(stack: navigationController.viewControllers, isArticleCoverUp: isArticleCoverUp)
+		return NavigationState(stack: navigationController.viewControllers, isArticleCoverUp: isArticleCoverUp || isArticleCoverPresentationRequested)
 	}
 
 	/// True when `viewController` is in the stack the coordinator wants.
@@ -142,15 +142,18 @@ extension SceneCoordinator {
 			}
 		}
 	}
+
+	/// Ends a hold: an article was shown, Next Unread found none, or the reader closed the cover. Its timeout then
+	/// finds no hold and does nothing.
+	func endArticleCoverHold() {
+		isArticleCoverHeld = false
+	}
 }
 
 private extension SceneCoordinator {
 
-	static let articleCoverHoldDuration: TimeInterval = 4
-
-	func endArticleCoverHold() {
-		isArticleCoverHeld = false
-	}
+	/// Long enough for a widget tapped at a cold start to find its article. The reader can close the cover at any time.
+	static let articleCoverHoldDuration: TimeInterval = 10
 
 	var rootStack: [UIViewController] {
 		Array(navigationController.viewControllers.prefix(1))
@@ -228,6 +231,10 @@ private extension SceneCoordinator {
 	/// The one function that makes the screen match a wanted state.
 	func applyNavigationChange(_ change: PendingNavigationChange) {
 		let wanted = wantedState(of: change)
+		if !wanted.isArticleCoverUp {
+			// A presentation still waiting for a sheet’s transition is no longer wanted.
+			isArticleCoverPresentationRequested = false
+		}
 		let wasArticleCoverUp = isArticleCoverUp
 		if wasArticleCoverUp && !wanted.isArticleCoverUp {
 			// Under the cover, so without animation; the reader sees the cover go and the stack as it now is.
@@ -254,7 +261,19 @@ private extension SceneCoordinator {
 			return
 		}
 		NavigationLog.log("\(role.logName): \(name): present article cover, animated \(animated)")
-		present(articleNavigationController, animated: animated)
+		isArticleCoverPresentationRequested = true
+		present(articleNavigationController, animated: animated) { [weak self] in
+			guard let self else {
+				return false
+			}
+			// `present` can wait for a sheet’s transition; a close asked for meanwhile wins.
+			let isStillWanted = self.isArticleCoverPresentationRequested && self.wantsArticleCover
+			self.isArticleCoverPresentationRequested = false
+			if !isStillWanted {
+				NavigationLog.log("\(self.role.logName): \(name): article cover no longer wanted, not presented")
+			}
+			return isStillWanted
+		}
 	}
 
 	func dismissArticleCover(animated: Bool, how: String) {

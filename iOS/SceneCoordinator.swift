@@ -81,6 +81,9 @@ struct SidebarItemNode: Hashable, Sendable {
 	var isArticleCoverHeld = false
 	var articleCoverHoldSerialNumber = 0
 
+	/// Wireloom: the cover’s presentation was asked for and may be waiting for a sheet’s transition to end.
+	var isArticleCoverPresentationRequested = false
+
 	/// Wireloom: the Feeds tab’s feeds list. Nil in the other tabs, whose first screen is their timeline.
 	private var mainFeedCollectionViewController: MainFeedCollectionViewController?
 	private(set) var mainTimelineViewController: MainTimelineViewController?
@@ -1567,6 +1570,11 @@ struct SidebarItemNode: Hashable, Sendable {
 	func selectArticle(_ article: Article?, animations: Animations = [], markingRead: Bool = true, changingColumns: Bool = true, isShowingExtractedArticle: Bool? = nil, articleWindowScrollY: Int? = nil) {
 		guard article != currentArticle || isReselectingHiddenArticle(article) else {
 			showCurrentArticleInArticleView() // Wireloom: selecting the same row again while another source is shown
+			if article != nil && !wantsArticleCover {
+				// Wireloom: the row of the current article always shows it, also while its cover is leaving
+				// or when it was never presented.
+				showArticle(animated: true)
+			}
 			return
 		}
 		if article == currentArticle {
@@ -1787,6 +1795,10 @@ struct SidebarItemNode: Hashable, Sendable {
 			self.mainTimelineViewController?.hideSearch()
 		}
 
+		// Wireloom: an open article cover stays up across the hop, also when the next feed is selected later
+		// (a feed the health filter hides); showing the next article ends the hold.
+		holdArticleCoverForLink()
+
 		selectNextUnreadFeed {
 			// The timeline’s push from selectFeed may still be animating when
 			// this completion fires — the async data fetch can outrun the push animation
@@ -1797,11 +1809,19 @@ struct SidebarItemNode: Hashable, Sendable {
 			// another is selected, so with no unread article loaded it stays shown and its commands still act on it.
 			if let coordinator = self.navigationController.transitionCoordinator {
 				coordinator.animate(alongsideTransition: nil) { _ in
-					_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
+					self.selectNextArticleAfterUnreadFeedHop()
 				}
 			} else {
-				_ = self.selectNextArticleInTimeline(startingRow: 0, animated: false)
+				self.selectNextArticleAfterUnreadFeedHop()
 			}
+		}
+	}
+
+	/// Wireloom: the first article of the feed Next Unread moved to. With none, the cover’s hold ends and the article
+	/// on screen stays.
+	private func selectNextArticleAfterUnreadFeedHop() {
+		if !selectNextArticleInTimeline(startingRow: 0, animated: false) {
+			endArticleCoverHold()
 		}
 	}
 
@@ -2275,6 +2295,10 @@ extension SceneCoordinator {
 	/// cleared. When it is wanted (a waiting change will present it again), a newer article replaced it, and that
 	/// article stays.
 	func articleWasClosed() {
+		// Whatever happens below, the record of what closed is used up.
+		defer {
+			closingArticle = nil
+		}
 		let isWanted = wantsArticleCover
 		NavigationLog.log("\(role.logName): article closed, still wanted \(isWanted)")
 		guard !isWanted else {
@@ -2287,7 +2311,6 @@ extension SceneCoordinator {
 
 		// A newer article chosen while this one was leaving stays.
 		let isSameArticle = closingArticle.map { isCurrentArticle($0) } ?? (currentArticle == nil)
-		closingArticle = nil
 		guard isSameArticle else {
 			return
 		}
@@ -2322,6 +2345,8 @@ extension SceneCoordinator {
 		guard !isNavigationDisabled else {
 			return
 		}
+		// The reader’s close wins over a link holding the cover.
+		endArticleCoverHold()
 		popToTimeline(how)
 	}
 
@@ -2413,8 +2438,12 @@ extension SceneCoordinator {
 	/// The one way the coordinator presents a sheet, an alert or the article cover: from the topmost presented
 	/// controller that isn’t being dismissed, starting at the tab bar controller, once any presentation in flight
 	/// has ended. While the article cover is up, that is the cover, or what it presented.
-	func present(_ viewController: UIViewController, animated: Bool = true) {
+	/// `isStillWanted`, when given, is asked at the moment of presenting, after any wait.
+	func present(_ viewController: UIViewController, animated: Bool = true, isStillWanted: (@MainActor () -> Bool)? = nil) {
 		withFrontmostController { [weak self] presenter in
+			if let isStillWanted, !isStillWanted() {
+				return
+			}
 			// Never present a controller twice: UIKit raises an exception.
 			guard viewController.presentingViewController == nil else {
 				NavigationLog.log("\(self?.role.logName ?? "?"): \(type(of: viewController)) already presented")

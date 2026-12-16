@@ -18,7 +18,6 @@ import StorySummarizer
 
 final class ArticleViewController: UIViewController {
 
-	@IBOutlet private weak var nextUnreadBarButtonItem: UIBarButtonItem!
 	@IBOutlet private weak var prevArticleBarButtonItem: UIBarButtonItem!
 	@IBOutlet private weak var nextArticleBarButtonItem: UIBarButtonItem!
 	@IBOutlet private weak var readBarButtonItem: UIBarButtonItem!
@@ -65,14 +64,14 @@ final class ArticleViewController: UIViewController {
 	let coverageGapPanelPresenter = CoverageGapPanelPresenter()
 	var isCoverageGapPending = false
 
-	private var horizontalToolbarItems: [UIBarButtonItem]?
-	private var horizontalRightBarButtonItems: [UIBarButtonItem]?
-	/// Wireloom: the top bar's own items (the article arrows), before Share joins them on a narrow screen.
-	private var articleArrowBarButtonItems: [UIBarButtonItem]?
-	/// Wireloom: kept, so rebuilding the bars with unchanged items does not reassign them.
-	private let shareFixedSpace = UIBarButtonItem.fixedSpace(8.0)
-	private let verticalBarFixedSpace = UIBarButtonItem.fixedSpace(0.0)
-	private var isUsingVerticalBarLayout = false
+	/// Wireloom: flexible spaces before the first and after the last button of the bottom bar on iOS 26.
+	/// None stands between two buttons, where it would split the bar's glass into separate groups.
+	/// Kept, so rebuilding the bar with unchanged items does not reassign them.
+	private let leadingToolbarSpace = UIBarButtonItem.flexibleSpace()
+	private let trailingToolbarSpace = UIBarButtonItem.flexibleSpace()
+	/// The bottom bar keeps this much clear at each side, beyond the safe area.
+	private static let toolbarSideMargin: CGFloat = 28.0
+	private static let minimumToolbarButtonWidth: CGFloat = 44.0
 
 	weak var coordinator: SceneCoordinator!
 
@@ -156,7 +155,7 @@ final class ArticleViewController: UIViewController {
 		#if compiler(>=6.4.2)
 		if #available(iOS 27.1, *) {
 			registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
-				self.updateBarItemsForVerticalBar()
+				self.updateToolbarButtonWidths()
 			}
 		}
 		#endif
@@ -172,7 +171,6 @@ final class ArticleViewController: UIViewController {
 			if #available(iOS 27, *) {
 				readBarButtonItem.visibilityPriority = .standard
 				starBarButtonItem.visibilityPriority = .standard
-				nextUnreadBarButtonItem.visibilityPriority = .high
 				articleExtractorBarButtonItem.visibilityPriority = .low
 				actionBarButtonItem.visibilityPriority = .high
 			}
@@ -183,18 +181,20 @@ final class ArticleViewController: UIViewController {
 				articleExtractorBarButtonItem.axisBehavior = .verticalPreferred
 			}
 			#endif
-			toolbarItems?.insert(articleExtractorBarButtonItem, at: 5)
-			if let shareIndex = toolbarItems?.firstIndex(where: { $0 === actionBarButtonItem }) {
-				toolbarItems?.insert(openInBrowserBarButtonItem, at: shareIndex)
-			}
+			// Wireloom: one row with no space item between two buttons, so the system draws one glass group.
+			toolbarItems = [
+				readBarButtonItem,
+				starBarButtonItem,
+				articleExtractorBarButtonItem,
+				openInBrowserBarButtonItem,
+				actionBarButtonItem
+			]
 		} else {
 			let flex = { UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil) }
 			toolbarItems = [
 				readBarButtonItem,
 				flex(),
 				starBarButtonItem,
-				flex(),
-				nextUnreadBarButtonItem,
 				flex(),
 				articleExtractorBarButtonItem,
 				flex(),
@@ -204,12 +204,7 @@ final class ArticleViewController: UIViewController {
 			]
 		}
 		toolbarItemsWithoutSummarize = toolbarItems
-		articleArrowBarButtonItems = navigationItem.rightBarButtonItems
 		installToolbarItems()
-		// Wireloom: Share moves between the bottom and top bars as the width changes.
-		registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (self: Self, _) in
-			self.installToolbarItems()
-		}
 
 		pageViewController = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [:])
 		pageViewController.delegate = self
@@ -265,6 +260,12 @@ final class ArticleViewController: UIViewController {
 		view.layoutIfNeeded()
 	}
 
+	override func viewDidLayoutSubviews() {
+		super.viewDidLayoutSubviews()
+		// Wireloom: the bottom bar's buttons spread across the width the article now has.
+		updateToolbarButtonWidths()
+	}
+
 	func updateUI() {
 		// Wireloom: the coordinator can set the article before the cover is presented and its outlets exist.
 		// viewDidLoad calls this again.
@@ -274,7 +275,6 @@ final class ArticleViewController: UIViewController {
 
 		guard let article = article else {
 			articleExtractorButton.isEnabled = false
-			nextUnreadBarButtonItem.isEnabled = false
 			prevArticleBarButtonItem.isEnabled = false
 			nextArticleBarButtonItem.isEnabled = false
 			readBarButtonItem.isEnabled = false
@@ -285,7 +285,6 @@ final class ArticleViewController: UIViewController {
 			return
 		}
 
-		nextUnreadBarButtonItem.isEnabled = coordinator.isNextUnreadAvailable
 		prevArticleBarButtonItem.isEnabled = coordinator.isPrevArticleAvailable
 		nextArticleBarButtonItem.isEnabled = coordinator.isNextArticleAvailable
 		readBarButtonItem.isEnabled = true
@@ -357,10 +356,6 @@ final class ArticleViewController: UIViewController {
 
 	@IBAction func toggleArticleExtractor(_ sender: Any) {
 		currentWebViewController?.toggleArticleExtractor()
-	}
-
-	@IBAction func nextUnread(_ sender: Any) {
-		coordinator.selectNextUnread()
 	}
 
 	@IBAction func prevArticle(_ sender: Any) {
@@ -628,43 +623,6 @@ private extension ArticleViewController {
 		return controller
 	}
 
-	/// With a vertical bar (Duo), Next Unread moves up below Previous and Next Article, near mid-column where the thumb rests.
-	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5566>
-	///
-	/// Rebuilds the bars only when the layout changes. The trait-change handler fires even when
-	/// the vertical bar edge hasn’t changed, and rebuilding the toolbar during the push transition
-	/// can leave the Reader View and Share buttons drawn in the navigation bar.
-	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5595>
-	func updateBarItemsForVerticalBar() {
-		let useVerticalBarLayout = hasVerticalBar
-		guard useVerticalBarLayout != isUsingVerticalBarLayout else {
-			return
-		}
-		isUsingVerticalBarLayout = useVerticalBarLayout
-		applyBarItems()
-	}
-
-	/// Wireloom: puts the current items in the bars. Split from `updateBarItemsForVerticalBar`, which only
-	/// rebuilds when the vertical bar comes or goes, because Summarize, Open in Browser and Share also
-	/// change the items. A bar is only reassigned when its items differ, as #5595 asks.
-	func applyBarItems() {
-		let newToolbarItems: [UIBarButtonItem]?
-		let newRightBarButtonItems: [UIBarButtonItem]?
-		if #available(iOS 26, *), isUsingVerticalBarLayout {
-			newToolbarItems = horizontalToolbarItems?.filter { $0 !== nextUnreadBarButtonItem }
-			newRightBarButtonItems = [nextUnreadBarButtonItem, verticalBarFixedSpace] + (horizontalRightBarButtonItems ?? [])
-		} else {
-			newToolbarItems = horizontalToolbarItems
-			newRightBarButtonItems = horizontalRightBarButtonItems
-		}
-		if !Self.areSameItems(toolbarItems, newToolbarItems) {
-			toolbarItems = newToolbarItems
-		}
-		if !Self.areSameItems(navigationItem.rightBarButtonItems, newRightBarButtonItems) {
-			navigationItem.rightBarButtonItems = newRightBarButtonItems
-		}
-	}
-
 	static func areSameItems(_ items: [UIBarButtonItem]?, _ otherItems: [UIBarButtonItem]?) -> Bool {
 		let items = items ?? []
 		let otherItems = otherItems ?? []
@@ -745,9 +703,13 @@ private extension ArticleViewController {
 		return actions
 	}
 
-	/// Puts the Summarize button directly after Reader View, or leaves it out while summaries are Disabled.
-	/// On a narrow screen (iPhone, narrow iPad split view) the bar has no room for every button,
-	/// so Share moves up beside the article arrows and Open in Browser ends the bar.
+	/// Puts the bottom bar's buttons in the bar: Read, Star, Reader View, Summarize, Open in Browser, Share.
+	/// The Summarize button goes directly after Reader View, or is left out while summaries are Disabled.
+	///
+	/// On iOS 26 no space item stands between two buttons, so the system gives them one shared glass
+	/// background; `updateToolbarButtonWidths` spreads them. Before iOS 26 flexible spaces spread them.
+	/// The bar is only reassigned when its items differ.
+	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5595>
 	func installToolbarItems() {
 		var items = toolbarItemsWithoutSummarize ?? []
 		let isEnabled = StorySummaryController.shared.isEnabled
@@ -760,19 +722,37 @@ private extension ArticleViewController {
 		}
 		isSummarizeButtonInBar = isEnabled
 
-		var rightItems = articleArrowBarButtonItems ?? []
-		if traitCollection.horizontalSizeClass == .compact, let shareIndex = items.firstIndex(where: { $0 === actionBarButtonItem }) {
-			items.remove(at: shareIndex)
-			if #unavailable(iOS 26), shareIndex > 0 {
-				// The flexible space that stood between Open in Browser and Share.
-				items.remove(at: shareIndex - 1)
-			}
-			// The first right item is the rightmost, so Share goes to the left of the arrows.
-			rightItems += [shareFixedSpace, actionBarButtonItem]
+		if #available(iOS 26, *) {
+			items = [leadingToolbarSpace] + items + [trailingToolbarSpace]
 		}
-		horizontalRightBarButtonItems = rightItems
-		horizontalToolbarItems = items
-		applyBarItems()
+		if !Self.areSameItems(toolbarItems, items) {
+			toolbarItems = items
+		}
+		updateToolbarButtonWidths()
+	}
+
+	/// On iOS 26, gives every button of the bottom bar the same width, an equal share of the bar, so
+	/// the one glass group reaches across the bar with its buttons evenly spread. The flexible spaces
+	/// at the two ends then have nothing left to take up. A vertical bar keeps the system's own sizes.
+	func updateToolbarButtonWidths() {
+		guard #available(iOS 26, *), isViewLoaded else {
+			return
+		}
+		let buttonItems = (toolbarItems ?? []).filter { $0 !== leadingToolbarSpace && $0 !== trailingToolbarSpace }
+		guard !buttonItems.isEmpty else {
+			return
+		}
+		var buttonWidth: CGFloat = 0.0
+		if !hasVerticalBar {
+			let sideInsets = view.safeAreaInsets.left + view.safeAreaInsets.right + (Self.toolbarSideMargin * 2.0)
+			let availableWidth = view.bounds.width - sideInsets
+			buttonWidth = max(Self.minimumToolbarButtonWidth, (availableWidth / CGFloat(buttonItems.count)).rounded(.down))
+		}
+		for item in buttonItems where item.width != buttonWidth {
+			item.width = buttonWidth
+		}
+		// Reader View is a custom view, which the bar sizes by its own constraints.
+		articleExtractorButton.barWidth = buttonWidth > 0.0 ? buttonWidth : ArticleExtractorButton.standardWidth
 	}
 
 	/// The Summarize button’s state: plain, working, or tinted when a summary exists for the article or its story.

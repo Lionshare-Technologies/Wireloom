@@ -112,6 +112,16 @@ Since build 18 an article opens as a full-screen cover (`PrePublishDesign.md` 7.
 12. **Keyboard.** ⌘1 to ⌘6 (from an article too: it closes first), the arrow keys between list and article, Escape to close an article, Next Unread (⌘/), Mark All as Read (⌘K).
 13. **Relaunch on iPad** with a feed and an article open: the Feeds tab shows them again when first opened.
 
+iPad (the centred column, `iOSNavigation.md` "The iPad column"; not compiled or run when written):
+
+- **Full width.** In the feeds list, Stories, Coverage Gaps, Search results and a feed's articles, the rows sit in a centred column about 700 pt wide, with headers, the "Show All" line, the Coverage Gaps tip and the Next button in it; large titles and bar buttons stay at the window's edges.
+- **Sidebar open.** The column narrows or re-centres in the room that is left, in each list.
+- **Split View and Slide Over.** Narrow windows look as on iPhone; dragging the divider moves the column without a jump.
+- **Rotation.** Portrait and landscape, in each list, with a list scrolled part-way down.
+- **Swipe actions.** On a feed and on an article, both directions: the buttons appear inside the column, not at the window's edge.
+- **Large text.** At the largest accessibility size the column is still about 700 pt wide and rows grow taller.
+- **Feeds list look.** The same grouped cards as on iPhone; a pressed or selected row is grey on both; a hardware keyboard's focus ring and the pointer behave as in Settings.
+
 ## Decisions still open
 
 Design and behaviour:

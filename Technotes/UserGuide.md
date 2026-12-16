@@ -25,7 +25,7 @@ Settings is not a tab. Open it with the gear button at the top left of the Feeds
 
 The app opens on Stories, and each tab remembers where you were. Pull down a list to refresh it. If you turn off Show Stories or Show Coverage Gaps in Settings > Tabs and Smart Feeds, that tab is hidden.
 
-On iPhone, the tab bar shows on every list: Stories, Coverage Gaps, Search, the list of your feeds, and a feed's own articles. When you open an article or a story, the tab bar slides away. The back button at the top left returns to the list, and the tab bar comes back with it. Tapping the tab you are already on scrolls its list back to the top; in Feeds, when a feed's articles are showing, it goes back to the list of your feeds. iPad works the same way when Wireloom is narrow, such as in Slide Over; at full width the tab bar stays.
+The tab bar stays on screen in every list and while you read an article. On iPhone it shrinks as you scroll down and returns as you scroll back up. Tapping the tab you are already on goes back to that tab's first screen, or, if you are already there, scrolls its list to the top.
 
 On iPad the tabs are at the top of the screen. You can show them as a sidebar with the system's sidebar button. In the sidebar, a **Feeds** section lists Starred (and Today and All Unread, when you show them), then each account with its folders, so you can open one directly.
 

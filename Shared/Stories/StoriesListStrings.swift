@@ -4,7 +4,8 @@
 //
 //  Every word the Stories list shows in place of its rows, for both
 //  platforms: the screen for a reader who follows fewer than two sources,
-//  and the empty list. Typographic apostrophes as in the rest of the app.
+//  and the empty list. Also the words of the source menu above a story’s
+//  article on iOS. Typographic apostrophes as in the rest of the app.
 //
 
 import Foundation
@@ -40,6 +41,21 @@ enum StoriesListStrings {
 
 	static var emptyTitle: String {
 		NSLocalizedString("No Stories", comment: "Stories list: empty state title")
+	}
+
+	// MARK: - Source menu
+
+	/// The title of the menu that lists a story’s sources.
+	static var sourceMenuTitle: String {
+		NSLocalizedString("Sources", comment: "Article view, source menu of a story: the menu’s title")
+	}
+
+	static var sourceMenuAccessibilityLabel: String {
+		NSLocalizedString("Source", comment: "Article view, source menu of a story: accessibility label of the button, whose value is the name of the source being read")
+	}
+
+	static var sourceMenuAccessibilityHint: String {
+		NSLocalizedString("Chooses which source to read", comment: "Article view, source menu of a story: accessibility hint of the button")
 	}
 
 	static var emptyMessage: String {

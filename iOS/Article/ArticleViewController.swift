@@ -63,6 +63,9 @@ final class ArticleViewController: UIViewController {
 	/// Show Coverage Gap command that arrived before the article view was on screen.
 	let coverageGapPanelPresenter = CoverageGapPanelPresenter()
 	var isCoverageGapPending = false
+	/// Wireloom: the source menu in the middle of the top bar while a story with two or more sources
+	/// is open (see ArticleViewController+SourceMenu.swift).
+	let sourceMenuButton = StorySourceMenuButton(frame: .zero)
 
 	/// Wireloom: flexible spaces before the first and after the last button of the bottom bar on iOS 26.
 	/// None stands between two buttons, where it would split the bar's glass into separate groups.
@@ -159,6 +162,8 @@ final class ArticleViewController: UIViewController {
 			}
 		}
 		#endif
+
+		configureSourceMenu()
 
 		articleExtractorButton.addTarget(self, action: #selector(toggleArticleExtractor(_:)), for: .touchUpInside)
 		let articleExtractorBarButtonItem = UIBarButtonItem(customView: articleExtractorButton)
@@ -264,6 +269,7 @@ final class ArticleViewController: UIViewController {
 		super.viewDidLayoutSubviews()
 		// Wireloom: the bottom bar's buttons spread across the width the article now has.
 		updateToolbarButtonWidths()
+		updateSourceMenuWidth()
 	}
 
 	func updateUI() {
@@ -272,6 +278,8 @@ final class ArticleViewController: UIViewController {
 		guard isViewLoaded else {
 			return
 		}
+
+		updateSourceMenu()
 
 		guard let article = article else {
 			articleExtractorButton.isEnabled = false
@@ -350,6 +358,8 @@ final class ArticleViewController: UIViewController {
 	/// Wireloom: a summary started, progressed, finished or failed, or a summary setting or the article’s story changed.
 	@objc func handleSummaryDidChange(_ notification: Notification) {
 		updateSummarizeButton()
+		// Wireloom: the story's sources may have changed.
+		updateSourceMenu()
 	}
 
 	// MARK: Actions

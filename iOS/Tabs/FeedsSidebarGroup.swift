@@ -36,7 +36,7 @@ enum FeedsSidebarTarget {
 	private var isBadgeUpdateScheduled = false
 
 	override init() {
-		group = UITabGroup(title: NSLocalizedString("Feeds", comment: "Feeds"), image: nil, identifier: Self.identifier, children: [], viewControllerProvider: nil)
+		group = UITabGroup(title: NSLocalizedString("Feeds", comment: "Feeds"), image: nil, identifier: Self.identifier, children: [], viewControllerProvider: Self.placeholderProvider)
 		group.preferredPlacement = .sidebarOnly
 		super.init()
 		rebuild()
@@ -131,7 +131,7 @@ private extension FeedsSidebarGroup {
 					accountGroup.children = folderTabs
 				}
 			} else {
-				accountGroup = UITabGroup(title: account.nameForDisplay, image: account.smallIcon?.image, identifier: identifier, children: folderTabs, viewControllerProvider: nil)
+				accountGroup = UITabGroup(title: account.nameForDisplay, image: account.smallIcon?.image, identifier: identifier, children: folderTabs, viewControllerProvider: Self.placeholderProvider)
 			}
 			newTargets[identifier] = .account(accountID: account.accountID)
 			newTabs[identifier] = accountGroup
@@ -152,7 +152,17 @@ private extension FeedsSidebarGroup {
 			existingTab.image = image
 			return existingTab
 		}
-		return UITab(title: title, image: image, identifier: identifier, viewControllerProvider: nil)
+		return UITab(title: title, image: image, identifier: identifier, viewControllerProvider: Self.placeholderProvider)
+	}
+
+	/// Every row and group is given a view controller, though none is ever shown: choosing a row is
+	/// refused and opened in the Feeds tab instead (`SceneRouter.shouldSelect`). On an iPad, setting the tab
+	/// bar controller's tabs raised an assertion at launch when rows and groups, some of them empty
+	/// (an account with no folders), had no view controller at all.
+	private static let placeholderProvider: (UITab) -> UIViewController = { _ in
+		let viewController = UIViewController()
+		viewController.view.backgroundColor = .systemBackground
+		return viewController
 	}
 
 	/// Unread counts as the tabs show theirs: a number, a dot, or nothing.

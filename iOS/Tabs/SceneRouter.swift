@@ -123,6 +123,12 @@ import Account
 	}
 
 	func userDidSelect(_ uiTab: UITab) {
+		// A row of the sidebar's Feeds group should never become the selected tab (`shouldSelect` refuses
+		// it). If UIKit selects one anyway, it is opened in the Feeds tab all the same.
+		if let feedsSidebarGroup, feedsSidebarGroup.contains(uiTab) {
+			openSidebarRow(uiTab, in: feedsSidebarGroup)
+			return
+		}
 		guard let tab = tab(for: uiTab) else {
 			return
 		}
@@ -145,8 +151,14 @@ import Account
 		guard let feedsSidebarGroup, feedsSidebarGroup.contains(uiTab) else {
 			return true
 		}
+		openSidebarRow(uiTab, in: feedsSidebarGroup)
+		return false
+	}
+
+	/// Opens a row of the sidebar's Feeds group in the Feeds tab, after the sidebar's own selection handling
+	/// has finished.
+	private func openSidebarRow(_ uiTab: UITab, in feedsSidebarGroup: FeedsSidebarGroup) {
 		let target = feedsSidebarGroup.target(for: uiTab)
-		// After the sidebar’s own selection handling has finished.
 		DispatchQueue.main.async { [weak self] in
 			self?.show(.feeds) { coordinator in
 				if let target {
@@ -154,7 +166,6 @@ import Account
 				}
 			}
 		}
-		return false
 	}
 
 	/// The Search tab, searching every article for `searchText` when given.

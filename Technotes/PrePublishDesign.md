@@ -270,3 +270,19 @@ The owner chose:
 Consequences accepted with the choice: the three-pane iPad layout goes; the classic layout and its `WireloomClassicLayout` switch go with the split views; on a wide iPad lists sit in a centred column about 700 pt wide.
 
 The wiring is in `iOSNavigation.md`, which replaces `iOSTabBarWiring.md` when the work lands.
+
+### 7.1 Changed the same day: an article opens as a full-screen cover
+
+After using the pushed article on a device, the owner chose the cover from the mock-ups (frames C1 to C4 and E1) instead. Everything else in section 7 stands: one navigation stack per tab, no split views, a feed's article list is still pushed within the Feeds tab with the tab bar showing.
+
+- **Opening.** Tapping a row in any article list (Stories, Coverage Gaps, Search, a feed, a folder, a smart feed) presents the article full screen over the whole window, tab bar and iPad sidebar included, with the system zoom transition: the article grows out of the row that was tapped. With Reduce Motion the system substitutes its own simpler transition. One tap; there is no intermediate state.
+- **The article screen.** Its own navigation bar and toolbar, nothing of the tabs:
+  - Top leading: a close button, the system close item (a round `xmark` on iOS 26). VoiceOver: "Close".
+  - Top trailing: the previous and next article arrows, as today, and whatever else is in the top bar today at that width (Share at compact width).
+  - Bottom: the article's toolbar with the same items and order as today, alone.
+- **Closing.** The close button; dragging the page down when it is scrolled to the top; swiping from the leading edge; the keyboard's Escape and the existing "back to list" arrow key. The article shrinks back to its row if that row is still on screen (after Next or Previous, to the row of the article now showing, if visible), otherwise the system's default dismissal.
+- **Underneath.** The list stays where it was. Moving to the next or previous article, or Next Unread crossing into another feed, updates the list underneath without closing the cover. Switching tabs requires closing the article first.
+- **Sheets from an article** (AI Summary, Coverage Gap panel, Share, Get Info, Settings) are presented over the article, as before.
+- **Links into an article** (a widget, a notification, Handoff) select the tab, set up its list, and present the article over it.
+- **iPad.** The same cover over the whole window. The article's text is held to a readable width in the centre.
+- **No longer needed:** pushing the article onto the tab's stack, and giving the tab bar the article's scroll view. Stage 5 of `iOSNavigation.md` (the article's action bar and the bottom-accessory experiment) is dropped; the article's toolbar is simply its own.

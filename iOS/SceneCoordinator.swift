@@ -563,12 +563,12 @@ struct SidebarItemNode: Hashable, Sendable {
 	// MARK: Coverage Gaps (Wireloom)
 
 	/// True when the article in the article view is shown from the Coverage Gaps list: it then
-	/// starts with the gap card (Coverage Gaps design 8.1). Search results are another list.
+	/// shows a closed gap too in its Coverage section (Coverage Gaps design 8.1). Search results are another list.
 	var isArticleShownFromCoverageGaps: Bool {
 		!isSearching && SmartFeedsController.shared.isCoverageGapsFeed(timelineFeed)
 	}
 
-	/// Show Coverage Gap from the article’s Coverage section or gap card: the panel, anchored
+	/// Show Details in the article’s Coverage section: the panel, anchored
 	/// to `sourceRect` in `sourceView` when the page gave the link’s rectangle.
 	func showCoverageGapForCurrentArticle(from sourceRect: CGRect?, in sourceView: UIView?) {
 		articleViewController?.showCoverageGap(from: sourceRect, in: sourceView)

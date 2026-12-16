@@ -3,7 +3,7 @@
 //  Wireloom
 //
 //  Every word Coverage Gaps shows, for both platforms, so rows, badges,
-//  the gap card, the panel, the locked screen, Your Feeds by Side and the
+//  the article's Coverage section, the panel, the locked screen, Your Feeds by Side and the
 //  settings say the same thing everywhere. Wording is from
 //  Technotes/CoverageGapsDesign.md (sections 4.3–4.5, 5, 6, 7, 8.3, 9 and
 //  10–11), with typographic apostrophes as in the rest of the app.

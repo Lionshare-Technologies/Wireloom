@@ -111,7 +111,7 @@ enum CoverageGapStatus: Hashable, Sendable {
 	case gap(CoverageGapSummary)
 }
 
-/// Everything the Coverage Gap panel and the gap card show for one story.
+/// Everything the Coverage Gap panel and the article's Coverage section show about one story's gap.
 struct CoverageGapDetail: Hashable, Sendable {
 
 	let storyID: String
@@ -207,7 +207,7 @@ struct CoverageGapDetail: Hashable, Sendable {
 		return CoverageGapStrings.cardTitle(side: gap.primarySide, strength: gap.strength, isClosed: gap.isClosed)
 	}
 
-	/// The gap card's sentence (10.2). Nil without a gap.
+	/// The sentence under the gap's title in the article's Coverage section (10.2). Nil without a gap.
 	var cardSentence: String? {
 		guard let gap else {
 			return nil

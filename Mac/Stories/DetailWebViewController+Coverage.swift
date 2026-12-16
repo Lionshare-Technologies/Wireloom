@@ -4,7 +4,7 @@
 //
 //  Opens the article behind a link in the article view's Coverage section,
 //  the AI Summary panel on Story when the link is the section’s summary link,
-//  or the Coverage Gap panel for Show Coverage Gap and the gap card’s Show Details.
+//  or the Coverage Gap panel for the section’s Show Details.
 //
 
 import AppKit
@@ -30,7 +30,7 @@ extension DetailWebViewController {
 			return true
 		}
 		if ArticleCoverageSection.isGapLink(url) {
-			// Show Coverage Gap or Show Details: the Coverage Gap popover, anchored to the link (Coverage Gaps design 8.4).
+			// Show Details: the Coverage Gap popover, anchored to the button (Coverage Gaps design 8.4).
 			gapLinkRect { [weak self] rect, anchorView in
 				let mainWindowController = self?.view.window?.windowController as? MainWindowController
 				mainWindowController?.showCoverageGapPopover(relativeTo: rect, of: anchorView)

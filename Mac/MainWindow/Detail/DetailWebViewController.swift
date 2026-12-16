@@ -163,7 +163,7 @@ final class DetailWebViewController: NSViewController {
 		reloadHTMLMaintainingScrollPosition()
 	}
 
-	/// Wireloom: brings the article’s Coverage section and gap card up to date without reloading the page.
+	/// Wireloom: brings the article’s Coverage section up to date without reloading the page.
 	@objc func handleStoriesDidChange(_ notification: Notification) {
 		guard let webView else {
 			return
@@ -171,25 +171,22 @@ final class DetailWebViewController: NSViewController {
 		updateCoverageInPage(webView)
 	}
 
-	/// Wireloom: the Coverage section, and the gap card of an article shown from Coverage Gaps (Coverage Gaps design 8.1).
+	/// Wireloom: the Coverage section, with the story’s coverage gap in it (Coverage Gaps design 8.1).
 	func updateCoverageInPage(_ pageWebView: WKWebView) {
 		guard let article else {
 			return
 		}
-		if let coverageScript = ArticleCoverageSection.updateScript(for: article) {
+		if let coverageScript = ArticleCoverageSection.updateScript(for: article, isShownFromCoverageGaps: isShownFromCoverageGaps) {
 			pageWebView.evaluateJavaScript(coverageScript)
-		}
-		if let gapCardScript = ArticleCoverageSection.gapCardUpdateScript(for: article, showsCard: showsCoverageGapCard) {
-			pageWebView.evaluateJavaScript(gapCardScript)
 		}
 	}
 
-	/// Wireloom: true when the article is shown from Coverage Gaps, so the page starts with the gap card.
-	var showsCoverageGapCard: Bool {
+	/// Wireloom: true when the article is shown from Coverage Gaps, so its Coverage section shows a closed gap too.
+	var isShownFromCoverageGaps: Bool {
 		(view.window?.windowController as? MainWindowController)?.isArticleShownFromCoverageGaps ?? false
 	}
 
-	/// Wireloom: the rectangle of the gap link on the page, in the web view, for anchoring the
+	/// Wireloom: the rectangle of Show Details on the page, in the web view, for anchoring the
 	/// Coverage Gap popover to it (design 8.4). Nil, with the web view, when the page gives none.
 	func gapLinkRect(_ completion: @escaping @MainActor (NSRect?, NSView?) -> Void) {
 		guard let webView else {
@@ -327,7 +324,7 @@ extension DetailWebViewController: WKNavigationDelegate, WKUIDelegate {
 		}
 
 		// Wireloom: a story or summary change that arrived while the page was loading
-		// was applied to the previous page. Bring this page's Coverage section and gap card up to date.
+		// was applied to the previous page. Bring this page's Coverage section up to date.
 		updateCoverageInPage(webView)
 	}
 
@@ -447,10 +444,10 @@ private extension DetailWebViewController {
 			rendering = ArticleRenderer.loadingHTML(theme: theme)
 		case .article(let article, _):
 			detailIconSchemeHandler.currentArticle = article
-			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: routesThumbnailImages, showsCoverageGapCard: showsCoverageGapCard)
+			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: routesThumbnailImages, isShownFromCoverageGaps: isShownFromCoverageGaps)
 		case .extracted(let article, let extractedArticle, _):
 			detailIconSchemeHandler.currentArticle = article
-			rendering = ArticleRenderer.articleHTML(article: article, extractedArticle: extractedArticle, theme: theme, routesThumbnailImages: routesThumbnailImages, showsCoverageGapCard: showsCoverageGapCard)
+			rendering = ArticleRenderer.articleHTML(article: article, extractedArticle: extractedArticle, theme: theme, routesThumbnailImages: routesThumbnailImages, isShownFromCoverageGaps: isShownFromCoverageGaps)
 		}
 
 		let substitutions = [

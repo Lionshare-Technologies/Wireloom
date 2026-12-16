@@ -2,18 +2,22 @@
 //  ListColumnLayout.swift
 //  Wireloom
 //
-//  On a wide window (an iPad at full width, mostly) a list's rows sit in a
-//  centred column instead of stretching across the window. One place works
-//  out the inset; each list's compositional layout section provider uses it.
-//  Not the readable content guide, whose width changes with the text size.
+//  Where a list's rows sit across a wide window (an iPad at full width,
+//  mostly). The owner wants lists to use the whole width, so that rows line
+//  up with the large title, and `maximumWidth` sets no limit. Giving it a
+//  value brings back a centred column: one place works out the inset, and
+//  each list's compositional layout section provider uses it.
 //
 
 import UIKit
 
 @MainActor enum ListColumnLayout {
 
-	/// The widest a list's rows get.
-	static let maximumWidth: CGFloat = 700
+	/// The widest a list's rows get: no limit, so a list fills the window.
+	static let maximumWidth: CGFloat = .greatestFiniteMagnitude
+
+	/// The widest the article's row of bottom bar buttons gets.
+	static let barMaximumWidth: CGFloat = 700
 
 	/// The inset at each side of a list `availableWidth` wide. `standardInset` is the inset the list
 	/// has anyway, which stays as it is until the rows would be wider than `maximumWidth`.

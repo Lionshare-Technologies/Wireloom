@@ -15,8 +15,6 @@ import Images
 
 extension AppDefaults.Key {
 	static let refreshClearsReadArticles = "refreshClearsReadArticles"
-	static let articleFullscreenAvailable = "articleFullscreenAvailable"
-	static let articleFullscreenEnabled = "articleFullscreenEnabled"
 	static let confirmMarkAllAsRead = "confirmMarkAllAsRead"
 	static let showPreviewInTimelineContextMenu = "showPreviewInTimelineContextMenu"
 	static let articleSwipeNavigationEnabled = "articleSwipeNavigationEnabled"
@@ -37,7 +35,7 @@ extension AppDefaults.Key {
 	static let didMigrateAppGroupDefaults = "didMigrateAppGroupDefaults"
 
 	// Keys that used to be stored in the app-group suite.
-	static let appGroupKeys = [userInterfaceColorPalette, firstRunDate, timelineGroupByFeed, refreshClearsReadArticles, timelineNumberOfLines, timelineIconDimension, timelineSortDirection, articleFullscreenAvailable, articleFullscreenEnabled, confirmMarkAllAsRead, articleContentJavascriptEnabled, splitViewPreferredDisplayMode, lastRefresh]
+	static let appGroupKeys = [userInterfaceColorPalette, firstRunDate, timelineGroupByFeed, refreshClearsReadArticles, timelineNumberOfLines, timelineIconDimension, timelineSortDirection, confirmMarkAllAsRead, articleContentJavascriptEnabled, splitViewPreferredDisplayMode, lastRefresh]
 }
 
 extension AppDefaults {
@@ -79,29 +77,6 @@ extension AppDefaults {
 		set {
 			AppDefaults.setSortDirection(for: Key.timelineSortDirection, newValue)
 		}
-	}
-
-	static var articleFullscreenAvailable: Bool {
-		get {
-			UserDefaults.standard.bool(forKey: Key.articleFullscreenAvailable)
-		}
-		set {
-			UserDefaults.standard.set(newValue, forKey: Key.articleFullscreenAvailable)
-			NotificationCenter.default.post(name: .articleFullscreenAvailableDidChange, object: nil)
-		}
-	}
-
-	static var articleFullscreenEnabled: Bool {
-		get {
-			articleFullscreenAvailable && UserDefaults.standard.bool(forKey: Key.articleFullscreenEnabled)
-		}
-		set {
-			UserDefaults.standard.set(newValue, forKey: Key.articleFullscreenEnabled)
-		}
-	}
-
-	static var logicalArticleFullscreenEnabled: Bool {
-		articleFullscreenAvailable && articleFullscreenEnabled
 	}
 
 	static var confirmMarkAllAsRead: Bool {
@@ -297,8 +272,6 @@ extension AppDefaults {
 			Key.refreshClearsReadArticles: false,
 			Key.timelineNumberOfLines: 2,
 			Key.timelineIconDimension: IconSize.medium.rawValue,
-			Key.articleFullscreenAvailable: false,
-			Key.articleFullscreenEnabled: false,
 			Key.confirmMarkAllAsRead: true,
 			Key.showPreviewInTimelineContextMenu: false,
 			Key.articleSwipeNavigationEnabled: true,

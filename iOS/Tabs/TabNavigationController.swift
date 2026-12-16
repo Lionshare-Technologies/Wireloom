@@ -7,8 +7,7 @@
 //  and Search: the timeline, then the article. Its SceneCoordinator changes
 //  the stack (SceneCoordinator+Stack.swift); this controller answers the
 //  keyboard commands and menu actions that reach it through the responder
-//  chain, hides the status bar for the article in full screen, and does a
-//  tab’s first-appearance work.
+//  chain, and does a tab’s first-appearance work.
 //
 
 import UIKit
@@ -18,19 +17,6 @@ final class TabNavigationController: UINavigationController {
 
 	/// Set before the view loads.
 	weak var coordinator: SceneCoordinator?
-
-	override var prefersStatusBarHidden: Bool {
-		coordinator?.prefersStatusBarHidden ?? false
-	}
-
-	override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation {
-		.slide
-	}
-
-	/// The status bar follows `prefersStatusBarHidden` here, not the top view controller.
-	override var childForStatusBarHidden: UIViewController? {
-		nil
-	}
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)

@@ -100,7 +100,7 @@ Written on 16 December 2026 (`iOSNavigation.md`, stages 1 to 3); not compiled or
 2. **Tab bar.** It stays on screen everywhere, including on an article; on iOS 26 it shrinks when a list or an article is scrolled down.
 3. **Feeds tab.** Tap a feed: its articles slide in; Back and a swipe back return to the feeds list with nothing selected.
 4. **Articles.** Open one from Stories, Coverage Gaps, Search and a feed: the bottom bar has the same buttons as before, above the tab bar; Back returns to the list with the row no longer selected.
-5. **Full screen.** With full-screen reading on, the article's bars hide and come back; the tab bar stays.
+5. **Article toolbar.** It comes with the article and goes with it, also when a back swipe is let go; Settings > Articles no longer has Full Screen Articles.
 6. **Next Unread.** From an article, through the end of a feed and on to the next feed's unread article, staying on the article.
 7. **Tapping the current tab.** Deep in a tab it goes back to the first screen; on the first screen it scrolls to the top.
 8. **Sheets.** Settings (the gear and ⌘,), Add Feed, Get Info, Current Activity, the AI Summary panel's settings: each opens once, over whatever is showing, and closes.

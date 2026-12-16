@@ -13,11 +13,6 @@ final class MainTabBarController: UITabBarController {
 
 	weak var router: SceneRouter?
 
-	/// The article view hides the status bar in full screen, through its tab’s navigation controller.
-	override var childForStatusBarHidden: UIViewController? {
-		selectedViewController
-	}
-
 	/// As the Mac’s Go menu: ⌘1 Stories, ⌘2 Coverage Gaps, ⌘3 Starred, ⌘4 Today, ⌘5 All Unread, ⌘6 Feeds.
 	/// Stories, Coverage Gaps and Feeds select their tab; Starred, Today and All Unread open in the Feeds tab.
 	/// Each is left out while its tab or smart feed is hidden in Settings. Here, not in KeyboardManager, so

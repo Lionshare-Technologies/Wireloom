@@ -131,8 +131,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	var prefersStatusBarHidden = false
-
 	private let treeControllerDelegate = SidebarTreeControllerDelegate()
 	private let treeController: TreeController
 
@@ -1968,20 +1966,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		})
 	}
 
-	func showStatusBar() {
-		prefersStatusBarHidden = false
-		UIView.animate(withDuration: 0.15) {
-			self.navigationController.setNeedsStatusBarAppearanceUpdate()
-		}
-	}
-
-	func hideStatusBar() {
-		prefersStatusBarHidden = true
-		UIView.animate(withDuration: 0.15) {
-			self.navigationController.setNeedsStatusBarAppearanceUpdate()
-		}
-	}
-
 	func showSettings() {
 		// Wireloom: the coordinator of the tab on screen presents it.
 		if let router, router.presentingCoordinator !== self {
@@ -2260,9 +2244,7 @@ extension SceneCoordinator {
 			timelineWasClosed()
 		}
 
-		// Restore any bars hidden by the article controller
-		showStatusBar()
-		navigationController.setNavigationBarHidden(false, animated: true)
+		// The article’s toolbar belongs to the article: the lists have none.
 		navigationController.setToolbarHidden(true, animated: true)
 
 		// A newer article chosen while this one was leaving stays.

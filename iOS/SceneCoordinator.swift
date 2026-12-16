@@ -100,6 +100,17 @@ struct SidebarItemNode: Hashable, Sendable {
 	private var isRestoringState = false
 	private var hasStartedTabRole = false // Wireloom
 
+	/// Wireloom: the tab bar’s view moving along with a push or pop (`moveTabBar`).
+	private struct TabBarTransition {
+		let serialNumber: Int
+		let isHiding: Bool
+		weak var transitionCoordinator: (any UIViewControllerTransitionCoordinator)?
+	}
+
+	/// Wireloom: nil when the tab bar is at rest.
+	private var tabBarTransition: TabBarTransition?
+	private var tabBarTransitionSerialNumber = 0
+
 	var isTimelineViewControllerPending = false
 	var isArticleViewControllerPending = false
 
@@ -475,6 +486,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		self.articleViewController = rootSplitViewController.viewController(for: .secondary) as? ArticleViewController
 		self.articleViewController?.coordinator = self
 		self.articleViewController?.navigationController?.delegate = self
+		configureNativeTabBarHiding()
 
 		for sectionNode in treeController.rootNode.childNodes {
 			markExpanded(sectionNode)
@@ -1174,6 +1186,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	// MARK: API
 
 	func didEnterBackground() {
+		settleTabBar() // Wireloom
 		guard role.writesSavedState else {
 			return
 		}
@@ -2447,13 +2460,13 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 	func splitViewControllerDidCollapse(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
-		updateTabBarVisibility()
+		settleTabBar() // Wireloom
 	}
 
 	func splitViewControllerDidExpand(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
-		updateTabBarVisibility()
+		settleTabBar() // Wireloom
 	}
 
 }
@@ -2463,22 +2476,20 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 extension SceneCoordinator: UINavigationControllerDelegate {
 
 	/// Wireloom: in the tab layout the tab bar is hidden below the tab’s first screen in a collapsed split view
-	/// (design 6.5). It changes alongside the push or pop, and is set again when the transition ends, completed
-	/// or cancelled (a back swipe let go), for what is then on top.
+	/// (design 6.5). Its view moves and fades along with the push or pop (`moveTabBar`).
 	func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-		guard router != nil else {
+		guard router != nil, !SceneRouter.usesNativeTabBarHiding else {
 			return
 		}
-		// A column’s own navigation controller, pushed inside the stack’s, doesn’t know what the stack shows.
-		let shownViewController = navigationController === stackNavigationController ? viewController : stackNavigationController?.topViewController
-		// Hiding happens alongside the push. Showing waits for the transition to end: asked for during a pop,
-		// UIKit can record the bar as shown and still leave it off screen, and then nothing brings it back.
-		if shouldHideTabBar(showing: shownViewController) {
-			setTabBarHidden(true, animated: animated)
+		// A column’s own navigation controller, pushed inside the stack’s, doesn’t know what the stack shows,
+		// and the transition is the stack’s.
+		let isStack = navigationController === stackNavigationController
+		let shownViewController = isStack ? viewController : stackNavigationController?.topViewController
+		let transitionCoordinator = stackNavigationController?.transitionCoordinator ?? navigationController.transitionCoordinator
+		guard isStack || transitionCoordinator != nil else {
+			return // `didShow` follows
 		}
-		navigationController.transitionCoordinator?.animate(alongsideTransition: nil) { [weak self] _ in
-			self?.updateTabBarVisibility()
-		}
+		moveTabBar(toHidden: shouldHideTabBar(showing: shownViewController), alongside: transitionCoordinator)
 	}
 
 	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
@@ -2617,11 +2628,39 @@ extension SceneCoordinator {
 	/// Design 6.5: the tab bar shows on the tab’s first screen (the feeds list, or the Stories, Coverage Gaps or
 	/// Search list) and is hidden on any screen below it in a collapsed split view. For the router after it
 	/// selects this coordinator’s tab, and after a push, pop, collapse or expand.
+	///
+	/// While the bar is moving along with a push or pop this does nothing: that transition’s end sets the bar.
 	func updateTabBarVisibility() {
-		guard router != nil else {
+		guard let router, !SceneRouter.usesNativeTabBarHiding else {
 			return
 		}
+		if let tabBarTransition {
+			// Still running while its transition coordinator is alive and the stack is in a transition.
+			guard tabBarTransition.transitionCoordinator == nil || stackNavigationController?.transitionCoordinator == nil else {
+				return
+			}
+			// The transition has gone without its completion running.
+			self.tabBarTransition = nil
+		}
+		guard isOnScreen else {
+			return
+		}
+		// Reset before the bar is set, in the same turn, so that nothing of ours is changed on a hidden bar.
+		router.resetTabBarAppearance()
 		setTabBarHidden(prefersTabBarHidden, animated: false)
+	}
+
+	/// Ends a tab bar animation at once, for what the stack shows now: the split view expanded or collapsed,
+	/// or the scene went to the background, during a push or pop.
+	func settleTabBar() {
+		tabBarTransition = nil
+		updateTabBarVisibility()
+	}
+
+	/// The router is about to set the tab bar itself (a tab was selected) and has reset the bar’s view: an
+	/// animation still in flight here is forgotten, and its completion then does nothing.
+	func abandonTabBarTransition() {
+		tabBarTransition = nil
 	}
 
 	/// Whether the tab bar should be hidden for what this coordinator’s stack shows now (`updateTabBarVisibility`).
@@ -2652,6 +2691,107 @@ extension SceneCoordinator {
 			firstScreen = mainTimelineViewController
 		}
 		return screen !== firstScreen
+	}
+
+	/// Design 6.5, the motion: the tab bar slides down off the bottom edge and fades out with a push below a tab’s
+	/// first screen, and slides up and fades in with a pop back to it, as part of that transition, so it follows
+	/// a back swipe and returns if the swipe is let go. With Reduce Motion it only fades. Only the bar’s view is
+	/// animated (`SceneRouter.moveTabBarAway(by:)`); UIKit’s own hidden state changes only at rest: after a
+	/// push, and before a pop with the bar’s view already away. Called from `willShow`.
+	private func moveTabBar(toHidden hidden: Bool, alongside transitionCoordinator: (any UIViewControllerTransitionCoordinator)?) {
+		guard isOnScreen, let router else {
+			return
+		}
+		let tabBarController = router.tabBarController
+		if let tabBarTransition {
+			// `willShow` comes more than once for one transition: from a column’s navigation controller inside
+			// the stack’s, and again when a back swipe is let go (the transition then reverses the bar itself).
+			let inFlightCoordinator = tabBarTransition.transitionCoordinator
+			if tabBarTransition.isHiding == hidden || inFlightCoordinator?.isCancelled == true || (inFlightCoordinator != nil && inFlightCoordinator === transitionCoordinator) {
+				return
+			}
+			// Another transition began before the first one’s completion ran.
+			self.tabBarTransition = nil
+			router.resetTabBarAppearance()
+		}
+		let usesBottomTabBar = rootSplitViewController.isCollapsed && tabBarController.traitCollection.horizontalSizeClass == .compact
+		guard let transitionCoordinator, transitionCoordinator.isAnimated, usesBottomTabBar else {
+			// Not animated, or not the bottom bar of a compact width: the end state at once.
+			router.resetTabBarAppearance()
+			setTabBarHidden(hidden, animated: false)
+			return
+		}
+		guard tabBarController.isTabBarHidden != hidden else {
+			// Between two screens below the first, or the bar is already as wanted: checked when it ends.
+			transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
+				self?.updateTabBarVisibility()
+			}
+			return
+		}
+
+		tabBarTransitionSerialNumber += 1
+		let serialNumber = tabBarTransitionSerialNumber
+		tabBarTransition = TabBarTransition(serialNumber: serialNumber, isHiding: hidden, transitionCoordinator: transitionCoordinator)
+
+		// Far enough for a floating bar to clear the bottom edge.
+		let tabBarSlideMargin: CGFloat = 8
+		let offset = UIAccessibility.isReduceMotionEnabled ? 0 : tabBarController.tabBar.bounds.height + tabBarController.view.safeAreaInsets.bottom + tabBarSlideMargin
+
+		if !hidden {
+			// The bar is there again for UIKit, with its view away, and comes in with the pop.
+			setTabBarHidden(false, animated: false)
+			UIView.performWithoutAnimation {
+				router.moveTabBarAway(by: offset)
+			}
+		}
+		// The bar isn’t inside the navigation transition’s container view, so its view is named.
+		let isQueued = transitionCoordinator.animateAlongsideTransition(in: tabBarController.view, animation: { [weak router] _ in
+			if hidden {
+				router?.moveTabBarAway(by: offset)
+			} else {
+				router?.moveTabBarBack()
+			}
+		}, completion: { [weak self] context in
+			self?.tabBarTransitionDidEnd(serialNumber, isCancelled: context.isCancelled)
+		})
+		if !isQueued {
+			tabBarTransitionDidEnd(serialNumber, isCancelled: false)
+		}
+	}
+
+	/// The push or pop that moved the tab bar has ended: completed, or cancelled (a back swipe let go).
+	private func tabBarTransitionDidEnd(_ serialNumber: Int, isCancelled: Bool) {
+		guard let tabBarTransition, tabBarTransition.serialNumber == serialNumber else {
+			return // reset or replaced since
+		}
+		self.tabBarTransition = nil
+		Self.logger.debug("SceneCoordinator: tab bar transition ended, hiding: \(tabBarTransition.isHiding), cancelled: \(isCancelled)")
+		// The bar’s view is put back first and the bar hidden for UIKit in the same turn, so it is never seen
+		// in between and nothing of ours is changed on a hidden bar.
+		router?.resetTabBarAppearance()
+		if tabBarTransition.isHiding != isCancelled {
+			// A completed push, or a cancelled pop: below the first screen.
+			setTabBarHidden(true, animated: false)
+		} else {
+			// A completed pop, or a cancelled push: brings the bar back if UIKit and the screen are out of step.
+			updateTabBarVisibility()
+		}
+	}
+
+	/// The experiment `SceneRouter.usesNativeTabBarHiding`: UIKit hides the tab bar for the screens pushed below a
+	/// tab’s first screen in a collapsed split view. Collapsed, a column is pushed onto the stack as its own
+	/// navigation controller, so the property is set on that and on its root. Properties only: no view is loaded.
+	private func configureNativeTabBarHiding() {
+		guard SceneRouter.usesNativeTabBarHiding else {
+			return
+		}
+		articleViewController?.hidesBottomBarWhenPushed = true
+		articleViewController?.navigationController?.hidesBottomBarWhenPushed = true
+		if role.isFeeds {
+			// The feeds list is the first screen; the timeline is pushed below it.
+			mainTimelineViewController?.hidesBottomBarWhenPushed = true
+			mainTimelineViewController?.navigationController?.hidesBottomBarWhenPushed = true
+		}
 	}
 
 	/// Only the tab on screen changes the tab bar. Hiding is applied even when `isTabBarHidden` already says

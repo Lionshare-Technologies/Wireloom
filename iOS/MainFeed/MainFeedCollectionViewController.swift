@@ -53,19 +53,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		return true
 	}
 
-	// The selected row is accent-colored only while the feeds list is first responder.
-	@discardableResult override func becomeFirstResponder() -> Bool {
-		let didBecomeFirstResponder = super.becomeFirstResponder()
-		updateVisibleCellConfigurations()
-		return didBecomeFirstResponder
-	}
-
-	@discardableResult override func resignFirstResponder() -> Bool {
-		let didResignFirstResponder = super.resignFirstResponder()
-		updateVisibleCellConfigurations()
-		return didResignFirstResponder
-	}
-
 	private var currentActivityButton: UIBarButtonItem?
 
 	var undoableCommands = [UndoableCommand]()
@@ -90,6 +77,8 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		}
 	}
 	private var sidebarWidthChangeDate = Date.distantPast
+	/// Wireloom: the width the rows’ column was last laid out for (ListColumnLayout).
+	private var columnLayoutWidth: CGFloat = 0
 	private static let widthChangeAnimationSuppressionInterval: TimeInterval = 0.5
 
 	// Write via applySnapshot/reconfigureItems. Read via currentSidebarSnapshot
@@ -136,6 +125,12 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
 		sidebarWidth = view.bounds.width
+		// Wireloom: the rows’ column depends on the list’s width (rotation, window resizing, the tab sidebar).
+		let layoutWidth = ListColumnLayout.layoutWidth(of: collectionView)
+		if layoutWidth != columnLayoutWidth {
+			columnLayoutWidth = layoutWidth
+			collectionView.collectionViewLayout.invalidateLayout()
+		}
 	}
 
 	func configureCurrentActivityButton() {
@@ -243,8 +238,8 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	func configureCollectionView() {
 		let standardCellLeadingOffSet = 48.0
 		let indentedCellLeadingOffSet = 64.0
-		let useSidebarAppearance = traitCollection.userInterfaceIdiom == .pad
-		var config = UICollectionLayoutListConfiguration(appearance: useSidebarAppearance ? .sidebar : .insetGrouped)
+		// Wireloom: the same appearance on iPhone and iPad (the list is no longer a split view’s sidebar).
+		var config = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
 		config.headerMode = .supplementary
 
 		config.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
@@ -337,13 +332,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 		config.itemSeparatorHandler = { (indexPath, sectionSeparatorConfiguration) in
 			var configuration = sectionSeparatorConfiguration
 
-			// Sidebar appearance: no separators
-			if useSidebarAppearance {
-				configuration.topSeparatorVisibility = .hidden
-				configuration.bottomSeparatorVisibility = .hidden
-				return configuration
-			}
-
 			// insetGrouped appearance: separators with proper insets
 			configuration.bottomSeparatorVisibility = .hidden
 			configuration.topSeparatorVisibility = indexPath.row == 0 ? .hidden : .visible
@@ -361,17 +349,19 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			return configuration
 		}
 
-		let layout = UICollectionViewCompositionalLayout.list(using: config)
+		// Wireloom: the list section that .list(using:) makes, from a section provider, so that on a wide
+		// window the rows and headers sit in a centred column (ListColumnLayout).
+		let layout = UICollectionViewCompositionalLayout { _, layoutEnvironment in
+			let listConfig = config
+			let section = NSCollectionLayoutSection.list(using: listConfig, layoutEnvironment: layoutEnvironment)
+			ListColumnLayout.apply(to: section, layoutEnvironment: layoutEnvironment)
+			return section
+		}
 		collectionView.setCollectionViewLayout(layout, animated: false)
 		collectionView.refreshControl = UIRefreshControl()
 		collectionView.refreshControl!.addTarget(self, action: #selector(refreshAccounts(_:)), for: .valueChanged)
 
-		if config.appearance == .sidebar {
-			// This defrosts the glass.
-			collectionView.backgroundColor = .clear
-		} else {
-			collectionView.backgroundColor = .systemGroupedBackground
-		}
+		collectionView.backgroundColor = .systemGroupedBackground
 	}
 
 	func configureDiffableDataSource() {
@@ -796,15 +786,6 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 			if let cell = collectionView.cellForItem(at: indexPath) as? MainFeedCollectionViewCell {
 				completion(cell, indexPath)
 			}
-		}
-	}
-
-	private func updateVisibleCellConfigurations() {
-		guard isViewLoaded, let collectionView else {
-			return
-		}
-		for cell in collectionView.visibleCells {
-			cell.setNeedsUpdateConfiguration()
 		}
 	}
 

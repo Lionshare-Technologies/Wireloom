@@ -54,15 +54,6 @@ final class FeedHealthSymbolView: UIImageView {
 		}
 	}
 
-	/// On the accent-coloured selected row the symbol is white, as the row’s text is.
-	var isOnAccentBackground = false {
-		didSet {
-			if isOnAccentBackground != oldValue {
-				updateTintColor()
-			}
-		}
-	}
-
 	private var zeroWidthConstraint: NSLayoutConstraint?
 	private var spacingConstraint: NSLayoutConstraint?
 
@@ -138,6 +129,6 @@ private extension FeedHealthSymbolView {
 	}
 
 	func updateTintColor() {
-		tintColor = isOnAccentBackground ? .white : shownLevel?.symbolColor
+		tintColor = shownLevel?.symbolColor
 	}
 }

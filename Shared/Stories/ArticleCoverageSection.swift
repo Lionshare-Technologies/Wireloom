@@ -162,31 +162,7 @@ import StoryKit
 			return nil
 		}
 		let currentArticleKey = ArticleKey(accountID: article.accountID, articleID: article.articleID)
-
-		// One article per source: the one being read, or else the source's earliest.
-		var membersBySourceID = [String: StoryMember]()
-		for member in story.members {
-			if member.id == currentArticleKey || membersBySourceID[member.feedID] == nil {
-				membersBySourceID[member.feedID] = member
-			}
-		}
-
-		var labelledMembers = [(position: LeanScalePosition, member: StoryMember)]()
-		var unlabelledMembers = [StoryMember]()
-		for (sourceID, member) in membersBySourceID {
-			if let label = coordinator.leanLabel(forSourceID: sourceID), label.axisID == LeanScalePosition.axisID, let position = LeanScalePosition(positionID: label.positionID) {
-				labelledMembers.append((position, member))
-			} else {
-				unlabelledMembers.append(member)
-			}
-		}
-		labelledMembers.sort { lhs, rhs in
-			if lhs.position.index != rhs.position.index {
-				return lhs.position.index < rhs.position.index
-			}
-			return isOrderedBefore(lhs.member, rhs.member)
-		}
-		unlabelledMembers.sort { isOrderedBefore($0, $1) }
+		let (labelledMembers, unlabelledMembers) = orderedMembers(of: story, currentArticleKey: currentArticleKey)
 
 		var columns = [Column]()
 		for side in CoverageSide.allCases {
@@ -201,6 +177,36 @@ import StoryKit
 		sectionContent.showsCoverageGapLink = CoverageGapModel.shared.hasOpenGap(for: article)
 		sectionContent.emptyColumnTexts = gapEmptyColumnTexts(for: story, columns: columns)
 		return sectionContent
+	}
+
+	// MARK: - Sources
+
+	/// One source of a story, for a menu that chooses which source's article to read.
+	struct SourceChoice: Hashable, Sendable {
+		/// The source's article: the one being read, or else the source's earliest in the story.
+		let articleKey: ArticleKey
+		let sourceName: String
+		/// The source's lean label, such as "Lean Left". Nil when it has none.
+		let leanName: String?
+		/// Whether this is the source of the article being read.
+		let isCurrent: Bool
+	}
+
+	/// The sources of an article's story in the order the section lists them: Left to Right, then
+	/// the sources with no lean label. Empty when the article's story has fewer than two sources.
+	static func sourceChoices(for article: Article) -> [SourceChoice] {
+		guard let story = StoryCoordinator.shared.story(for: article), story.sourceCount > 1 else {
+			return []
+		}
+		let currentArticleKey = ArticleKey(accountID: article.accountID, articleID: article.articleID)
+		let (labelledMembers, unlabelledMembers) = orderedMembers(of: story, currentArticleKey: currentArticleKey)
+		var choices = labelledMembers.map { labelled in
+			SourceChoice(articleKey: labelled.member.id, sourceName: sourceName(for: labelled.member), leanName: labelled.position.name, isCurrent: labelled.member.id == currentArticleKey)
+		}
+		choices += unlabelledMembers.map { member in
+			SourceChoice(articleKey: member.id, sourceName: sourceName(for: member), leanName: nil, isCurrent: member.id == currentArticleKey)
+		}
+		return choices
 	}
 
 	// MARK: - HTML
@@ -308,6 +314,39 @@ import StoryKit
 // MARK: - Private
 
 private extension ArticleCoverageSection {
+
+	typealias LabelledMember = (position: LeanScalePosition, member: StoryMember)
+
+	/// One article per source, in the section's order: the labelled sources from Left to Right,
+	/// then the sources with no lean label.
+	static func orderedMembers(of story: Story, currentArticleKey: ArticleKey) -> (labelled: [LabelledMember], unlabelled: [StoryMember]) {
+		// One article per source: the one being read, or else the source's earliest.
+		var membersBySourceID = [String: StoryMember]()
+		for member in story.members {
+			if member.id == currentArticleKey || membersBySourceID[member.feedID] == nil {
+				membersBySourceID[member.feedID] = member
+			}
+		}
+
+		let coordinator = StoryCoordinator.shared
+		var labelledMembers = [LabelledMember]()
+		var unlabelledMembers = [StoryMember]()
+		for (sourceID, member) in membersBySourceID {
+			if let label = coordinator.leanLabel(forSourceID: sourceID), label.axisID == LeanScalePosition.axisID, let position = LeanScalePosition(positionID: label.positionID) {
+				labelledMembers.append((position, member))
+			} else {
+				unlabelledMembers.append(member)
+			}
+		}
+		labelledMembers.sort { lhs, rhs in
+			if lhs.position.index != rhs.position.index {
+				return lhs.position.index < rhs.position.index
+			}
+			return isOrderedBefore(lhs.member, rhs.member)
+		}
+		unlabelledMembers.sort { isOrderedBefore($0, $1) }
+		return (labelledMembers, unlabelledMembers)
+	}
 
 	static func isOrderedBefore(_ lhs: StoryMember, _ rhs: StoryMember) -> Bool {
 		if lhs.date != rhs.date {

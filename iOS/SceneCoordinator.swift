@@ -348,23 +348,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		return timelineUnreadCount > 0
 	}
 
-	var isNextUnreadAvailable: Bool {
-		// Wireloom: outside the Feeds role Next Unread stays in this list.
-		if !role.isFeeds {
-			if timelineUnreadCount == 1, let article = currentArticle, !article.status.read {
-				return false
-			}
-			return timelineUnreadCount > 0
-		}
-		// Return false when the only unread article is the selected article.
-		// With nothing selected — e.g. the collapsed timeline — this falls through to "is there any unread at all".
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5008>
-		if AccountManager.shared.unreadCount == 1, let article = currentArticle, !article.status.read {
-			return false
-		}
-		return AccountManager.shared.unreadCount > 0
-	}
-
 	var timelineUnreadCount: Int = 0 {
 		didSet {
 			updateNavigationBarSubtitles(nil)
@@ -520,11 +503,16 @@ struct SidebarItemNode: Hashable, Sendable {
 		handleReadArticle([UserInfoKey.articlePath: articlePathUserInfo])
 	}
 
-	/// Wireloom: shows the article of a source chosen in the article view’s Coverage section.
+	/// Wireloom: true in Stories and Coverage Gaps, where a source chosen for the article in the article
+	/// view is shown there in place. The article view has its source menu only then.
+	var showsCoverageSourcesInPlace: Bool {
+		SmartFeedsController.shared.isStoryFeed(timelineFeed)
+	}
+
+	/// Wireloom: shows the article of a source chosen in the article view’s Coverage section or source menu.
 	/// In Stories and Coverage Gaps only the article view changes: the timeline and its selected row stay as they are.
 	func showCoverageSource(_ sourceArticle: Article) {
-		let isStoryList = SmartFeedsController.shared.isStoryFeed(timelineFeed)
-		switch StorySourceChoice.choice(isStoryList: isStoryList, rowArticle: currentArticle, sourceArticle: sourceArticle) {
+		switch StorySourceChoice.choice(isStoryList: showsCoverageSourcesInPlace, rowArticle: currentArticle, sourceArticle: sourceArticle) {
 		case .goToArticle:
 			showArticle(withPath: sourceArticle.pathUserInfo)
 		case .showRowArticle:

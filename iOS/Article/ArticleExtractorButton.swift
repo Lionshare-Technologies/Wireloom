@@ -48,6 +48,22 @@ final class ArticleExtractorButton: UIButton {
 		}
 	}
 
+	static let standardWidth: CGFloat = 44.0
+
+	private lazy var widthConstraint: NSLayoutConstraint = widthAnchor.constraint(equalToConstant: Self.standardWidth)
+
+	/// Wireloom: the button's width in its bar. The article's bottom bar widens it to match the bar's other buttons.
+	var barWidth: CGFloat {
+		get {
+			widthConstraint.constant
+		}
+		set {
+			if widthConstraint.constant != newValue {
+				widthConstraint.constant = newValue
+			}
+		}
+	}
+
 	override var accessibilityLabel: String? {
 		get {
 			switch buttonState {
@@ -82,14 +98,16 @@ final class ArticleExtractorButton: UIButton {
 		// Extend to the left edge of the lozenge and to the midpoint
 		// between this button and its neighbor on the right,
 		// and extend to the top and bottom of the lozenge.
-		let expandedBounds = bounds.insetBy(dx: -20, dy: -20)
+		// Wireloom: a widened button already reaches its neighbours, so it only grows up and down.
+		let horizontalOutset: CGFloat = bounds.width > Self.standardWidth ? 0.0 : 20.0
+		let expandedBounds = bounds.insetBy(dx: -horizontalOutset, dy: -20)
 		return expandedBounds.contains(point)
 	}
 
 	private func commonInit() {
 		addSubview(activityIndicator)
 		NSLayoutConstraint.activate([
-			widthAnchor.constraint(equalToConstant: 44.0),
+			widthConstraint,
 			heightAnchor.constraint(equalToConstant: 44.0),
 			activityIndicator.centerXAnchor.constraint(equalTo: centerXAnchor),
 			activityIndicator.centerYAnchor.constraint(equalTo: centerYAnchor)

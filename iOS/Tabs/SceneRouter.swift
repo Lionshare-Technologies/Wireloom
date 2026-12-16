@@ -7,8 +7,9 @@
 //  tab’s navigation controller, creates tabs the first time they are needed,
 //  and sends URLs, shortcuts, notifications and Handoff to the right tab.
 //
-//  It acts on a tab once that tab’s navigation controller is in the window, or
-//  under that tab’s article cover. Switching tabs closes another tab’s cover first.
+//  A tab’s navigation stack can be set up while the tab is off screen, so a
+//  routed action selects the tab and then acts on its coordinator directly.
+//  Switching tabs closes another tab’s cover first.
 //
 
 import UIKit
@@ -43,15 +44,6 @@ import Account
 	/// One for every coordinator. Only the Feeds coordinator loads and saves it.
 	private let hidingReadArticlesState: HidingReadArticlesState
 
-	private struct PendingAction {
-		let tab: Tab
-		let action: (SceneCoordinator) -> Void
-		var attemptsLeft: Int
-	}
-	private var pendingActions = [PendingAction]()
-	private var isPendingActionRunScheduled = false
-	private static let pendingActionAttempts = 50
-	private static let pendingActionRetryInterval: TimeInterval = 0.1
 
 	override init() {
 		let sharedHidingReadArticlesState = HidingReadArticlesState()
@@ -137,14 +129,12 @@ import Account
 			return
 		}
 		NavigationLog.log("tab selected: \(tab.rawValue)")
-		switch tab {
-		case .search:
-			// The search field is ready to type in, unless the tab still shows the last search.
-			whenOnScreen(tab) { coordinator in
-				coordinator.activateSearch(for: nil)
-			}
-		case .stories, .coverageGaps, .feeds:
-			whenOnScreen(tab) { _ in }
+		guard tab == .search else {
+			return
+		}
+		// The search field is ready to type in, unless the tab still shows the last search.
+		act(on: makeCoordinatorIfNeeded(for: tab)) { coordinator in
+			coordinator.activateSearch(for: nil)
 		}
 	}
 
@@ -177,15 +167,18 @@ import Account
 		}
 	}
 
-	/// Selects the tab, then runs `action` once the tab’s navigation controller is on screen. An article cover open
-	/// in another tab is closed first; the tab’s own cover stays, and `action` runs under it (its stack counts as
-	/// on screen). A hidden Stories or Coverage Gaps tab gives way to Feeds; callers that care check `isVisible` first.
-	func show(_ requestedTab: Tab, then action: @escaping (SceneCoordinator) -> Void) {
+	/// Selects the tab, then runs `action` on its coordinator. An article cover open in another tab is closed
+	/// first, and the tab is selected once that dismissal has ended; the tab’s own cover stays, and `action` runs
+	/// under it. A hidden Stories or Coverage Gaps tab gives way to Feeds; callers that care check `isVisible` first.
+	func show(_ requestedTab: Tab, then action: @escaping @MainActor (SceneCoordinator) -> Void) {
 		let tab = isVisible(requestedTab) ? requestedTab : .feeds
 		closeArticleCovers(except: tab) { [weak self] in
-			self?.select(tab)
+			guard let self else {
+				return
+			}
+			self.select(tab)
+			self.act(on: self.makeCoordinatorIfNeeded(for: tab), action)
 		}
-		whenOnScreen(tab, action)
 	}
 
 	/// ⌘1, ⌘2 and ⌘6 (MainTabBarController). An article cover open in another tab is closed first.
@@ -325,13 +318,13 @@ private extension SceneRouter {
 			guard let self else {
 				return UIViewController()
 			}
-			return self.articleTab(.stories, role: .pinned(smartFeeds.storiesFeed))
+			return self.articleTab(.stories)
 		}
 		let coverageGapsTab = UITab(title: smartFeeds.coverageGapsFeed.nameForDisplay, image: UIImage(systemName: "circle.lefthalf.filled"), identifier: Tab.coverageGaps.rawValue) { [weak self] _ in
 			guard let self else {
 				return UIViewController()
 			}
-			return self.articleTab(.coverageGaps, role: .pinned(smartFeeds.coverageGapsFeed))
+			return self.articleTab(.coverageGaps)
 		}
 		let feedsTab = UITab(title: NSLocalizedString("Feeds", comment: "Feeds"), image: UIImage(systemName: "list.bullet"), identifier: Tab.feeds.rawValue) { [weak self] _ in
 			guard let self else {
@@ -343,7 +336,7 @@ private extension SceneRouter {
 			guard let self else {
 				return UIViewController()
 			}
-			return self.articleTab(.search, role: .search)
+			return self.articleTab(.search)
 		})
 		tabs = [.stories: storiesTab, .coverageGaps: coverageGapsTab, .feeds: feedsTab, .search: searchTab]
 		if UIDevice.current.userInterfaceIdiom == .pad {
@@ -396,16 +389,48 @@ private extension SceneRouter {
 		userDidSelect(firstTab)
 	}
 
-	/// A Stories, Coverage Gaps or Search tab’s navigation controller, made the first time it’s asked for.
-	func articleTab(_ tab: Tab, role: CoordinatorRole) -> TabNavigationController {
-		if let existingCoordinator = articleTabCoordinators[tab] {
-			return existingCoordinator.navigationController
+	/// A Stories, Coverage Gaps or Search tab’s navigation controller, for its `UITab`.
+	func articleTab(_ tab: Tab) -> TabNavigationController {
+		makeCoordinatorIfNeeded(for: tab).navigationController
+	}
+
+	/// A tab’s coordinator. Stories, Coverage Gaps and Search make theirs, with its navigation controller, the first
+	/// time it is needed: when the reader first selects the tab, or when a link is routed to it first. Everything a
+	/// coordinator needs before it is acted on is done in its `init` (Stories and Coverage Gaps select their smart
+	/// feed there); the Feeds coordinator also loads the feeds list’s saved state at launch (`start(in:)`).
+	func makeCoordinatorIfNeeded(for tab: Tab) -> SceneCoordinator {
+		if let existingCoordinator = coordinator(for: tab) {
+			return existingCoordinator
+		}
+		let smartFeeds = SmartFeedsController.shared
+		let role: CoordinatorRole
+		switch tab {
+		case .feeds:
+			return feedsCoordinator
+		case .stories:
+			role = .pinned(smartFeeds.storiesFeed)
+		case .coverageGaps:
+			role = .pinned(smartFeeds.coverageGapsFeed)
+		case .search:
+			role = .search
 		}
 		let coordinator = SceneCoordinator(role: role, hidingReadArticlesState: hidingReadArticlesState)
 		coordinator.router = self
 		articleTabCoordinators[tab] = coordinator
-		whenOnScreen(tab) { _ in }
-		return coordinator.navigationController
+		return coordinator
+	}
+
+	/// Runs `action` on a tab just selected: at once when its stack is in the window (or under its article cover),
+	/// else on the next turn of the run loop, by which the tab bar controller has put the selected tab in the window.
+	/// A stack can be changed off screen too; only presenting the article cover needs the tab in the window.
+	func act(on coordinator: SceneCoordinator, _ action: @escaping @MainActor (SceneCoordinator) -> Void) {
+		if coordinator.isTabOnScreen {
+			action(coordinator)
+			return
+		}
+		DispatchQueue.main.async {
+			action(coordinator)
+		}
 	}
 
 	/// The tab for an activity that names the Stories or Coverage Gaps smart feed.
@@ -518,45 +543,6 @@ private extension SceneRouter {
 			Task { @MainActor in
 				completion()
 			}
-		}
-	}
-
-	// MARK: Pending Actions
-
-	/// Runs `action` once the tab’s navigation controller is in the window. Selecting a tab adds its view
-	/// controller to the window only after this turn of the run loop.
-	func whenOnScreen(_ tab: Tab, _ action: @escaping (SceneCoordinator) -> Void) {
-		pendingActions.append(PendingAction(tab: tab, action: action, attemptsLeft: Self.pendingActionAttempts))
-		schedulePendingActions(after: 0)
-	}
-
-	func schedulePendingActions(after delay: TimeInterval) {
-		guard !isPendingActionRunScheduled else {
-			return
-		}
-		isPendingActionRunScheduled = true
-		DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-			self?.runPendingActions()
-		}
-	}
-
-	func runPendingActions() {
-		isPendingActionRunScheduled = false
-		let actions = pendingActions
-		pendingActions.removeAll()
-		var stillWaiting = [PendingAction]()
-		for var pendingAction in actions {
-			if let coordinator = onScreenCoordinator(for: pendingAction.tab) {
-				pendingAction.action(coordinator)
-			} else if pendingAction.attemptsLeft > 0 {
-				pendingAction.attemptsLeft -= 1
-				stillWaiting.append(pendingAction)
-			}
-		}
-		// Actions added while these ran come after the ones still waiting.
-		pendingActions = stillWaiting + pendingActions
-		if !pendingActions.isEmpty {
-			schedulePendingActions(after: Self.pendingActionRetryInterval)
 		}
 	}
 

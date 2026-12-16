@@ -1427,7 +1427,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	/// Wireloom: a row of the Feeds group in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
-	/// once the Feeds tab is on screen. A smart feed or folder is selected as a tap in the feeds list selects
+	/// once the Feeds tab is selected. A smart feed or folder is selected as a tap in the feeds list selects
 	/// it, so its timeline is pushed over the feeds list; an account, which has no timeline on iOS, pops to
 	/// the feeds list and is expanded and scrolled to.
 	func openFromTabSidebar(_ target: FeedsSidebarTarget) {
@@ -2338,7 +2338,7 @@ extension SceneCoordinator {
 
 	/// In a Stories, Coverage Gaps or Search tab, commands about feeds and folders go to the Feeds tab:
 	/// the router selects it, then runs `action` on its coordinator. True when handed off.
-	private func handOffToFeeds(_ action: @escaping (SceneCoordinator) -> Void) -> Bool {
+	private func handOffToFeeds(_ action: @escaping @MainActor (SceneCoordinator) -> Void) -> Bool {
 		guard !role.isFeeds, let router else {
 			return false
 		}

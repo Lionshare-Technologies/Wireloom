@@ -157,10 +157,10 @@ extension FeedInspectorViewController {
 	}
 
 	override func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-		if section == 0 && showsHealthSection {
+		if section == 0 {
 			return UITableView.automaticDimension // Wireloom: the icon and the Health section
 		}
-		return section == 0 ? ImageHeaderView.rowHeight : super.tableView(tableView, heightForHeaderInSection: shift(section))
+		return super.tableView(tableView, heightForHeaderInSection: shift(section))
 	}
 
 	override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -176,7 +176,7 @@ extension FeedInspectorViewController {
 
 	override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
 		if shift(section) == 0 {
-			if showsHealthSection, let healthHeader = dequeueHealthHeader() {
+			if let healthHeader = dequeueHealthHeader() {
 				return healthHeader
 			}
 			headerView = tableView.dequeueReusableHeaderFooterView(withIdentifier: "SectionHeader") as? InspectorIconHeaderView

@@ -199,27 +199,6 @@ final class RootSplitViewController: UISplitViewController {
 		appDelegate.manualRefresh(errorHandler: ErrorHandler.present(self))
 	}
 
-	// Wireloom: ⌘1 and ⌘2 in the classic layout (KeyboardManager). The tab layout selects the tabs instead.
-	@objc func goToStories(_ sender: Any?) {
-		coordinator.selectStoriesFeed()
-	}
-
-	@objc func goToCoverageGaps(_ sender: Any?) {
-		coordinator.selectCoverageGapsFeed()
-	}
-
-	@objc func goToToday(_ sender: Any?) {
-		coordinator.selectTodayFeed()
-	}
-
-	@objc func goToAllUnread(_ sender: Any?) {
-		coordinator.selectAllUnreadFeed()
-	}
-
-	@objc func goToStarred(_ sender: Any?) {
-		coordinator.selectStarredFeed()
-	}
-
 	@objc func goToSettings(_ sender: Any?) {
 		coordinator.showSettings()
 	}

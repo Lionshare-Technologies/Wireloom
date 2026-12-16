@@ -2,16 +2,15 @@
 //  CoordinatorRole.swift
 //  Wireloom
 //
-//  What a SceneCoordinator is for. The classic layout has one coordinator,
-//  in the Feeds role. The tab layout has one per article tab
-//  (Technotes/iOSTabBarWiring.md).
+//  What a SceneCoordinator is for: there is one per article tab
+//  (Technotes/iOSNavigation.md).
 //
 
 import Foundation
 
 @MainActor enum CoordinatorRole {
 
-	/// The storyboard’s three columns: the whole window in the classic layout, the Feeds tab in the tab layout.
+	/// The Feeds tab: the feeds list, a feed’s timeline and the article.
 	case feeds
 
 	/// The Stories or Coverage Gaps tab: the list of this one smart feed, and the article, in two columns.

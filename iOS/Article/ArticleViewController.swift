@@ -295,7 +295,6 @@ final class ArticleViewController: UIViewController {
 	}
 
 	override func viewWillAppear(_ animated: Bool) {
-		coordinator?.screenWillAppear(self) // Wireloom: the tab bar moves with the transition
 		let hideToolbars = AppDefaults.logicalArticleFullscreenEnabled
 		if hideToolbars {
 			currentWebViewController?.hideBars()
@@ -311,7 +310,6 @@ final class ArticleViewController: UIViewController {
 			navigationController?.navigationBar.topItem?.subtitle = nil
 		}
 		coordinator.isArticleViewControllerPending = false
-		coordinator.updateTabBarVisibility() // Wireloom: design 6.5, once the push has finished
 		if let scope = pendingSummaryScope {
 			// Wireloom: a Summarize command from a timeline row, now that the article is on screen.
 			pendingSummaryScope = nil

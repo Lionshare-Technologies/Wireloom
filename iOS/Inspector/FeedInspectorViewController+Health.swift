@@ -3,7 +3,7 @@
 //  Wireloom
 //
 //  The Health section at the top of the feed inspector (PrePublishDesign.md
-//  section 5.3), in the tab layout only. The inspector’s table has static
+//  section 5.3). The inspector’s table has static
 //  cells, so the section is not a table section: it is drawn in the header
 //  of the first section, under the feed’s icon, and the table’s own
 //  sections and rows are untouched. Health comes from `FeedHealthStore`,
@@ -18,15 +18,7 @@ extension FeedInspectorViewController {
 
 	static let healthHeaderReuseIdentifier = "HealthSectionHeader"
 
-	/// The classic layout keeps the inspector as it was.
-	var showsHealthSection: Bool {
-		SceneRouter.isTabLayout
-	}
-
 	func configureHealthSection() {
-		guard showsHealthSection else {
-			return
-		}
 		tableView.register(UITableViewHeaderFooterView.self, forHeaderFooterViewReuseIdentifier: Self.healthHeaderReuseIdentifier)
 		// The header sizes itself to the Health section.
 		tableView.estimatedSectionHeaderHeight = 320
@@ -35,7 +27,7 @@ extension FeedInspectorViewController {
 
 	/// Health is kept up to date while the inspector is on screen.
 	func startShowingHealth() {
-		guard showsHealthSection, !isFeedHealthClient else {
+		guard !isFeedHealthClient else {
 			return
 		}
 		isFeedHealthClient = true

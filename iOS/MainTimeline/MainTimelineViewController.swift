@@ -301,13 +301,8 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		Self.logger.debug("MainTimelineViewController: viewWillAppear")
 
 		super.viewWillAppear(animated)
-		coordinator?.screenWillAppear(self) // Wireloom: the tab bar moves with the transition
-		// Wireloom: in the tab layout at compact width the toolbar’s controls are in the navigation bar.
-		if SceneRouter.isTabLayout {
-			updateToolbarPlacement()
-		} else {
-			self.navigationController?.isToolbarHidden = false
-		}
+		// Wireloom: at compact width the toolbar’s controls are in the navigation bar.
+		updateToolbarPlacement()
 
 		// If the nav bar is hidden, fade it in to avoid it showing stuff as it is getting laid out
 		if navigationController?.navigationBar.isHidden ?? false {
@@ -335,7 +330,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 		super.viewDidAppear(animated)
 		isTimelineViewControllerPending = false
-		coordinator?.updateTabBarVisibility() // Wireloom: design 6.5, once the push or pop has finished
 		if navigationController?.navigationBar.alpha == 0 {
 			UIView.animate(withDuration: 0.5) {
 				self.navigationController?.navigationBar.alpha = 1
@@ -400,7 +394,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	/// Wireloom: the Stories, Coverage Gaps and Search lists are their tab’s root, and have a large title
 	/// that collapses into the bar on scrolling (design 4.1). The Feeds tab’s timeline is pushed, and keeps its small title.
 	private var usesLargeTitle: Bool {
-		guard SceneRouter.isTabLayout, let coordinator else {
+		guard let coordinator else {
 			return false
 		}
 		return !coordinator.role.isFeeds
@@ -1005,8 +999,8 @@ private extension MainTimelineViewController {
 	}
 
 	private func configureSearchController() {
-		// Wireloom: the per-timeline search (Here / All Articles) is the classic layout’s.
-		guard !SceneRouter.isTabLayout || isSearchTab else {
+		// Wireloom: only the Search tab has a search field.
+		guard isSearchTab else {
 			return
 		}
 
@@ -1285,8 +1279,8 @@ private extension MainTimelineViewController {
 		if traitCollection.userInterfaceIdiom == .phone {
 			if #available(iOS 26, *) {
 				if let markAllAsRead = toolbarItems?.first {
-					if SceneRouter.isTabLayout && navigationItem.searchController == nil {
-						// Wireloom: in the tab layout only the Search tab has a search field.
+					if navigationItem.searchController == nil {
+						// Wireloom: only the Search tab has a search field.
 						toolbarItems = [markAllAsRead, .flexibleSpace(), nextUnreadButton]
 					} else {
 						toolbarItems = [
@@ -1310,11 +1304,10 @@ private extension MainTimelineViewController {
 		updateToolbarProgressView()
 	}
 
-	/// Wireloom: in the tab layout at compact width the toolbar is hidden and Mark All as Read is in the
-	/// navigation bar; at regular width it is as in the classic layout. A bar button item can be in one bar
-	/// only, so it leaves one bar before joining the other.
+	/// Wireloom: at compact width the toolbar is hidden and Mark All as Read is in the navigation bar.
+	/// A bar button item can be in one bar only, so it leaves one bar before joining the other.
 	func updateToolbarPlacement() {
-		guard SceneRouter.isTabLayout, isViewLoaded else {
+		guard isViewLoaded else {
 			return
 		}
 		let hidesToolbar = SceneRouter.hidesTimelineToolbar(in: splitViewController)
@@ -1349,10 +1342,10 @@ private extension MainTimelineViewController {
 		}
 	}
 
-	/// Wireloom: in the tab layout the Coverage Gaps tab’s list has Your Feeds by Side as its one leading item,
+	/// Wireloom: the Coverage Gaps tab’s list has Your Feeds by Side as its one leading item,
 	/// in every state of the list. Kept up wherever the trailing items are. No other list has a leading item.
 	private func updateNavigationBarLeadingItem() {
-		guard SceneRouter.isTabLayout, let coordinator else {
+		guard let coordinator else {
 			return
 		}
 		guard SmartFeedsController.shared.isCoverageGapsFeed(coordinator.role.pinnedSmartFeed) else {
@@ -1367,18 +1360,14 @@ private extension MainTimelineViewController {
 		updateNavigationBarTrailingItems()
 
 		if isReadArticlesFiltered {
-			filterButton.tintColor = Assets.Colors.primaryAccent
 			filterButton.accLabelText = NSLocalizedString("Selected - Filter Read Articles", comment: "Selected - Filter Read Articles")
 		} else {
-			filterButton.tintColor = .label
 			filterButton.accLabelText = NSLocalizedString("Filter Read Articles", comment: "Filter Read Articles")
 		}
-		if SceneRouter.isTabLayout {
-			// Wireloom: a standard bar button item, as Mark All as Read beside it is. On is the filled symbol
-			// in the accent colour, as the Feeds tab’s filter is, so the colour is not the only sign.
-			filterButton.image = isReadArticlesFiltered ? Assets.Images.filterActive : Assets.Images.filter
-			filterButton.tintColor = isReadArticlesFiltered ? Assets.Colors.primaryAccent : nil
-		}
+		// Wireloom: a standard bar button item, as Mark All as Read beside it is. On is the filled symbol
+		// in the accent colour, as the Feeds tab’s filter is, so the colour is not the only sign.
+		filterButton.image = isReadArticlesFiltered ? Assets.Images.filterActive : Assets.Images.filter
+		filterButton.tintColor = isReadArticlesFiltered ? Assets.Colors.primaryAccent : nil
 
 		collectionView?.selectItem(at: nil, animated: false, scrollPosition: .top)
 

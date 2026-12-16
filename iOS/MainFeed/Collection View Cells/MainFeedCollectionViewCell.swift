@@ -107,9 +107,7 @@ final class MainFeedCollectionViewCell: UICollectionViewCell {
 			faviconView.isAccessibilityElement = false
 			faviconLeadingConstraint = faviconView.leadingAnchor.constraint(equalTo: contentView.safeAreaLayoutGuide.leadingAnchor)
 			faviconLeadingConstraint?.isActive = true
-			if SceneRouter.isTabLayout {
-				healthSymbolView.install(in: contentView, after: feedTitle, before: unreadCountLabel)
-			}
+			healthSymbolView.install(in: contentView, after: feedTitle, before: unreadCountLabel)
 		}
     }
 

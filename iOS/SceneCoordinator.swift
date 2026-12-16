@@ -62,10 +62,10 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	private var activityManager = ActivityManager()
 
-	/// Wireloom: the tab layout’s router. Nil in the classic layout.
+	/// Wireloom: the scene’s router, which owns the tabs.
 	weak var router: SceneRouter?
 
-	/// Wireloom: always `.feeds` in the classic layout.
+	/// Wireloom: which tab this coordinator is for.
 	let role: CoordinatorRole
 
 	private var rootSplitViewController: RootSplitViewController!
@@ -99,17 +99,6 @@ struct SidebarItemNode: Hashable, Sendable {
 	private var savedSearchArticleIDs: Set<String>?
 	private var isRestoringState = false
 	private var hasStartedTabRole = false // Wireloom
-
-	/// Wireloom: the tab bar’s view moving along with a push or pop (`moveTabBar`).
-	private struct TabBarTransition {
-		let serialNumber: Int
-		let isHiding: Bool
-		weak var transitionCoordinator: (any UIViewControllerTransitionCoordinator)?
-	}
-
-	/// Wireloom: nil when the tab bar is at rest.
-	private var tabBarTransition: TabBarTransition?
-	private var tabBarTransitionSerialNumber = 0
 
 	var isTimelineViewControllerPending = false
 	var isArticleViewControllerPending = false
@@ -455,10 +444,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		// Wireloom: which rows the feeds list has. The tree is built when the tree controller is created.
 		switch role {
 		case .feeds:
-			if SceneRouter.isTabLayout {
-				let smartFeeds = SmartFeedsController.shared
-				treeControllerDelegate.excludedSmartFeedIDs = Set([smartFeeds.storiesFeed.sidebarItemID, smartFeeds.coverageGapsFeed.sidebarItemID].compactMap { $0 })
-			}
+			let smartFeeds = SmartFeedsController.shared
+			treeControllerDelegate.excludedSmartFeedIDs = Set([smartFeeds.storiesFeed.sidebarItemID, smartFeeds.coverageGapsFeed.sidebarItemID].compactMap { $0 })
 		case .pinned(let smartFeed):
 			treeControllerDelegate.onlySmartFeed = smartFeed
 		case .search:
@@ -486,7 +473,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		self.articleViewController = rootSplitViewController.viewController(for: .secondary) as? ArticleViewController
 		self.articleViewController?.coordinator = self
 		self.articleViewController?.navigationController?.delegate = self
-		configureNativeTabBarHiding()
 
 		for sectionNode in treeController.rootNode.childNodes {
 			markExpanded(sectionNode)
@@ -554,7 +540,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		restoreSelectedSidebarItemAndArticle(stateInfo)
 	}
 
-	/// Wireloom: the tab layout restores the Feeds tab’s selection the first time the tab is on screen,
+	/// Wireloom: the Feeds tab restores its selection the first time the tab is on screen,
 	/// after `restoreWindowState(restoreSelection: false)` at launch.
 	func restoreSelection(_ stateInfo: StateRestorationInfo) {
 		isRestoringState = true
@@ -562,40 +548,15 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	private func restoreSelectedSidebarItemAndArticle(_ stateInfo: StateRestorationInfo) {
-		guard let selectedSidebarItem = stateInfo.selectedSidebarItem else {
-			// Wireloom: first launch selects Stories. In the tab layout Stories is its own tab, so the Feeds tab selects nothing.
-			if AppDefaults.isFirstRun && router == nil {
-				selectDefaultSmartFeedDuringRestoration()
-			} else {
-				isRestoringState = false
-			}
-			return
-		}
-
-		guard let sidebarItemNode = nodeFor(sidebarItemID: selectedSidebarItem),
+		// Wireloom: Stories is its own tab, so with nothing saved, or a smart feed that is now hidden, the Feeds tab selects nothing.
+		guard let selectedSidebarItem = stateInfo.selectedSidebarItem,
+			  let sidebarItemNode = nodeFor(sidebarItemID: selectedSidebarItem),
 			  let indexPath = indexPathFor(sidebarItemNode) else {
-			// Wireloom: a smart feed that is now hidden gives way to Stories. Not in the tab layout (see above).
-			if SmartFeedsController.shared.find(by: selectedSidebarItem) != nil && router == nil {
-				selectDefaultSmartFeedDuringRestoration()
-			} else {
-				isRestoringState = false
-			}
-			return
-		}
-		selectSidebarItem(indexPath: indexPath, animations: []) {
-			self.restoreSelectedArticle(stateInfo)
-		}
-	}
-
-	/// Wireloom: selects Stories, or else the first shown smart feed that lists articles.
-	private func selectDefaultSmartFeedDuringRestoration() {
-		guard let defaultSelection = SmartFeedsController.shared.defaultSelection,
-			  let indexPath = indexPathFor(defaultSelection as AnyObject) else {
 			isRestoringState = false
 			return
 		}
 		selectSidebarItem(indexPath: indexPath, animations: []) {
-			self.isRestoringState = false
+			self.restoreSelectedArticle(stateInfo)
 		}
 	}
 
@@ -767,17 +728,8 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	/// Search for This Story: the search field, searching every article for `searchText` (decision 12).
 	func searchAllArticles(for searchText: String) {
-		// Wireloom: in the tab layout searching is the Search tab’s.
-		if let router {
-			router.showSearch(for: searchText)
-			return
-		}
-		selectSidebarItem(indexPath: nil) {
-			self.rootSplitViewController.showColumn(.supplementary)
-			DispatchQueue.main.async {
-				self.mainTimelineViewController?.showSearchAll(for: searchText)
-			}
-		}
+		// Wireloom: searching is the Search tab’s.
+		router?.showSearch(for: searchText)
 	}
 
 	/// The view controller to present a sheet from: whatever is on top.
@@ -852,17 +804,8 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func showSearch() {
-		// Wireloom: in the tab layout searching is the Search tab’s.
-		if let router {
-			router.showSearch(for: nil)
-			return
-		}
-		selectSidebarItem(indexPath: nil) {
-			self.rootSplitViewController.showColumn(.supplementary)
-			DispatchQueue.main.asyncAfter(deadline: .now()) {
-				self.mainTimelineViewController!.showSearchAll()
-			}
-		}
+		// Wireloom: searching is the Search tab’s.
+		router?.showSearch(for: nil)
 	}
 
 	// MARK: Notifications
@@ -989,8 +932,8 @@ struct SidebarItemNode: Hashable, Sendable {
 			return
 		}
 
-		// Wireloom: in the tab layout only the Feeds tab discloses, and only while it’s on screen.
-		guard router == nil || (role.isFeeds && isOnScreen) else {
+		// Wireloom: only the Feeds tab discloses, and only while it’s on screen.
+		guard role.isFeeds && isOnScreen else {
 			return
 		}
 
@@ -1186,7 +1129,6 @@ struct SidebarItemNode: Hashable, Sendable {
 	// MARK: API
 
 	func didEnterBackground() {
-		settleTabBar() // Wireloom
 		guard role.writesSavedState else {
 			return
 		}
@@ -1646,11 +1588,6 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// Wireloom: for the Top Stories widget.
 	func selectStoriesFeed(completion: (() -> Void)? = nil) {
 		selectSmartFeed(SmartFeedsController.shared.storiesFeed, completion: completion)
-	}
-
-	/// Wireloom: ⌘2 in the classic layout, as the Mac’s Go menu.
-	func selectCoverageGapsFeed(completion: (() -> Void)? = nil) {
-		selectSmartFeed(SmartFeedsController.shared.coverageGapsFeed, completion: completion)
 	}
 
 	/// Wireloom: a row of the Feeds group in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
@@ -2333,7 +2270,7 @@ struct SidebarItemNode: Hashable, Sendable {
 	/// screen in a collapsed split view (a feed’s article list in the Feeds tab), this goes back to the first
 	/// screen, as the back button would. On the first screen it scrolls the list to the top.
 	func returnToFirstScreenOrScrollToTop() {
-		guard router != nil, rootSplitViewController.isViewLoaded else {
+		guard rootSplitViewController.isViewLoaded else {
 			return
 		}
 		if rootSplitViewController.isCollapsed, let stackNavigationController, stackNavigationController.viewControllers.count > 1 {
@@ -2486,13 +2423,11 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 	func splitViewControllerDidCollapse(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
-		settleTabBar() // Wireloom
 	}
 
 	func splitViewControllerDidExpand(_ svc: UISplitViewController) {
 		mainFeedCollectionViewController?.splitViewStateDidChange()
 		mainTimelineViewController?.splitViewStateDidChange()
-		settleTabBar() // Wireloom
 	}
 
 }
@@ -2501,36 +2436,7 @@ extension SceneCoordinator: UISplitViewControllerDelegate {
 
 extension SceneCoordinator: UINavigationControllerDelegate {
 
-	/// Wireloom: in the tab layout the tab bar is hidden below the tab’s first screen in a collapsed split view
-	/// (design 6.5). Its view moves and fades along with the push or pop (`moveTabBar`).
-	func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-		guard router != nil, !SceneRouter.usesNativeTabBarHiding else {
-			return
-		}
-		// A column’s own navigation controller, pushed inside the stack’s, doesn’t know what the stack shows,
-		// and the transition is the stack’s.
-		let isStack = navigationController === stackNavigationController
-		let shownViewController = isStack ? viewController : stackNavigationController?.topViewController
-		let transitionCoordinator = stackNavigationController?.transitionCoordinator ?? navigationController.transitionCoordinator
-		guard isStack || transitionCoordinator != nil else {
-			return // `didShow` follows
-		}
-		moveTabBar(toHidden: shouldHideTabBar(showing: shownViewController), alongside: transitionCoordinator)
-	}
-
 	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
-		updateTabBarVisibility()
-		if router != nil {
-			// Again once UIKit has finished its own work at the end of the transition, and once more after the
-			// feeds list has cleared its selection, which follows a pop back to it.
-			DispatchQueue.main.async { [weak self] in
-				self?.updateTabBarVisibility()
-			}
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-				self?.updateTabBarVisibility()
-			}
-		}
-
 		guard UIApplication.shared.applicationState != .background else {
 			return
 		}
@@ -2559,7 +2465,7 @@ extension SceneCoordinator: UINavigationControllerDelegate {
 			// Restore any bars hidden by the article controller
 			showStatusBar()
 			navigationController.setNavigationBarHidden(false, animated: true)
-			navigationController.setToolbarHidden(SceneRouter.hidesTimelineToolbar(in: rootSplitViewController), animated: true) // Wireloom: false in the classic layout
+			navigationController.setToolbarHidden(SceneRouter.hidesTimelineToolbar(in: rootSplitViewController), animated: true) // Wireloom
 			return
 		}
 	}
@@ -2651,225 +2557,11 @@ extension SceneCoordinator {
 		return router.presentingCoordinator === self
 	}
 
-	/// Design 6.5: the tab bar shows on the tab’s first screen (the feeds list, or the Stories, Coverage Gaps or
-	/// Search list) and is hidden on any screen below it in a collapsed split view. For the router after it
-	/// selects this coordinator’s tab, and after a push, pop, collapse or expand.
-	///
-	/// While the bar is moving along with a push or pop this does nothing: that transition’s end sets the bar.
-	func updateTabBarVisibility() {
-		guard let router, !SceneRouter.usesNativeTabBarHiding else {
-			return
-		}
-		if let tabBarTransition {
-			// Still running while its transition coordinator is alive and the stack is in a transition.
-			guard tabBarTransition.transitionCoordinator == nil || stackNavigationController?.transitionCoordinator == nil else {
-				return
-			}
-			// The transition has gone without its completion running.
-			self.tabBarTransition = nil
-		}
-		guard isOnScreen else {
-			return
-		}
-		// Reset before the bar is set, in the same turn, so that nothing of ours is changed on a hidden bar.
-		router.resetTabBarAppearance()
-		setTabBarHidden(prefersTabBarHidden, animated: false)
-	}
-
-	/// Ends a tab bar animation at once, for what the stack shows now: the split view expanded or collapsed,
-	/// or the scene went to the background, during a push or pop.
-	func settleTabBar() {
-		tabBarTransition = nil
-		updateTabBarVisibility()
-	}
-
-	/// The router is about to set the tab bar itself (a tab was selected) and has reset the bar’s view: an
-	/// animation still in flight here is forgotten, and its completion then does nothing.
-	func abandonTabBarTransition() {
-		tabBarTransition = nil
-	}
-
-	/// Whether the tab bar should be hidden for what this coordinator’s stack shows now (`updateTabBarVisibility`).
-	/// The router reads it when it selects this coordinator’s tab, before the tab is on screen.
-	var prefersTabBarHidden: Bool {
-		shouldHideTabBar(showing: stackNavigationController?.topViewController)
-	}
-
 	/// The navigation controller that holds the stack when collapsed: the feeds list’s, or in two columns the timeline’s.
 	private var stackNavigationController: UINavigationController? {
 		role.isFeeds ? mainFeedCollectionViewController?.navigationController : mainTimelineViewController?.navigationController
 	}
 
-	/// True when `viewController`, as the stack’s top, is below the tab’s first screen of a collapsed split view.
-	/// Collapsed, a column’s navigation controller can be pushed inside the stack’s, so the screen is found by
-	/// following nested navigation controllers to their top.
-	private func shouldHideTabBar(showing viewController: UIViewController?) -> Bool {
-		guard router != nil, rootSplitViewController.isViewLoaded, rootSplitViewController.isCollapsed, var screen = viewController else {
-			return false
-		}
-		while let navigationController = screen as? UINavigationController, let topViewController = navigationController.topViewController {
-			screen = topViewController
-		}
-		// The owner’s decision (16 December 2026): only the article hides the bar. A feed’s article list in the
-		// Feeds tab keeps it, like the lists that are a tab’s first screen.
-		guard let articleViewController else {
-			return false
-		}
-		return screen === articleViewController
-	}
-
-	/// Design 6.5, the motion: the tab bar slides down off the bottom edge and fades out with a push below a tab’s
-	/// first screen, and slides up and fades in with a pop back to it, as part of that transition, so it follows
-	/// a back swipe and returns if the swipe is let go. With Reduce Motion it only fades. Only the bar’s view is
-	/// animated (`SceneRouter.moveTabBarAway(by:)`); UIKit’s own hidden state changes only at rest: after a
-	/// push, and before a pop with the bar’s view already away. Called from `willShow`.
-	private func moveTabBar(toHidden hidden: Bool, alongside transitionCoordinator: (any UIViewControllerTransitionCoordinator)?) {
-		guard isOnScreen, let router else {
-			return
-		}
-		let tabBarController = router.tabBarController
-		if let tabBarTransition {
-			// `willShow` comes more than once for one transition: from a column’s navigation controller inside
-			// the stack’s, and again when a back swipe is let go (the transition then reverses the bar itself).
-			let inFlightCoordinator = tabBarTransition.transitionCoordinator
-			if tabBarTransition.isHiding == hidden || inFlightCoordinator?.isCancelled == true || (inFlightCoordinator != nil && inFlightCoordinator === transitionCoordinator) {
-				return
-			}
-			// Another transition began before the first one’s completion ran.
-			self.tabBarTransition = nil
-			router.resetTabBarAppearance()
-		}
-		let usesBottomTabBar = rootSplitViewController.isCollapsed && tabBarController.traitCollection.horizontalSizeClass == .compact
-		guard let transitionCoordinator, transitionCoordinator.isAnimated, usesBottomTabBar else {
-			// Not animated, or not the bottom bar of a compact width: the end state at once.
-			router.resetTabBarAppearance()
-			setTabBarHidden(hidden, animated: false)
-			return
-		}
-		guard tabBarController.isTabBarHidden != hidden else {
-			// Between two screens below the first, or the bar is already as wanted: checked when it ends.
-			transitionCoordinator.animate(alongsideTransition: nil) { [weak self] _ in
-				self?.updateTabBarVisibility()
-			}
-			return
-		}
-
-		tabBarTransitionSerialNumber += 1
-		let serialNumber = tabBarTransitionSerialNumber
-		tabBarTransition = TabBarTransition(serialNumber: serialNumber, isHiding: hidden, transitionCoordinator: transitionCoordinator)
-
-		// Far enough for a floating bar to clear the bottom edge.
-		let tabBarSlideMargin: CGFloat = 8
-		let offset = UIAccessibility.isReduceMotionEnabled ? 0 : tabBarController.tabBar.bounds.height + tabBarController.view.safeAreaInsets.bottom + tabBarSlideMargin
-
-		if !hidden {
-			// The bar is there again for UIKit, with its view away, and comes in with the pop.
-			setTabBarHidden(false, animated: false)
-			router.revealTabBarView()
-			UIView.performWithoutAnimation {
-				router.moveTabBarAway(by: offset)
-			}
-		}
-		// The bar isn’t inside the navigation transition’s container view, so its view is named.
-		let isQueued = transitionCoordinator.animateAlongsideTransition(in: tabBarController.view, animation: { [weak router] _ in
-			if hidden {
-				router?.moveTabBarAway(by: offset)
-			} else {
-				router?.moveTabBarBack()
-			}
-		}, completion: { [weak self] context in
-			self?.tabBarTransitionDidEnd(serialNumber, isCancelled: context.isCancelled)
-		})
-		if !isQueued {
-			tabBarTransitionDidEnd(serialNumber, isCancelled: false)
-		}
-	}
-
-	/// One of this coordinator’s screens is about to appear. Wireloom: the tab bar’s motion (design 6.5) starts
-	/// here as well as in `willShow`, because on a device the navigation controller’s delegate calls did not
-	/// arrive in the tab layout. `moveTabBar` ignores a second call for the same transition.
-	func screenWillAppear(_ viewController: UIViewController) {
-		guard router != nil, !SceneRouter.usesNativeTabBarHiding else {
-			return
-		}
-		let transitionCoordinator = viewController.transitionCoordinator
-		let wantsHidden = shouldHideTabBar(showing: viewController)
-		moveTabBar(toHidden: wantsHidden, alongside: transitionCoordinator)
-	}
-
-	/// The push or pop that moved the tab bar has ended: completed, or cancelled (a back swipe let go).
-	private func tabBarTransitionDidEnd(_ serialNumber: Int, isCancelled: Bool) {
-		guard let tabBarTransition, tabBarTransition.serialNumber == serialNumber else {
-			return // reset or replaced since
-		}
-		self.tabBarTransition = nil
-		Self.logger.debug("SceneCoordinator: tab bar transition ended, hiding: \(tabBarTransition.isHiding), cancelled: \(isCancelled)")
-		if tabBarTransition.isHiding != isCancelled {
-			// A completed push, or a cancelled pop: below the first screen. The bar is hidden for UIKit and its
-			// view hidden at once, and only then put back in its place, so it is never seen there in between.
-			setTabBarHidden(true, animated: false)
-			router?.concealTabBarView()
-			router?.resetTabBarAppearance()
-		} else {
-			// A completed pop, or a cancelled push: brings the bar back if UIKit and the screen are out of step.
-			router?.resetTabBarAppearance()
-			updateTabBarVisibility()
-		}
-	}
-
-	/// The experiment `SceneRouter.usesNativeTabBarHiding`: UIKit hides the tab bar for the screens pushed below a
-	/// tab’s first screen in a collapsed split view. Collapsed, a column is pushed onto the stack as its own
-	/// navigation controller, so the property is set on that and on its root. Properties only: no view is loaded.
-	private func configureNativeTabBarHiding() {
-		guard SceneRouter.usesNativeTabBarHiding else {
-			return
-		}
-		articleViewController?.hidesBottomBarWhenPushed = true
-		articleViewController?.navigationController?.hidesBottomBarWhenPushed = true
-		if role.isFeeds {
-			// The feeds list is the first screen; the timeline is pushed below it.
-			mainTimelineViewController?.hidesBottomBarWhenPushed = true
-			mainTimelineViewController?.navigationController?.hidesBottomBarWhenPushed = true
-		}
-	}
-
-	/// Only the tab on screen changes the tab bar. Hiding is applied even when `isTabBarHidden` already says
-	/// hidden: a navigation transition can bring the bar back without that flag changing.
-	private func setTabBarHidden(_ hidden: Bool, animated: Bool) {
-		guard isOnScreen, let tabBarController = router?.tabBarController else {
-			return
-		}
-		let isChange = tabBarController.isTabBarHidden != hidden
-		if !hidden && !isChange {
-			// UIKit says the bar is shown. If it isn’t actually on screen, a transition left the two out of
-			// step, and showing it again would do nothing: so it is hidden first, then shown.
-			guard tabBarIsOffScreen(tabBarController) else {
-				return
-			}
-			Self.logger.debug("SceneCoordinator: tab bar shown again after falling out of step")
-			tabBarController.setTabBarHidden(true, animated: false)
-			tabBarController.setTabBarHidden(false, animated: false)
-			return
-		}
-		Self.logger.debug("SceneCoordinator: tab bar hidden: \(hidden)")
-		tabBarController.setTabBarHidden(hidden, animated: animated && isChange)
-	}
-
-	/// True when the bottom tab bar of a compact, collapsed layout is not actually visible. Never true at
-	/// regular width, where the tabs are at the top or in the sidebar and the bottom bar is not used.
-	private func tabBarIsOffScreen(_ tabBarController: UITabBarController) -> Bool {
-		guard rootSplitViewController.isCollapsed, tabBarController.traitCollection.horizontalSizeClass == .compact else {
-			return false
-		}
-		let tabBar = tabBarController.tabBar
-		if tabBar.isHidden || tabBar.alpha < 0.01 {
-			return true
-		}
-		guard let containerView = tabBarController.viewIfLoaded else {
-			return false
-		}
-		return tabBar.convert(tabBar.bounds, to: containerView).minY >= containerView.bounds.maxY
-	}
 }
 
 // MARK: Private

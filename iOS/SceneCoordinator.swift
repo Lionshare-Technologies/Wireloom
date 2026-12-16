@@ -2199,7 +2199,7 @@ extension SceneCoordinator {
 	}
 
 	/// Right Arrow, Return and Tab in the feeds list: pushes the selected row’s articles (the first row’s when none
-	/// is selected), then focuses them. A row that has no articles list (none on iOS today) does nothing.
+	/// is selected), then focuses them.
 	func navigateToTimeline() {
 		guard canNavigateToTimeline, let mainFeedCollectionViewController, mainFeedCollectionViewController.isViewLoaded else {
 			return

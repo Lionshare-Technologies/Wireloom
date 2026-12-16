@@ -39,7 +39,7 @@ final class StorySourceMenuButton: UIButton {
 		}
 	}
 
-	private lazy var maximumWidthConstraint: NSLayoutConstraint = widthAnchor.constraint(lessThanOrEqualToConstant: Self.initialMaximumWidth)
+	private lazy var maximumWidthConstraint: NSLayoutConstraint = widthAnchor.constraint(lessThanOrEqualToConstant: StorySourceMenuButton.initialMaximumWidth)
 
 	private static let initialMaximumWidth: CGFloat = 220.0
 	private static let chevronPadding: CGFloat = 4.0

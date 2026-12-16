@@ -50,7 +50,7 @@ final class ArticleExtractorButton: UIButton {
 
 	static let standardWidth: CGFloat = 44.0
 
-	private lazy var widthConstraint: NSLayoutConstraint = widthAnchor.constraint(equalToConstant: Self.standardWidth)
+	private lazy var widthConstraint: NSLayoutConstraint = widthAnchor.constraint(equalToConstant: ArticleExtractorButton.standardWidth)
 
 	/// Wireloom: the button's width in its bar. The article's bottom bar widens it to match the bar's other buttons.
 	var barWidth: CGFloat {

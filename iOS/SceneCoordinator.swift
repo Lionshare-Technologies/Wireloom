@@ -2684,13 +2684,12 @@ extension SceneCoordinator {
 		while let navigationController = screen as? UINavigationController, let topViewController = navigationController.topViewController {
 			screen = topViewController
 		}
-		let firstScreen: UIViewController?
-		if role.isFeeds {
-			firstScreen = mainFeedCollectionViewController
-		} else {
-			firstScreen = mainTimelineViewController
+		// The owner’s decision (16 December 2026): only the article hides the bar. A feed’s article list in the
+		// Feeds tab keeps it, like the lists that are a tab’s first screen.
+		guard let articleViewController else {
+			return false
 		}
-		return screen !== firstScreen
+		return screen === articleViewController
 	}
 
 	/// Design 6.5, the motion: the tab bar slides down off the bottom edge and fades out with a push below a tab’s

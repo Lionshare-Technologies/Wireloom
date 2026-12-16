@@ -129,3 +129,5 @@ Found with console lines on the simulator and confirmed by the owner; keep these
 - After a push, the bar is hidden for UIKit and its view hidden (`concealTabBarView()`) before it is put back in its resting place.
 - `hidesBottomBarWhenPushed` does nothing in this hierarchy (the switch `WireloomNativeTabBarHiding` remains only as a record of that; with it on, the bar never hides).
 - The visible bar is the `UITabBar` itself, inside `_UITabBarContainerView`; moving and fading that view works.
+- The bar is moved by shifting its `bounds.origin`, not with a `transform`. UIKit sets the bar's frame again during a push, and setting a frame on a transformed view moves it the opposite way first: on a device the bar jumped up by about its own height before sliding down.
+- From 16 December 2026 only the article hides the bar (`shouldHideTabBar` compares the top screen with the article view controller). A feed's article list in the Feeds tab keeps the bar.

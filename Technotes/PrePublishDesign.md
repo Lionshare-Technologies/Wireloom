@@ -252,6 +252,6 @@ Shown only when the device has no iCloud account in Wireloom yet. Skipped (and m
 On iPhone and at compact width the tab bar is hidden below a tab's first screen. The owner's decision (15 December 2026): there is no Tabs button in its place, since the navigation bar's back button at the top left already leads back.
 
 - The full tab bar shows on each tab's first screen: the Stories list, the Coverage Gaps list, the feeds list, Search.
-- On any screen opened from there (a feed's or folder's article list, an article, a story) the tab bar is hidden. Back returns to the tab's first screen and its tab bar.
+- Changed by the owner on 16 December 2026: only an article or a story hides the tab bar. A feed's or folder's article list in the Feeds tab keeps it. The bar slides down and fades with the push to the article and slides up with the pop, following a swipe-back.
 - The article's bottom toolbar is unchanged, and an article list has no bottom toolbar in the tab layout, as before.
 - First launch also has no feeds added for the reader any more: sources are chosen on the Choose Your Sources page.

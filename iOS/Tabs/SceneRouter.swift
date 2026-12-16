@@ -208,7 +208,10 @@ import Account
 		isTabBarMovedAway = true
 		let tabBar = tabBarController.tabBar
 		tabBar.alpha = 0
-		tabBar.transform = CGAffineTransform(translationX: 0, y: offset)
+		// The bar’s contents are moved by shifting its bounds, not with a transform: UIKit sets the bar’s frame
+		// again during a push, and a frame set on a transformed view moves it the other way first (seen on a
+		// device as the bar jumping up by its own height before sliding down).
+		tabBar.bounds.origin.y = -offset
 	}
 
 	/// After UIKit has been told the bar is shown again: makes its view visible now. On a device UIKit left the
@@ -234,7 +237,7 @@ import Account
 	func moveTabBarBack() {
 		let tabBar = tabBarController.tabBar
 		tabBar.alpha = 1
-		tabBar.transform = .identity
+		tabBar.bounds.origin.y = 0
 	}
 
 	/// The tab bar’s view as it is at rest: opaque and in its place. The one place that undoes
@@ -249,7 +252,7 @@ import Account
 		tabBar.layer.removeAllAnimations() // what is left of the fade and the move
 		UIView.performWithoutAnimation {
 			tabBar.alpha = 1
-			tabBar.transform = .identity
+			tabBar.bounds.origin.y = 0
 		}
 		// In case the bar was laid out while it was moved.
 		tabBarController.viewIfLoaded?.setNeedsLayout()

@@ -2,12 +2,12 @@
 //  FeedsSidebarGroup.swift
 //  Wireloom
 //
-//  The Feeds group in the iPad tab sidebar (design 4.2, Technotes/iOSTabBarWiring.md):
+//  The Feeds group in the iPad tab sidebar (design 4.2, Technotes/iOSNavigation.md):
 //  Starred, Today and All Unread when shown, then each active account with its
 //  folders beneath it. Sidebar only: never a tab in the tab bar.
 //
 //  Its tabs own no view controllers. A view controller can’t be shared between
-//  tabs, and the Feeds tab owns the one split view that shows these items, so the
+//  tabs, and the Feeds tab’s stack is the one that shows these items, so the
 //  router refuses every selection in this group and opens the item in the Feeds
 //  tab instead (SceneRouter.shouldSelect).
 //

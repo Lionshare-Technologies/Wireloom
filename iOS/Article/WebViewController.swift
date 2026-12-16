@@ -58,14 +58,7 @@ final class WebViewController: UIViewController {
 			windowScrollY = 0
 		}
 	}
-	var isShowingExtractedArticle = false {
-		didSet {
-			// Wireloom: only the Feeds role saves what launch restores.
-			if writesSavedState && AppDefaults.isShowingExtractedArticle != isShowingExtractedArticle {
-				AppDefaults.isShowingExtractedArticle = isShowingExtractedArticle
-			}
-		}
-	}
+	var isShowingExtractedArticle = false
 
 	var articleExtractorButtonState: ArticleExtractorButtonState = .off {
 		didSet {
@@ -79,19 +72,7 @@ final class WebViewController: UIViewController {
 	private(set) var article: Article?
 
 	let scrollPositionQueue = CoalescingQueue(name: "Article Scroll Position", interval: 0.3, maxInterval: 0.3)
-	var windowScrollY = 0 {
-		didSet {
-			if writesSavedState && windowScrollY != AppDefaults.articleWindowScrollY {
-				AppDefaults.articleWindowScrollY = windowScrollY
-			}
-		}
-	}
-	private var restoreWindowScrollY: Int?
-
-	/// Wireloom: false in the tab layout’s Stories, Coverage Gaps and Search tabs.
-	private var writesSavedState: Bool {
-		coordinator?.role.writesSavedState ?? true
-	}
+	var windowScrollY = 0
 	private var isChangingSize = false
 	private var lastLayoutWidth: CGFloat = 0
 	private var isArticleContentJavascriptEnabled = AppDefaults.isArticleContentJavascriptEnabled
@@ -232,43 +213,17 @@ final class WebViewController: UIViewController {
 
 	// MARK: API
 
-	func setArticle(_ article: Article?, updateView: Bool = true) {
+	func setArticle(_ article: Article?) {
 		stopArticleExtractor()
 
 		if article != self.article {
 			// The find bar must not stay attached to the previous article.
 			findInteraction?.dismissFindNavigator()
 			self.article = article
-			// A restoration offset belongs only to the article it was saved for.
-			// <https://github.com/Ranchero-Software/NetNewsWire/issues/5243>
-			restoreWindowScrollY = nil
-			if updateView {
-				if article?.feed?.readerViewAlwaysEnabled == true {
-					startArticleExtractor()
-				}
-				windowScrollY = 0
-				loadWebView()
-			}
-		}
-	}
-
-	func setScrollPosition(isShowingExtractedArticle: Bool, articleWindowScrollY: Int) {
-		if isShowingExtractedArticle {
-			switch articleExtractor?.state {
-			case .ready:
-				restoreWindowScrollY = articleWindowScrollY
-				startArticleExtractor()
-			case .complete:
-				windowScrollY = articleWindowScrollY
-				loadWebView()
-			case .processing:
-				restoreWindowScrollY = articleWindowScrollY
-			default:
-				restoreWindowScrollY = articleWindowScrollY
+			if article?.feed?.readerViewAlwaysEnabled == true {
 				startArticleExtractor()
 			}
-		} else {
-			windowScrollY = articleWindowScrollY
+			windowScrollY = 0
 			loadWebView()
 		}
 	}
@@ -433,10 +388,6 @@ extension WebViewController: ArticleExtractorDelegate {
 			return
 		}
 		self.extractedArticle = extractedArticle
-		if let restoreWindowScrollY = restoreWindowScrollY {
-			windowScrollY = restoreWindowScrollY
-			self.restoreWindowScrollY = nil
-		}
 		isShowingExtractedArticle = true
 		loadWebView()
 		articleExtractorButtonState = .on

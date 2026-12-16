@@ -84,7 +84,7 @@ Written on 15 December 2026 on top of build 6; not compiled when written. Design
 5. **iPhone, tab bar while reading.** Open a story or an article: the tab bar should slide away with the page, with no button in its place, and come back with Back. A feed's article list in the Feeds tab keeps the tab bar.
 6. **Stories with fewer than two feeds.** With no feeds, or one, Stories shows "Stories Needs at Least Two Sources" and Browse Sources opens the source picker; adding a second feed takes the screen away.
 7. **Stories with no stories.** With two or more feeds and no shared event, Stories shows "No Stories", the way Coverage Gaps shows "No Coverage Gaps".
-8. **iPhone, tab bar motion (build 9).** Open a story: the tab bar should slide down and fade with the push. Back button: it should slide up with the pop. Swipe back slowly: it should follow the finger. Let a swipe go early: it should go away again and stay away. Then launch with `-WireloomNativeTabBarHiding YES` and compare (`iOSTabBarWiring.md`, Experiment).
+8. **iPhone, tab bar motion (build 9).** No longer applies: since build 16 the tab bar stays on screen (Navigation restructure, below).
 
 10. **Tapping the current tab.** Scrolled down in Stories, Coverage Gaps or the feeds list, tap that tab again: it should scroll to the top. In Feeds with a feed's articles showing, tapping Feeds should go back to the feeds list.
 
@@ -94,11 +94,11 @@ Worth exact steps:
 
 ## Navigation restructure, build 16: not started
 
-Written on 16 December 2026 (`iOSNavigation.md`, stages 1 to 3); not compiled or run when written. It replaces the tab bar hiding and motion of builds 9 to 15 and the classic layout: the earlier items about the tab bar sliding away, `-WireloomClassicLayout` and `-WireloomNativeTabBarHiding` no longer apply. In the Xcode console, filter on `NAV` to see the navigation lines.
+Written on 16 December 2026 (`iOSNavigation.md`). The tabs, stacks and cover were checked on an iPhone; launch, links and the keyboard were changed afterwards and not compiled or run when written. It replaces the tab bar hiding and motion of builds 9 to 15 and the classic layout: the earlier items about the tab bar sliding away, `-WireloomClassicLayout` and `-WireloomNativeTabBarHiding` no longer apply. There are no `NAV` console lines any more.
 
 Since build 18 an article opens as a full-screen cover (`PrePublishDesign.md` 7.1); the items about the article are for the cover.
 
-1. **Launch.** Cold, three times, on iPhone and iPad: the app opens on Stories with its list, and the tab bar is there.
+1. **Launch.** Quit with a feed and an article open, then launch (iPhone and iPad): Stories, no article, and the Feeds tab on its list with folders expanded as left.
 2. **Tab bar.** It stays on screen in every list; on iOS 26 it shrinks when a list is scrolled down.
 3. **Feeds tab.** Tap a feed: its articles slide in; Back and a swipe back return to the feeds list with nothing selected.
 4. **Opening an article.** From Stories, Coverage Gaps, Search and a feed: it grows out of the row over everything, with a close button at the top left and the same bottom bar as before.
@@ -107,10 +107,9 @@ Since build 18 an article opens as a full-screen cover (`PrePublishDesign.md` 7.
 7. **From the article.** The AI Summary panel and Share open over the article and close back to it.
 8. **Tapping the current tab.** Deep in a tab it goes back to the first screen; on the first screen it scrolls to the top.
 9. **Sheets.** Settings (the gear and ⌘,), Add Feed, Get Info, Current Activity, the AI Summary panel's settings: each opens once, over whatever is showing, and closes.
-10. **Links.** A widget, a notification and a `feed:` link open the right tab and screen; with an article open, a widget or a notification for another article replaces it, in the same or another tab.
+10. **Links.** A widget, a notification, Handoff, a quick action and a `feed:` link, from a cold start and with the app running, open the right tab and screen at once; with an article open, a widget or a notification for another article replaces it, in the same or another tab.
 11. **iPad.** The article covers the whole window, sidebar included; the sidebar's Feeds rows (Starred, a folder, an account) open in the Feeds tab with Back to the list.
-12. **Keyboard.** ⌘1 to ⌘6 (from an article too: it closes first), the arrow keys between list and article, Escape to close an article, Next Unread (⌘/), Mark All as Read (⌘K).
-13. **Relaunch on iPad** with a feed and an article open: the Feeds tab shows them again when first opened.
+12. **Keyboard.** In a list, Up and Down move the selection and Right Arrow or Return opens the row; Left Arrow goes back from a feed's articles to the feeds list and closes an article, as Escape does. Also ⌘1 to ⌘6 (from an article too: it closes first), Next Unread (⌘/), Mark All as Read (⌘K).
 
 iPad (the centred column, `iOSNavigation.md` "The iPad column"; not compiled or run when written):
 

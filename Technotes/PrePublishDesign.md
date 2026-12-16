@@ -269,7 +269,7 @@ The owner chose:
 
 Consequences accepted with the choice: the three-pane iPad layout goes; the classic layout and its `WireloomClassicLayout` switch go with the split views; on a wide iPad lists sit in a centred column about 700 pt wide.
 
-The wiring is in `iOSNavigation.md`, which replaces `iOSTabBarWiring.md` when the work lands.
+The wiring is in `iOSNavigation.md`.
 
 ### 7.1 Changed the same day: an article opens as a full-screen cover
 
@@ -285,4 +285,4 @@ After using the pushed article on a device, the owner chose the cover from the m
 - **Sheets from an article** (AI Summary, Coverage Gap panel, Share, Get Info, Settings) are presented over the article, as before.
 - **Links into an article** (a widget, a notification, Handoff) select the tab, set up its list, and present the article over it.
 - **iPad.** The same cover over the whole window. The article's text is held to a readable width in the centre.
-- **No longer needed:** pushing the article onto the tab's stack, and giving the tab bar the article's scroll view. Stage 5 of `iOSNavigation.md` (the article's action bar and the bottom-accessory experiment) is dropped; the article's toolbar is simply its own.
+- **No longer needed:** pushing the article onto the tab's stack, and giving the tab bar the article's scroll view. The article's own action bar and the tab bar's bottom-accessory experiment were dropped; the article's toolbar is simply its own.

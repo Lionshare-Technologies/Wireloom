@@ -15,14 +15,8 @@ import Account
 import Articles
 import Symbols
 import StorySummarizer
-import ArticleExtractor
 
 final class ArticleViewController: UIViewController {
-
-	typealias State = (extractedArticle: ExtractedArticle?,
-		isShowingExtractedArticle: Bool,
-		articleExtractorButtonState: ArticleExtractorButtonState,
-		windowScrollY: Int)
 
 	@IBOutlet private weak var nextUnreadBarButtonItem: UIBarButtonItem!
 	@IBOutlet private weak var prevArticleBarButtonItem: UIBarButtonItem!
@@ -88,12 +82,6 @@ final class ArticleViewController: UIViewController {
 		didSet {
 			Self.logger.debug("ArticleViewController: article didSet: \(self.article?.accountID ?? "nil") \(self.article?.articleID ?? "nil") \(self.article?.title ?? "nil")")
 
-			if oldValue != article {
-				// The launch-restoration scroll position belongs only to the restored article.
-				// <https://github.com/Ranchero-Software/NetNewsWire/issues/5243>
-				restoreScrollPosition = nil
-			}
-
 			if let controller = currentWebViewController, controller.article != article {
 				controller.setArticle(article)
 				if isPageTransitionInProgress {
@@ -133,24 +121,6 @@ final class ArticleViewController: UIViewController {
 		}
 	}
 
-	var restoreScrollPosition: (isShowingExtractedArticle: Bool, articleWindowScrollY: Int)? {
-		didSet {
-			if let rsp = restoreScrollPosition {
-				currentWebViewController?.setScrollPosition(isShowingExtractedArticle: rsp.isShowingExtractedArticle, articleWindowScrollY: rsp.articleWindowScrollY)
-			}
-		}
-	}
-
-	var currentState: State? {
-		guard let controller = currentWebViewController else { return nil}
-		return State(extractedArticle: controller.extractedArticle,
-					 isShowingExtractedArticle: controller.isShowingExtractedArticle,
-					 articleExtractorButtonState: controller.articleExtractorButtonState,
-					 windowScrollY: controller.windowScrollY)
-	}
-
-	var restoreState: State?
-
 	private let keyboardManager = KeyboardManager(type: .detail)
 	override var keyCommands: [UIKeyCommand]? {
 		return keyboardManager.keyCommands
@@ -165,7 +135,7 @@ final class ArticleViewController: UIViewController {
 		navigationItem.largeTitleDisplayMode = .never
 		// Wireloom: the article cover’s close button, at the leading edge (PrePublishDesign.md 7.1).
 		let closeBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in
-			self?.coordinator?.closeArticle(by: "close button")
+			self?.coordinator?.closeArticle()
 		})
 		closeBarButtonItem.accessibilityLabel = NSLocalizedString("Close", comment: "Close")
 		navigationItem.leftBarButtonItem = closeBarButtonItem
@@ -262,20 +232,7 @@ final class ArticleViewController: UIViewController {
 			view.bottomAnchor.constraint(equalTo: pageViewController.view.bottomAnchor)
 		])
 
-		let controller: WebViewController
-		if let state = restoreState {
-			controller = createWebViewController(article, updateView: false)
-			controller.extractedArticle = state.extractedArticle
-			controller.isShowingExtractedArticle = state.isShowingExtractedArticle
-			controller.articleExtractorButtonState = state.articleExtractorButtonState
-			controller.windowScrollY = state.windowScrollY
-		} else {
-			controller = createWebViewController(article, updateView: true)
-		}
-
-		if let rsp = restoreScrollPosition {
-			controller.setScrollPosition(isShowingExtractedArticle: rsp.isShowingExtractedArticle, articleWindowScrollY: rsp.articleWindowScrollY)
-		}
+		let controller = createWebViewController(article)
 
 		articleExtractorButton.buttonState = controller.articleExtractorButtonState
 
@@ -474,7 +431,7 @@ final class ArticleViewController: UIViewController {
 
 	/// Wireloom: the left arrow key closes the article cover, back to the list.
 	@objc func navigateToTimeline(_ sender: Any?) {
-		coordinator.closeArticle(by: "left arrow")
+		coordinator.closeArticle()
 	}
 
 	@objc func scrollLineDown(_ sender: Any?) {
@@ -514,10 +471,6 @@ final class ArticleViewController: UIViewController {
 
 	func openInAppBrowser() {
 		currentWebViewController?.openInAppBrowser()
-	}
-
-	func setScrollPosition(isShowingExtractedArticle: Bool, articleWindowScrollY: Int) {
-		currentWebViewController?.setScrollPosition(isShowingExtractedArticle: isShowingExtractedArticle, articleWindowScrollY: articleWindowScrollY)
 	}
 }
 
@@ -667,11 +620,11 @@ private extension ArticleViewController {
 		currentWebViewController?.findInteraction?.presentFindNavigator(showingReplace: false)
 	}
 
-	func createWebViewController(_ article: Article?, updateView: Bool = true) -> WebViewController {
+	func createWebViewController(_ article: Article?) -> WebViewController {
 		let controller = WebViewController()
 		controller.coordinator = coordinator
 		controller.delegate = self
-		controller.setArticle(article, updateView: updateView)
+		controller.setArticle(article)
 		return controller
 	}
 

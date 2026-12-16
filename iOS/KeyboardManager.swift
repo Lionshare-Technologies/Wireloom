@@ -26,11 +26,16 @@ enum KeyboardType: String, Sendable {
 	init(type: KeyboardType) {
 		_keyCommands = KeyboardManager.globalAuxilaryKeyCommands()
 
+		// Wireloom: in a list Return opens the selected row, as Right Arrow does (the shortcut plists are the Mac’s
+		// too, so this is added here). Each list’s command is offered only where it does something
+		// (ListKeyboardValidation.swift).
 		switch type {
 		case .sidebar:
 			_keyCommands.append(contentsOf: KeyboardManager.hardcodeFeedKeyCommands())
+			_keyCommands.append(KeyboardManager.openSelectedRowKeyCommand(action: "navigateToTimeline:"))
 		case .timeline:
 			_keyCommands.append(contentsOf: KeyboardManager.hardcodeArticleKeyCommands())
+			_keyCommands.append(KeyboardManager.openSelectedRowKeyCommand(action: "navigateToDetail:"))
 		case .detail:
 			_keyCommands.append(contentsOf: KeyboardManager.hardcodeArticleKeyCommands())
 			_keyCommands.append(contentsOf: KeyboardManager.hardcodeDetailKeyCommands())
@@ -40,7 +45,11 @@ enum KeyboardType: String, Sendable {
 
 		let globalFile = Bundle.main.path(forResource: KeyboardType.global.rawValue, ofType: "plist")!
 		let globalEntries = NSArray(contentsOfFile: globalFile)! as! [[String: Any]]
-		let globalCommands = globalEntries.compactMap { KeyboardManager.createKeyCommand(keyEntry: $0) }
+		var globalCommands = globalEntries.compactMap { KeyboardManager.createKeyCommand(keyEntry: $0) }
+		if type == .sidebar || type == .timeline {
+			// Wireloom: the global Return (Open in App Browser) is the article’s; in a list Return opens the row.
+			globalCommands.removeAll { $0.input == KeyboardManager.returnInput && $0.modifierFlags.isEmpty }
+		}
 		_keyCommands.append(contentsOf: globalCommands)
 
 		let specificFile = Bundle.main.path(forResource: type.rawValue, ofType: "plist")!
@@ -57,6 +66,15 @@ enum KeyboardType: String, Sendable {
 }
 
 private extension KeyboardManager {
+
+	static let returnInput = "\r"
+
+	/// Return without modifiers. Untitled, as the plists’ arrow keys that do the same are the commands listed.
+	static func openSelectedRowKeyCommand(action: String) -> UIKeyCommand {
+		let keyCommand = UIKeyCommand(input: returnInput, modifierFlags: [], action: NSSelectorFromString(action))
+		keyCommand.wantsPriorityOverSystemBehavior = true
+		return keyCommand
+	}
 
 	static func createKeyCommand(keyEntry: [String: Any]) -> UIKeyCommand? {
 		guard let input = createKeyCommandInput(keyEntry: keyEntry) else { return nil }
@@ -89,7 +107,7 @@ private extension KeyboardManager {
 		case "[rightarrow]":
 			return UIKeyCommand.inputRightArrow
 		case "[return]":
-			return "\r"
+			return returnInput
 		case "[enter]":
 			return nil
 		case "[delete]":
@@ -205,9 +223,6 @@ private extension KeyboardManager {
 
 		let getFeedInfo = NSLocalizedString("Get Feed Info", comment: "Get Feed Info")
 		keys.append(KeyboardManager.createKeyCommand(title: getFeedInfo, action: "showFeedInspector:", input: "i", modifiers: .command))
-
-		let toggleSidebar = NSLocalizedString("Toggle Sidebar", comment: "Toggle Sidebar")
-		keys.append(KeyboardManager.createKeyCommand(title: toggleSidebar, action: "toggleSidebar:", input: "s", modifiers: [.command, .control]))
 
 		return keys
 	}

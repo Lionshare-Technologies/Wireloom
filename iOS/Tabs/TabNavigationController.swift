@@ -8,8 +8,8 @@
 //  navigation controller (ArticleNavigationController). Its SceneCoordinator
 //  changes the stack (SceneCoordinator+Stack.swift); this controller answers
 //  the keyboard commands and menu actions that reach it through the
-//  responder chain (CoordinatedNavigationController), and does a tab’s
-//  first-appearance work.
+//  responder chain (CoordinatedNavigationController), and focuses the
+//  screen on top when it appears.
 //
 
 import UIKit
@@ -23,11 +23,6 @@ final class TabNavigationController: CoordinatedNavigationController {
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
-		guard let coordinator else {
-			return
-		}
-		NavigationLog.log("tab appeared: \(coordinator.role.logName), depth \(viewControllers.count), top \(topViewController.map { String(describing: type(of: $0)) } ?? "none")")
-		coordinator.router?.tabDidAppear(coordinator)
-		coordinator.resetFocus()
+		coordinator?.resetFocus()
 	}
 }

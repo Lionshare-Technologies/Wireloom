@@ -58,10 +58,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 		router?.resetFocus()
 	}
 
-	func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
-		router?.stateRestorationActivity
-	}
-
 	// API
 
 	func handle(_ response: UNNotificationResponse) {
@@ -92,14 +88,7 @@ private extension SceneDelegate {
 		self.router = router
 		coordinator = router.feedsCoordinator
 
-		// An external action (notification tap, URL, shortcut, or user activity) dictates navigation, so the
-		// selection isn’t restored as well. <https://github.com/Ranchero-Software/NetNewsWire/issues/4638>
-		let hasPendingExternalAction = connectionOptions.notificationResponse != nil ||
-			connectionOptions.urlContexts.first?.url != nil ||
-			connectionOptions.shortcutItem != nil ||
-			!connectionOptions.userActivities.isEmpty
-
-		router.start(in: window, restoresFeedsSelection: !hasPendingExternalAction)
+		router.start(in: window)
 		window.makeKeyAndVisible()
 
 		updateUserInterfaceStyle()

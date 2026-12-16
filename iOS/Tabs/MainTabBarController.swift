@@ -57,11 +57,8 @@ final class MainTabBarController: UITabBarController {
 		guard let identifier = sender.propertyList as? String, let tab = tabs.first(where: { $0.identifier == identifier }) else {
 			return
 		}
-		guard selectedTab !== tab else {
-			return
-		}
-		selectedTab = tab
-		router?.userDidSelect(tab)
+		// Wireloom: the router closes an article cover first.
+		router?.userDidSelectFromKeyboard(tab)
 	}
 
 	@objc func goToStarredFromKeyboard(_ sender: Any?) {

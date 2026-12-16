@@ -7,7 +7,8 @@
 //  tab’s navigation controller, creates tabs the first time they are needed,
 //  and sends URLs, shortcuts, notifications and Handoff to the right tab.
 //
-//  It acts on a tab once that tab’s navigation controller is in the window.
+//  It acts on a tab once that tab’s navigation controller is in the window, or
+//  under that tab’s article cover. Switching tabs closes another tab’s cover first.
 //
 
 import UIKit
@@ -192,16 +193,33 @@ import Account
 		}
 	}
 
-	/// Selects the tab, then runs `action` once the tab’s navigation controller is on screen.
-	/// A hidden Stories or Coverage Gaps tab gives way to Feeds; callers that care check `isVisible` first.
+	/// Selects the tab, then runs `action` once the tab’s navigation controller is on screen. An article cover open
+	/// in another tab is closed first; the tab’s own cover stays, and `action` runs under it (its stack counts as
+	/// on screen). A hidden Stories or Coverage Gaps tab gives way to Feeds; callers that care check `isVisible` first.
 	func show(_ requestedTab: Tab, then action: @escaping (SceneCoordinator) -> Void) {
 		let tab = isVisible(requestedTab) ? requestedTab : .feeds
 		if tab == .feeds {
 			// An external action navigates, so the saved selection isn’t restored as well.
 			pendingFeedsRestorationInfo = nil
 		}
-		select(tab)
+		closeArticleCovers(except: tab) { [weak self] in
+			self?.select(tab)
+		}
 		whenOnScreen(tab, action)
+	}
+
+	/// ⌘1, ⌘2 and ⌘6 (MainTabBarController). An article cover open in another tab is closed first.
+	func userDidSelectFromKeyboard(_ uiTab: UITab) {
+		guard let tab = tab(for: uiTab), uiTab !== tabBarController.selectedTab else {
+			return
+		}
+		closeArticleCovers(except: tab) { [weak self] in
+			guard let self else {
+				return
+			}
+			self.select(tab)
+			self.userDidSelect(uiTab)
+		}
 	}
 
 	// MARK: - External Actions
@@ -489,11 +507,39 @@ private extension SceneRouter {
 		return onScreenCoordinator(for: selectedTab)
 	}
 
+	/// A tab’s stack leaves the window while its article cover is up; it counts as on screen then too.
 	func onScreenCoordinator(for tab: Tab) -> SceneCoordinator? {
-		guard let coordinator = coordinator(for: tab), coordinator.navigationController.viewIfLoaded?.window != nil else {
+		guard let coordinator = coordinator(for: tab), coordinator.isTabOnScreen else {
 			return nil
 		}
 		return coordinator
+	}
+
+	/// Switching tabs closes the article first (PrePublishDesign.md 7.1): any other tab’s article cover is
+	/// dismissed, and `completion` runs once the dismissal has ended.
+	func closeArticleCovers(except tab: Tab, then completion: @escaping @MainActor () -> Void) {
+		let keptCoordinator = coordinator(for: tab)
+		let coveredCoordinators = allCoordinators.filter { $0 !== keptCoordinator && $0.isArticleCoverUp }
+		guard !coveredCoordinators.isEmpty else {
+			completion()
+			return
+		}
+		for coordinator in coveredCoordinators {
+			coordinator.popToTimeline("switching to \(tab.rawValue)")
+		}
+		let transitionCoordinator = coveredCoordinators.lazy.compactMap { $0.articleNavigationController.transitionCoordinator }.first
+		guard let transitionCoordinator else {
+			// Dismissed without animation, or the dismissal waits for a transition: select on the next turn.
+			Task { @MainActor in
+				completion()
+			}
+			return
+		}
+		transitionCoordinator.animate(alongsideTransition: nil) { _ in
+			Task { @MainActor in
+				completion()
+			}
+		}
 	}
 
 	/// The first time the Feeds tab is on screen, its saved selection (iPad). Also called by every later action,
@@ -561,6 +607,8 @@ private extension SceneRouter {
 				selectSmartFeed(coordinator, nil)
 				return
 			}
+			// An open article cover stays up while the smart feed finds the article, which then replaces it.
+			coordinator.holdArticleCoverForLink()
 			if opensHiddenFeedsArticleInItsFeed && !SmartFeedsController.shared.isShown(smartFeed) {
 				coordinator.showWidgetArticleInItsFeed(articleID: articleID, accountID: nil)
 				return

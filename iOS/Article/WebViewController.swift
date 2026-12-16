@@ -19,8 +19,6 @@ import Images
 
 @MainActor protocol WebViewControllerDelegate: AnyObject {
 	func webViewController(_: WebViewController, articleExtractorButtonStateDidUpdate: ArticleExtractorButtonState)
-	/// Wireloom: a new web view, and so a new scroll view, is in place.
-	func webViewControllerDidInstallWebView(_: WebViewController)
 }
 
 final class WebViewController: UIViewController {
@@ -44,14 +42,6 @@ final class WebViewController: UIViewController {
 			}
 		}
 		return nil
-	}
-
-	/// Wireloom: the page’s scroll view, for the bars to observe (ArticleViewController.updateContentScrollView).
-	var scrollView: UIScrollView? {
-		guard isViewLoaded else {
-			return nil
-		}
-		return webView?.scrollView
 	}
 
 	private var webViewProcessDidTerminate = false
@@ -688,7 +678,6 @@ private extension WebViewController {
 		webView.navigationDelegate = self
 		webView.uiDelegate = self
 		webView.scrollView.delegate = self
-		delegate?.webViewControllerDidInstallWebView(self)
 
 		// Add handlers
 		webView.configuration.userContentController.add(WrapperScriptMessageHandler(self), name: MessageName.imageWasClicked)

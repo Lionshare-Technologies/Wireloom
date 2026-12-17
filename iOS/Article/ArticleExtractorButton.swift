@@ -48,22 +48,6 @@ final class ArticleExtractorButton: UIButton {
 		}
 	}
 
-	static let standardWidth: CGFloat = 44.0
-
-	private lazy var widthConstraint: NSLayoutConstraint = widthAnchor.constraint(equalToConstant: ArticleExtractorButton.standardWidth)
-
-	/// Wireloom: the button's width in its bar. The article's bottom bar widens it to match the bar's other buttons.
-	var barWidth: CGFloat {
-		get {
-			widthConstraint.constant
-		}
-		set {
-			if widthConstraint.constant != newValue {
-				widthConstraint.constant = newValue
-			}
-		}
-	}
-
 	override var accessibilityLabel: String? {
 		get {
 			switch buttonState {
@@ -92,23 +76,10 @@ final class ArticleExtractorButton: UIButton {
 		commonInit()
 	}
 
-	override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-
-		// Expand the hit area to cover the Liquid Glass lozenge gap.
-		// Extend to the left edge of the lozenge and to the midpoint
-		// between this button and its neighbor on the right,
-		// and extend to the top and bottom of the lozenge.
-		// Wireloom: a widened button already reaches its neighbours, so it only grows up and down.
-		let horizontalOutset: CGFloat = bounds.width > Self.standardWidth ? 0.0 : 20.0
-		let expandedBounds = bounds.insetBy(dx: -horizontalOutset, dy: -20)
-		return expandedBounds.contains(point)
-	}
-
 	private func commonInit() {
 		addSubview(activityIndicator)
+		// Wireloom: the article's bottom bar sizes the button, as one of its row of equal buttons.
 		NSLayoutConstraint.activate([
-			widthConstraint,
-			heightAnchor.constraint(equalToConstant: 44.0),
 			activityIndicator.centerXAnchor.constraint(equalTo: centerXAnchor),
 			activityIndicator.centerYAnchor.constraint(equalTo: centerYAnchor)
 		])

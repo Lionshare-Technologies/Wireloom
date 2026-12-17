@@ -350,10 +350,10 @@ final class WebViewController: UIViewController {
 		}
 	}
 
-	func showActivityDialog(popOverBarButtonItem: UIBarButtonItem? = nil) {
+	func showActivityDialog(popoverSourceItem: (any UIPopoverPresentationControllerSourceItem)? = nil) {
 		guard let url = article?.preferredURL else { return }
 		let activityViewController = UIActivityViewController(url: url, title: article?.title, applicationActivities: [FindInArticleActivity(), OpenInBrowserActivity()])
-		activityViewController.popoverPresentationController?.barButtonItem = popOverBarButtonItem
+		activityViewController.popoverPresentationController?.sourceItem = popoverSourceItem
 		present(activityViewController, animated: true)
 	}
 

@@ -33,6 +33,6 @@ extension ArticleViewController {
 			return
 		}
 		coverageGapPanelPresenter.coordinator = coordinator
-		coverageGapPanelPresenter.show(article: article, sourceRect: sourceRect, in: sourceView, barButtonItem: shownSummarizeBarButtonItem, in: self)
+		coverageGapPanelPresenter.show(article: article, sourceRect: sourceRect, in: sourceView, sourceItem: shownSummarizeButton, in: self)
 	}
 }

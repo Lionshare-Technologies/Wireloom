@@ -1,5 +1,14 @@
 # Wireloom release notes
 
+### 1.0.1 (draft, not released)
+
+Changed:
+
+- **iPad sheets.** Add Feed, Feed Lean Labels and Settings open at full height.
+- **iPad panels.** The AI Summary and Coverage Gap panels are easier to read on iPad.
+- **Lean, not Side.** The app says "lean" throughout for Left, Center and Right, where some places said "side": for example, Your Feeds by Lean, Headlines by Lean and the source picker's Lean filter.
+- **Coverage plot.** Outlet names no longer break in the middle of a word.
+
 ### 1.0 (draft, not released)
 
 The first version of Wireloom, a feed reader for Mac, iPhone and iPad built on NetNewsWire 7.4.

@@ -111,16 +111,14 @@ struct SidebarItemNode: Hashable, Sendable {
 	private(set) var isSearching: Bool = false
 	private var savedSearchArticles: ArticleArray?
 	private var savedSearchArticleIDs: Set<String>?
-	private var isRestoringState = false
-
-	/// Wireloom: the fetch that restoration waits for, from the moment it has started until restoration ends.
-	/// A newer fetch supersedes it, and its completion would never run, so restoration ends then too.
-	private var restorationFetchSerialNumber: Int?
 
 	/// Wireloom: the timeline’s feed and the article when their screens started to leave the stack, so a close clears
 	/// only what still belongs to the screen that closed (`timelineWasClosed`, `articleWasClosed`).
 	private var closingTimelineFeed: AnyObject?
 	private var closingArticle: Article?
+	/// What the reader last closed, so the arrow keys carry on from its row, which is no longer selected.
+	private var lastClosedArticle: Article?
+	private weak var lastClosedFeed: AnyObject?
 
 	/// `Bool` to track whether a refresh is scheduled.
 	private var isNavigationBarSubtitleRefreshScheduled: Bool = false
@@ -143,10 +141,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	private let treeControllerDelegate = SidebarTreeControllerDelegate()
 	private let treeController: TreeController
-
-	var stateRestorationActivity: NSUserActivity {
-		activityManager.stateRestorationActivity
-	}
 
 	var isNavigationDisabled = false
 
@@ -312,13 +306,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	var currentArticle: Article? {
 		didSet {
-			if role.writesSavedState { // Wireloom: only the Feeds role saves the selection
-				if let article = currentArticle {
-					AppDefaults.selectedArticle = ArticleSpecifier(article: article)
-				} else {
-					AppDefaults.selectedArticle = nil
-				}
-			}
 			if oldValue?.articleID != currentArticle?.articleID || oldValue?.accountID != currentArticle?.accountID {
 				storySourceArticle = nil // Wireloom: the article view shows the current article again
 			}
@@ -359,23 +346,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	var isTimelineUnreadAvailable: Bool {
 		return timelineUnreadCount > 0
-	}
-
-	var isNextUnreadAvailable: Bool {
-		// Wireloom: outside the Feeds role Next Unread stays in this list.
-		if !role.isFeeds {
-			if timelineUnreadCount == 1, let article = currentArticle, !article.status.read {
-				return false
-			}
-			return timelineUnreadCount > 0
-		}
-		// Return false when the only unread article is the selected article.
-		// With nothing selected — e.g. the collapsed timeline — this falls through to "is there any unread at all".
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5008>
-		if AccountManager.shared.unreadCount == 1, let article = currentArticle, !article.status.read {
-			return false
-		}
-		return AccountManager.shared.unreadCount > 0
 	}
 
 	var timelineUnreadCount: Int = 0 {
@@ -422,7 +392,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		self.mainTimelineViewController = timeline
 		self.articleViewController = article
 		navigationController.coordinator = self
-		navigationController.delegate = self
 		articleNavigationController.coordinator = self
 		configureArticleCover()
 		updateNavigationBarSubtitles(nil)
@@ -462,12 +431,13 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	func restoreWindowState(restoreSelection: Bool) {
-		Self.logger.debug("SceneCoordinator: restoreWindowState")
+	/// Wireloom: the Feeds tab’s list as it was left: expanded folders, the hide-read state and the read-feeds
+	/// filter, and the list built from them. Called once at launch. Nothing reopens the feed or article that
+	/// was showing: a launch starts every tab on its first screen.
+	func loadSavedFeedsListState() {
+		Self.logger.debug("SceneCoordinator: loadSavedFeedsListState")
 
 		let stateInfo = StateRestorationInfo()
-
-		isRestoringState = true
 
 		if AppDefaults.isFirstRun {
 			// Expand top-level items on first run.
@@ -487,64 +457,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		rebuildBackingStores(initialLoad: true)
 
 		// You can’t assign the Feeds Read Filter until we’ve built the backing stores at least once or there is nothing
-		// for state restoration to work with while we are waiting for the unread counts to initialize.
+		// for the filter to work with while we are waiting for the unread counts to initialize.
 		treeControllerDelegate.isReadFiltered = stateInfo.hideReadFeeds
-
-		guard restoreSelection else {
-			isRestoringState = false
-			return
-		}
-
-		restoreSelectedSidebarItemAndArticle(stateInfo)
-	}
-
-	/// Wireloom: the Feeds tab restores its selection the first time the tab is on screen,
-	/// after `restoreWindowState(restoreSelection: false)` at launch.
-	func restoreSelection(_ stateInfo: StateRestorationInfo) {
-		isRestoringState = true
-		restoreSelectedSidebarItemAndArticle(stateInfo)
-	}
-
-	private func restoreSelectedSidebarItemAndArticle(_ stateInfo: StateRestorationInfo) {
-		// Wireloom: Stories is its own tab, so with nothing saved, or a smart feed that is now hidden, the Feeds tab selects nothing.
-		guard let selectedSidebarItem = stateInfo.selectedSidebarItem,
-			  let sidebarItem = nodeFor(sidebarItemID: selectedSidebarItem)?.representedObject as? SidebarItem else {
-			NavigationLog.log("\(role.logName): restoration: no saved feed to select")
-			isRestoringState = false
-			return
-		}
-		NavigationLog.log("\(role.logName): restoration: selects the saved feed, timeline loaded \(mainTimelineViewController?.isViewLoaded ?? false)")
-		selectFeed(sidebarItem, animations: []) {
-			self.restoreSelectedArticle(stateInfo)
-		}
-		if isRestoringState {
-			// The feed’s fetch has started; restoration ends with it (`restoreSelectedArticle`), or when a newer
-			// fetch supersedes it (`cancelPendingAsyncFetches`), since its completion then never runs.
-			restorationFetchSerialNumber = fetchSerialNumber
-		}
-	}
-
-	private func restoreSelectedArticle(_ stateInfo: StateRestorationInfo) {
-		defer {
-			isRestoringState = false
-			restorationFetchSerialNumber = nil
-		}
-
-		guard let articleSpecifier = stateInfo.selectedArticle else {
-			return
-		}
-
-		let article = articles.article(matching: articleSpecifier) ??
-		AccountManager.shared.fetchArticle(accountID: articleSpecifier.accountID,
-										   articleID: articleSpecifier.articleID)
-
-		NavigationLog.log("\(role.logName): restoration: saved article found \(article != nil), article view loaded \(articleViewController?.isViewLoaded ?? false)")
-		if let article {
-			// Disable animation since this function runs only during state restoration on launch.
-			UIView.performWithoutAnimation {
-				selectArticle(article, isShowingExtractedArticle: stateInfo.isShowingExtractedArticle, articleWindowScrollY: stateInfo.articleWindowScrollY)
-			}
-		}
 	}
 
 	func handle(_ activity: NSUserActivity) {
@@ -589,11 +503,16 @@ struct SidebarItemNode: Hashable, Sendable {
 		handleReadArticle([UserInfoKey.articlePath: articlePathUserInfo])
 	}
 
-	/// Wireloom: shows the article of a source chosen in the article view’s Coverage section.
+	/// Wireloom: true in Stories and Coverage Gaps, where a source chosen for the article in the article
+	/// view is shown there in place. The article view has its source menu only then.
+	var showsCoverageSourcesInPlace: Bool {
+		SmartFeedsController.shared.isStoryFeed(timelineFeed)
+	}
+
+	/// Wireloom: shows the article of a source chosen in the article view’s Coverage section or source menu.
 	/// In Stories and Coverage Gaps only the article view changes: the timeline and its selected row stay as they are.
 	func showCoverageSource(_ sourceArticle: Article) {
-		let isStoryList = SmartFeedsController.shared.isStoryFeed(timelineFeed)
-		switch StorySourceChoice.choice(isStoryList: isStoryList, rowArticle: currentArticle, sourceArticle: sourceArticle) {
+		switch StorySourceChoice.choice(isStoryList: showsCoverageSourcesInPlace, rowArticle: currentArticle, sourceArticle: sourceArticle) {
 		case .goToArticle:
 			showArticle(withPath: sourceArticle.pathUserInfo)
 		case .showRowArticle:
@@ -644,12 +563,12 @@ struct SidebarItemNode: Hashable, Sendable {
 	// MARK: Coverage Gaps (Wireloom)
 
 	/// True when the article in the article view is shown from the Coverage Gaps list: it then
-	/// starts with the gap card (Coverage Gaps design 8.1). Search results are another list.
+	/// shows a closed gap too in its Coverage section (Coverage Gaps design 8.1). Search results are another list.
 	var isArticleShownFromCoverageGaps: Bool {
 		!isSearching && SmartFeedsController.shared.isCoverageGapsFeed(timelineFeed)
 	}
 
-	/// Show Coverage Gap from the article’s Coverage section or gap card: the panel, anchored
+	/// Show Details in the article’s Coverage section: the panel, anchored
 	/// to `sourceRect` in `sourceView` when the page gave the link’s rectangle.
 	func showCoverageGapForCurrentArticle(from sourceRect: CGRect?, in sourceView: UIView?) {
 		articleViewController?.showCoverageGap(from: sourceRect, in: sourceView)
@@ -1428,7 +1347,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		// Compared by identity: the same feed just makes sure its timeline is showing.
 		guard sidebarItem.map({ $0 as AnyObject }) !== timelineFeed.map({ $0 as AnyObject }) else {
 			if sidebarItem != nil {
-				showTimeline(animated: !isRestoringState)
+				showTimeline(animated: true)
 			}
 			completion?()
 			return
@@ -1440,13 +1359,10 @@ struct SidebarItemNode: Hashable, Sendable {
 
 		if let sidebarItem {
 			activityManager.selecting(sidebarItem: sidebarItem)
-			showTimeline(animated: !isRestoringState)
+			showTimeline(animated: true)
 			setTimelineFeed(sidebarItem, animated: false) {
 				if self.isReadFeedsFiltered {
 					self.rebuildBackingStores()
-				}
-				if self.role.writesSavedState {
-					AppDefaults.selectedSidebarItem = sidebarItem.sidebarItemID
 				}
 				completion?()
 			}
@@ -1457,9 +1373,6 @@ struct SidebarItemNode: Hashable, Sendable {
 				}
 				self.activityManager.invalidateSelecting()
 				self.popToRoot()
-				if self.role.writesSavedState {
-					AppDefaults.selectedSidebarItem = nil
-				}
 				completion?()
 			}
 		}
@@ -1472,6 +1385,11 @@ struct SidebarItemNode: Hashable, Sendable {
 		if handOffToFeeds({ $0.selectPrevFeed() }) {
 			return
 		}
+		if isFeedsListOnTop {
+			// Wireloom: on the feeds list the keyboard moves its selection; Right Arrow or Return opens it.
+			moveFeedsListSelection(by: -1)
+			return
+		}
 		if let sidebarItem = prevFeedsListItem {
 			selectFeed(sidebarItem, animations: [.navigation, .scroll])
 		}
@@ -1479,6 +1397,10 @@ struct SidebarItemNode: Hashable, Sendable {
 
 	func selectNextFeed() {
 		if handOffToFeeds({ $0.selectNextFeed() }) {
+			return
+		}
+		if isFeedsListOnTop {
+			moveFeedsListSelection(by: 1)
 			return
 		}
 		if let sidebarItem = nextFeedsListItem {
@@ -1503,8 +1425,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		selectSmartFeed(SmartFeedsController.shared.storiesFeed, completion: completion)
 	}
 
-	/// Wireloom: a row of the Feeds group in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
-	/// once the Feeds tab is on screen. A smart feed or folder is selected as a tap in the feeds list selects
+	/// Wireloom: a row of the feeds sections in the iPad tab sidebar (`FeedsSidebarGroup`), sent by the router
+	/// once the Feeds tab is selected. A smart feed or folder is selected as a tap in the feeds list selects
 	/// it, so its timeline is pushed over the feeds list; an account, which has no timeline on iOS, pops to
 	/// the feeds list and is expanded and scrolled to.
 	func openFromTabSidebar(_ target: FeedsSidebarTarget) {
@@ -1567,7 +1489,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
-	func selectArticle(_ article: Article?, animations: Animations = [], markingRead: Bool = true, changingColumns: Bool = true, isShowingExtractedArticle: Bool? = nil, articleWindowScrollY: Int? = nil) {
+	func selectArticle(_ article: Article?, animations: Animations = [], markingRead: Bool = true, changingColumns: Bool = true) {
 		guard article != currentArticle || isReselectingHiddenArticle(article) else {
 			showCurrentArticleInArticleView() // Wireloom: selecting the same row again while another source is shown
 			if article != nil && !wantsArticleCover {
@@ -1596,7 +1518,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			return
 		}
 
-		showArticle(animated: !isRestoringState)
+		showArticle(animated: true)
 
 		// Mark article as read before navigating to it, so the read status does not flash unread/read on display
 		// Wireloom: in Stories and Coverage Gaps opening a row marks every source’s article in its story, as Mark All as Read does.
@@ -1606,9 +1528,6 @@ struct SidebarItemNode: Hashable, Sendable {
 
 		mainTimelineViewController?.updateArticleSelection(animations: animations)
 		articleViewController?.article = article
-		if let isShowingExtractedArticle = isShowingExtractedArticle, let articleWindowScrollY = articleWindowScrollY {
-			articleViewController?.restoreScrollPosition = (isShowingExtractedArticle, articleWindowScrollY)
-		}
 	}
 
 	/// Selecting the current article while the article view isn’t showing should show it again.
@@ -1632,7 +1551,6 @@ struct SidebarItemNode: Hashable, Sendable {
 		Feed: \(article.feed?.nameForDisplay ?? "(unknown)")
 		Timeline: \(timelineFeed?.nameForDisplay ?? "(none)")
 		Article cover wanted: \(wantsArticleCover)
-		isRestoringState: \(isRestoringState)
 		isNavigationDisabled: \(isNavigationDisabled)
 		Navigation stack depth: \(navigationStackDepth)
 		Selected item count: \(selectedItemCount)
@@ -1712,12 +1630,21 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func selectPrevArticle() {
+		if !wantsArticleCover {
+			// Wireloom: in the list the keyboard moves its selection; Right Arrow or Return opens the article.
+			moveTimelineSelection(by: -1)
+			return
+		}
 		if let article = prevArticle {
 			selectArticle(article, animations: [.navigation, .scroll])
 		}
 	}
 
 	func selectNextArticle() {
+		if !wantsArticleCover {
+			moveTimelineSelection(by: 1)
+			return
+		}
 		if let article = nextArticle {
 			selectArticle(article, animations: [.navigation, .scroll])
 		}
@@ -2183,56 +2110,14 @@ struct SidebarItemNode: Hashable, Sendable {
 		guard let listView else {
 			return
 		}
-		NavigationLog.log("\(role.logName): reselected at depth 1, scrolls to the top")
 		let topOffset = CGPoint(x: listView.contentOffset.x, y: -listView.adjustedContentInset.top)
 		listView.setContentOffset(topOffset, animated: true)
 	}
 
-	/// Keyboard: back to the feeds list (Feeds tab only), then focus it.
-	func navigateToFeeds() {
-		// Wireloom: outside the Feeds tab the timeline is the first screen, already on the left.
-		guard role.isFeeds, !isNavigationDisabled else {
-			return
-		}
-		popToRoot()
-		focusWhenTransitionCompletes { [weak self] in
-			self?.mainFeedCollectionViewController?.focus()
-		}
-	}
-
-	/// Keyboard: the timeline, then focus it.
-	func navigateToTimeline() {
-		guard !isNavigationDisabled else {
-			return
-		}
-		showTimeline(animated: true)
-		focusWhenTransitionCompletes { [weak self] in
-			self?.mainTimelineViewController?.focus()
-		}
-	}
-
-	func navigateToDetail() {
-		// If nothing is selected, open the first article so right-arrow reveals the article.
-		// selectArticle pushes the article itself.
-		if currentArticle == nil {
-			guard articles.count > 0 else {
-				return
-			}
-			selectArticle(articles[0])
-		}
-		guard !isNavigationDisabled else {
-			return
-		}
-		showArticle(animated: true)
-		focusWhenTransitionCompletes { [weak self] in
-			self?.articleViewController?.focus()
-		}
-	}
-
 	// Widget deep links have no account ID, so a nil accountID matches any account.
-	func selectArticleInCurrentFeed(_ articleID: String, accountID: String?, isShowingExtractedArticle: Bool? = nil, articleWindowScrollY: Int? = nil) {
+	func selectArticleInCurrentFeed(_ articleID: String, accountID: String?) {
 		if let article = self.articles.first(where: { $0.articleID == articleID && (accountID == nil || $0.accountID == accountID) }) {
-			self.selectArticle(article, isShowingExtractedArticle: isShowingExtractedArticle, articleWindowScrollY: articleWindowScrollY)
+			self.selectArticle(article)
 		}
 	}
 
@@ -2268,6 +2153,123 @@ struct SidebarItemNode: Hashable, Sendable {
 
 }
 
+// MARK: Keyboard (Wireloom)
+
+/// A hardware keyboard on iPhone and iPad (Technotes/iOSNavigation.md, "Keyboard"). In a list, Up and Down Arrow
+/// move the list’s selection without opening it, and Right Arrow and Return open the selected row: the feeds list
+/// pushes the feed’s articles, an article list presents the article cover. In a feed’s articles in the Feeds tab,
+/// Left Arrow goes back to the feeds list. In the cover, Left Arrow and Escape close it (`closeArticle()`).
+/// Each command is offered only where it does something (`canNavigateTo…`, ListKeyboardValidation.swift), and
+/// focus goes to the screen then on top.
+extension SceneCoordinator {
+
+	/// Left Arrow in a timeline: only a feed’s articles in the Feeds tab have a screen to go back to.
+	var canNavigateToFeeds: Bool {
+		role.isFeeds && !isNavigationDisabled && wantsInStack(mainTimelineViewController) && !wantsArticleCover
+	}
+
+	/// Right Arrow, Return and Tab in the feeds list: it is on top and has rows.
+	var canNavigateToTimeline: Bool {
+		!isNavigationDisabled && isFeedsListOnTop && !feedsListNodes.isEmpty
+	}
+
+	/// Right Arrow and Return in a timeline: it has articles.
+	var canNavigateToDetail: Bool {
+		!isNavigationDisabled && !articles.isEmpty
+	}
+
+	/// Left Arrow in a feed’s articles: back to the feeds list, then focus it.
+	func navigateToFeeds() {
+		guard canNavigateToFeeds else {
+			return
+		}
+		popToRoot()
+		focusWhenTransitionCompletes { [weak self] in
+			self?.mainFeedCollectionViewController?.focus()
+		}
+	}
+
+	/// Right Arrow, Return and Tab in the feeds list: pushes the selected row’s articles (the first row’s when none
+	/// is selected), then focuses them.
+	func navigateToTimeline() {
+		guard canNavigateToTimeline, let mainFeedCollectionViewController, mainFeedCollectionViewController.isViewLoaded else {
+			return
+		}
+		let collectionView = mainFeedCollectionViewController.collectionView
+		let indexPath = collectionView?.indexPathsForSelectedItems?.first ?? feedsListNodes.first.flatMap { indexPathFor($0) }
+		guard let indexPath, let sidebarItem = nodeFor(indexPath)?.representedObject as? SidebarItem else {
+			return
+		}
+		selectFeed(sidebarItem, animations: [.navigation, .scroll])
+		focusWhenTransitionCompletes { [weak self] in
+			self?.mainTimelineViewController?.focus()
+		}
+	}
+
+	/// Right Arrow and Return in a timeline: presents the cover with the selected row’s article (the current
+	/// article’s, else the first row’s, when none is selected). The cover focuses the article when it appears.
+	func navigateToDetail() {
+		guard canNavigateToDetail else {
+			return
+		}
+		let selectedRow = mainTimelineViewController?.collectionView?.indexPathsForSelectedItems?.first?.item
+		let row = selectedRow.flatMap { $0 < articles.count ? $0 : nil } ?? currentArticleRow ?? 0
+		selectArticle(articles[row], animations: [.scroll, .select, .navigation])
+	}
+}
+
+private extension SceneCoordinator {
+
+	/// The Feeds tab with its feeds list on top: no feed’s articles pushed or about to be.
+	var isFeedsListOnTop: Bool {
+		role.isFeeds && !wantsInStack(mainTimelineViewController)
+	}
+
+	/// Up and Down Arrow on the feeds list: the row above or below the selected one, or the first or last row
+	/// when none is selected. Only the list’s selection moves.
+	func moveFeedsListSelection(by offset: Int) {
+		guard let mainFeedCollectionViewController, mainFeedCollectionViewController.isViewLoaded, let collectionView = mainFeedCollectionViewController.collectionView else {
+			return
+		}
+		let nodes = feedsListNodes
+		guard !nodes.isEmpty else {
+			return
+		}
+		let selectedIndex = collectionView.indexPathsForSelectedItems?.first.flatMap { nodeFor($0) }.flatMap { selectedNode in
+			nodes.firstIndex { $0 === selectedNode }
+		}
+		let index: Int
+		if let selectedIndex {
+			index = min(max(selectedIndex + offset, 0), nodes.count - 1)
+		} else if let lastClosedFeed, let closedIndex = nodes.firstIndex(where: { $0.representedObject === lastClosedFeed }) {
+			index = min(max(closedIndex + offset, 0), nodes.count - 1)
+		} else {
+			index = offset > 0 ? 0 : nodes.count - 1
+		}
+		guard let indexPath = indexPathFor(nodes[index]) else {
+			return
+		}
+		collectionView.selectItemAndScrollIfNotVisible(at: indexPath, animations: [.scroll])
+	}
+
+	/// Up and Down Arrow in a timeline while its article cover is down: the row above or below the selected one,
+	/// or the first or last row when none is selected. Only the list’s selection moves; nothing is marked read.
+	func moveTimelineSelection(by offset: Int) {
+		guard let mainTimelineViewController, mainTimelineViewController.isViewLoaded, let collectionView = mainTimelineViewController.collectionView, !articles.isEmpty else {
+			return
+		}
+		let row: Int
+		if let selectedRow = collectionView.indexPathsForSelectedItems?.first?.item {
+			row = min(max(selectedRow + offset, 0), articles.count - 1)
+		} else if let lastClosedArticle, let closedRow = articles.firstIndex(where: { $0.articleID == lastClosedArticle.articleID && $0.accountID == lastClosedArticle.accountID }) {
+			row = min(max(closedRow + offset, 0), articles.count - 1)
+		} else {
+			row = offset > 0 ? 0 : articles.count - 1
+		}
+		collectionView.selectItemAndScrollIfNotVisible(at: IndexPath(item: row, section: 0), animations: [.scroll])
+	}
+}
+
 // MARK: Closing Screens (Wireloom)
 
 extension SceneCoordinator {
@@ -2281,11 +2283,11 @@ extension SceneCoordinator {
 		let isWanted = wantsInStack(mainTimelineViewController)
 		let isSameFeed = closingTimelineFeed === timelineFeed.map({ $0 as AnyObject })
 		closingTimelineFeed = nil
-		NavigationLog.log("\(role.logName): timeline closed, still wanted \(isWanted), same feed \(isSameFeed)")
 		guard role.isFeeds, !isWanted, isSameFeed else {
 			return
 		}
 		activityManager.invalidateCurrentActivities()
+		lastClosedFeed = timelineFeed.map { $0 as AnyObject }
 		selectFeed(nil, animations: [.scroll, .select, .navigation])
 	}
 
@@ -2299,9 +2301,7 @@ extension SceneCoordinator {
 		defer {
 			closingArticle = nil
 		}
-		let isWanted = wantsArticleCover
-		NavigationLog.log("\(role.logName): article closed, still wanted \(isWanted)")
-		guard !isWanted else {
+		guard !wantsArticleCover else {
 			return
 		}
 		if role.isFeeds && !navigationController.viewControllers.contains(where: { $0 === mainTimelineViewController }) {
@@ -2314,6 +2314,7 @@ extension SceneCoordinator {
 		guard isSameArticle else {
 			return
 		}
+		lastClosedArticle = closingArticle ?? currentArticle
 		currentArticle = nil
 		mainTimelineViewController?.updateArticleSelection(animations: [.scroll, .select, .navigation])
 		activityManager.invalidateReading()
@@ -2341,33 +2342,18 @@ extension SceneCoordinator {
 	}
 
 	/// The close button, Escape and the left arrow key: the article cover goes, and the list under it shows.
-	func closeArticle(by how: String) {
+	func closeArticle() {
 		guard !isNavigationDisabled else {
 			return
 		}
 		// The reader’s close wins over a link holding the cover.
 		endArticleCoverHold()
-		popToTimeline(how)
+		popToTimeline()
 	}
 
 	/// The timeline’s Mark All as Read button, for the keyboard command’s confirmation to point at.
 	var timelineMarkAllAsReadButton: UIBarButtonItem? {
 		mainTimelineViewController?.markAllAsReadButton
-	}
-}
-
-// MARK: UINavigationControllerDelegate
-
-/// Wireloom: logged only, to confirm that the calls arrive with a navigation controller directly in a tab.
-/// Nothing depends on them: closing a screen is handled from its own `viewDidDisappear`.
-extension SceneCoordinator: UINavigationControllerDelegate {
-
-	func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-		NavigationLog.log("\(role.logName): willShow \(type(of: viewController)), depth \(navigationController.viewControllers.count), animated \(animated)")
-	}
-
-	func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
-		NavigationLog.log("\(role.logName): didShow \(type(of: viewController)), depth \(navigationController.viewControllers.count)")
 	}
 }
 
@@ -2419,7 +2405,7 @@ extension SceneCoordinator {
 
 	/// In a Stories, Coverage Gaps or Search tab, commands about feeds and folders go to the Feeds tab:
 	/// the router selects it, then runs `action` on its coordinator. True when handed off.
-	private func handOffToFeeds(_ action: @escaping (SceneCoordinator) -> Void) -> Bool {
+	private func handOffToFeeds(_ action: @escaping @MainActor (SceneCoordinator) -> Void) -> Bool {
 		guard !role.isFeeds, let router else {
 			return false
 		}
@@ -2440,16 +2426,14 @@ extension SceneCoordinator {
 	/// has ended. While the article cover is up, that is the cover, or what it presented.
 	/// `isStillWanted`, when given, is asked at the moment of presenting, after any wait.
 	func present(_ viewController: UIViewController, animated: Bool = true, isStillWanted: (@MainActor () -> Bool)? = nil) {
-		withFrontmostController { [weak self] presenter in
+		withFrontmostController { presenter in
 			if let isStillWanted, !isStillWanted() {
 				return
 			}
 			// Never present a controller twice: UIKit raises an exception.
 			guard viewController.presentingViewController == nil else {
-				NavigationLog.log("\(self?.role.logName ?? "?"): \(type(of: viewController)) already presented")
 				return
 			}
-			NavigationLog.log("\(self?.role.logName ?? "?"): present \(type(of: viewController)) from \(type(of: presenter))")
 			presenter.present(viewController, animated: animated)
 		}
 	}
@@ -2457,7 +2441,6 @@ extension SceneCoordinator {
 	/// Settings, with its Done button, as a sheet. What Settings hands off to is presented from the same presenter.
 	private func presentSettings(opensStories: Bool) {
 		withFrontmostController { [weak self] presenter in
-			NavigationLog.log("\(self?.role.logName ?? "?"): present Settings from \(type(of: presenter))")
 			let settingsView = SettingsView(presentingParentController: presenter, coordinator: self, opensStories: opensStories)
 			let hostingController = UIHostingController(rootView: settingsView)
 			hostingController.modalPresentationStyle = .formSheet
@@ -2925,8 +2908,7 @@ private extension SceneCoordinator {
 		// Update currentArticle to the new instance if it’s still in the timeline.
 		// If the article is no longer in the timeline, keep showing it anyway -
 		// don’t blank the user’s screen just because the article filtered out.
-		// Skip during state restoration so the restored article stays open.
-		if !isRestoringState, let newArticle = sortedArticles.first(where: isCurrentArticle), newArticle !== currentArticle {
+		if let newArticle = sortedArticles.first(where: isCurrentArticle), newArticle !== currentArticle {
 			currentArticle = newArticle
 		}
 
@@ -2982,12 +2964,6 @@ private extension SceneCoordinator {
 	func cancelPendingAsyncFetches() {
 		fetchSerialNumber += 1
 		fetchRequestQueue.cancelAllRequests()
-		if let restorationFetchSerialNumber, fetchSerialNumber > restorationFetchSerialNumber {
-			// Wireloom: the fetch restoration waited for is superseded, so restoration ends here.
-			NavigationLog.log("\(role.logName): restoration ended by a newer fetch")
-			self.restorationFetchSerialNumber = nil
-			isRestoringState = false
-		}
 	}
 
 	func fetchAndReplaceArticlesAsync(animated: Bool, emptyFirst: Bool = true, keepingCurrentArticle: Bool = false, completion: @escaping () -> Void) {
@@ -3140,9 +3116,6 @@ private extension SceneCoordinator {
 			return
 		}
 
-		// A deep link supersedes any in-flight state restoration.
-		isRestoringState = false
-
 		// Wireloom: an open article cover stays up while the link finds its article, which then replaces it.
 		holdArticleCoverForLink()
 
@@ -3179,9 +3152,6 @@ private extension SceneCoordinator {
 			return false
 		}
 
-		// A handoff or deep link opens the article at the top — the persisted scroll
-		// position belongs to launch state restoration, not to this article.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5243>
 		switch sidebarItemID {
 
 		case .smartFeed, .folder:

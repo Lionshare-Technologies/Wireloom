@@ -602,7 +602,7 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	// MARK: Coverage Gaps (Wireloom)
 
 	/// True when the article in the article pane is shown from the Coverage Gaps list: it then
-	/// starts with the gap card (Coverage Gaps design 8.1).
+	/// shows a closed gap too in its Coverage section (Coverage Gaps design 8.1).
 	var isArticleShownFromCoverageGaps: Bool {
 		currentTimelineViewController?.isCoverageGapsList ?? false
 	}

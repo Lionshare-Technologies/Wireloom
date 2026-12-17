@@ -29,7 +29,9 @@ final class ArticleIconSchemeHandler: NSObject, WKURLSchemeHandler {
 			return
 		}
 		let articleID = components.path
-		guard let iconImage = coordinator.articleFor(articleID)?.articleViewIconImage() else {
+		// Wireloom: the icon of a source in the Coverage section is found by its feed, not by an article.
+		let isSourceIcon = ArticleCoverageSection.isSourceIconURL(url)
+		guard let iconImage = isSourceIcon ? ArticleCoverageSection.sourceIconImage(forIconURL: url) : coordinator.articleFor(articleID)?.articleViewIconImage() else {
 			urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
 			return
 		}

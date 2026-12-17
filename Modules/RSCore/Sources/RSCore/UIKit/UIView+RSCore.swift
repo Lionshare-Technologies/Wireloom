@@ -36,12 +36,6 @@ extension UIView {
 		}
 		return nil
 	}
-
-	/// True when this view’s split view controller is showing multiple columns —
-	/// iPad and large iPhones in landscape.
-	public var isInExpandedSplitView: Bool {
-		enclosingViewController?.splitViewController?.isCollapsed == false
-	}
 }
 
 #endif

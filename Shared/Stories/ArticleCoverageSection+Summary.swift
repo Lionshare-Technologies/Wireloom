@@ -2,11 +2,12 @@
 //  ArticleCoverageSection+Summary.swift
 //  Wireloom
 //
-//  The one AI summary link in the article Coverage section, as its first
-//  line: "Summarize Story" when no story summary is stored, "Show Story
-//  Summary" when one is (design 3.3). It opens the native AI Summary panel
-//  on Story. The line is absent when summaries are Disabled. The summary
-//  itself is never drawn in the web view.
+//  The buttons under the Coverage section's plot: Show Details for a story
+//  with a coverage gap, and the one AI summary button, "Summarize Story" when
+//  no story summary is stored and "Show Story Summary" when one is (design
+//  3.3). The summary button opens the native AI Summary panel on Story, and
+//  is absent when summaries are Disabled. The summary itself is never drawn
+//  in the web view.
 //
 
 import Foundation
@@ -15,7 +16,7 @@ import StoryKit
 
 extension ArticleCoverageSection {
 
-	/// The Coverage section's summary link.
+	/// The Coverage section's summary button.
 	struct SummaryLink: Hashable, Sendable {
 		let title: String
 		let link: String
@@ -30,12 +31,12 @@ extension ArticleCoverageSection {
 		"\(linkScheme)://\(summarizeLinkHost)"
 	}
 
-	/// True when `url` is the Coverage section's summary link.
+	/// True when `url` is the Coverage section's summary button.
 	static func isSummarizeLink(_ url: URL) -> Bool {
 		isCoverageLink(url) && url.host()?.lowercased() == summarizeLinkHost
 	}
 
-	/// The summary link for a story's Coverage section. Nil when summaries
+	/// The summary button for a story's Coverage section. Nil when summaries
 	/// are Disabled. Reads only the local database; never starts a request.
 	static func summaryLink(for story: Story) -> SummaryLink? {
 		let controller = StorySummaryController.shared
@@ -49,17 +50,26 @@ extension ArticleCoverageSection {
 
 	// MARK: - HTML
 
-	static func summaryLinkHTML(for summaryLink: SummaryLink) -> String {
-		let href = summaryLink.link.escapingSpecialXMLCharacters
-		let title = summaryLink.title.escapingSpecialXMLCharacters
-		return "<p class=\"wl-ai-link\"><a href=\"\(href)\">\(title)</a></p>"
+	/// The row of buttons, or an empty string when there is none. Show Details comes first and
+	/// is the tinted one; the summary button is tinted when it stands alone.
+	static func buttonsHTML(summaryLink: SummaryLink?, showsGapDetails: Bool) -> String {
+		var buttons = [String]()
+		if showsGapDetails {
+			buttons.append("<a id=\"\(gapDetailsElementID)\" class=\"wl-button\" href=\"\(gapLink.escapingSpecialXMLCharacters)\">\(detailsGlyph)<span>\(CoverageGapStrings.showDetailsTitle.escapingSpecialXMLCharacters)</span></a>")
+		}
+		if let summaryLink {
+			let buttonClass = showsGapDetails ? "wl-button wl-button-plain" : "wl-button"
+			buttons.append("<a class=\"\(buttonClass)\" href=\"\(summaryLink.link.escapingSpecialXMLCharacters)\">\(summaryGlyph)<span>\(summaryLink.title.escapingSpecialXMLCharacters)</span></a>")
+		}
+		guard !buttons.isEmpty else {
+			return ""
+		}
+		return "<p class=\"wl-buttons\">" + buttons.joined(separator: " ") + "</p>"
 	}
 
-	// MARK: - CSS
+	/// A half-filled circle, for Show Details.
+	private static let detailsGlyph = "<svg class=\"wl-glyph\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M12 3.5a8.5 8.5 0 0 0 0 17z\" fill=\"currentColor\"/></svg>"
 
-	/// Added to the section's CSS. `#coverage` stands for the section's ID.
-	/// The link itself keeps the theme's own link style.
-	static let summaryLayoutCSS = """
-	#coverage .wl-ai-link { margin: 0 0 0.75em 0; padding: 0; }
-	"""
+	/// Two sparkles, for the summary button.
+	private static let summaryGlyph = "<svg class=\"wl-glyph\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M10 3l2 6.2L18 11l-6 1.8L10 19l-2-6.2L2 11l6-1.8zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z\" fill=\"currentColor\"/></svg>"
 }

@@ -92,6 +92,45 @@ document.addEventListener("error", event => {
 	}
 }, true);
 
+// Wireloom: the Coverage section (ArticleCoverageSection). Both listeners are on the
+// document, so they keep working when the app replaces the section in a loaded page.
+
+// A source's icon covers its letter only once the icon has loaded, so a source with
+// no icon keeps its letter. Capturing, since load events don't bubble.
+document.addEventListener("load", event => {
+	const element = event.target;
+	if (element instanceof HTMLImageElement && element.classList.contains("wl-icon") && element.parentElement) {
+		element.parentElement.classList.add("wl-has-icon");
+	}
+}, true);
+
+// Shows the sources of one side, or of every side for "all". The style sheet does the
+// showing, from the section's data-wl-filter. A side the section has no button for is ignored.
+function wlSetCoverageFilter(section, filter) {
+	const buttons = Array.from(section.querySelectorAll("button[data-wl-filter]"));
+	if (!buttons.some(button => button.getAttribute("data-wl-filter") === filter)) {
+		return;
+	}
+	section.setAttribute("data-wl-filter", filter);
+	for (const button of buttons) {
+		button.setAttribute("aria-pressed", button.getAttribute("data-wl-filter") === filter ? "true" : "false");
+	}
+}
+
+document.addEventListener("click", event => {
+	if (!(event.target instanceof Element)) {
+		return;
+	}
+	const button = event.target.closest("#wireloomCoverage button[data-wl-filter]");
+	if (!button) {
+		return;
+	}
+	const section = button.closest("#wireloomCoverage");
+	if (section) {
+		wlSetCoverageFilter(section, button.getAttribute("data-wl-filter"));
+	}
+});
+
 // Convert all Feedbin proxy images to be used as src, otherwise change image locations to be absolute if not already
 function convertImgSrc() {
 	document.querySelectorAll("img").forEach(element => {

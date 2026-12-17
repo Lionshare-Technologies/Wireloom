@@ -47,10 +47,11 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		didSet {
 			if isNextUnreadButtonFocused != oldValue {
 				updateVisibleNextUnreadFooters()
-				updateVisibleCellConfigurations()
 			}
 		}
 	}
+	/// Wireloom: the width the rows' column was last laid out for (ListColumnLayout).
+	private var columnLayoutWidth: CGFloat = 0
 	/// The article whose row was just swiped to change its status.
 	private var swipedArticleID: String?
 	private lazy var feedTapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(showFeedInspector(_:)))
@@ -170,23 +171,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		true
 	}
 
-	/// The selected row is accent-colored only while the timeline has keyboard focus — first responder, without the Next button focused.
-	var showsActiveSelection: Bool {
-		isFirstResponder && !isNextUnreadButtonFocused
-	}
-
-	@discardableResult override func becomeFirstResponder() -> Bool {
-		let didBecomeFirstResponder = super.becomeFirstResponder()
-		updateVisibleCellConfigurations()
-		return didBecomeFirstResponder
-	}
-
-	@discardableResult override func resignFirstResponder() -> Bool {
-		let didResignFirstResponder = super.resignFirstResponder()
-		updateVisibleCellConfigurations()
-		return didResignFirstResponder
-	}
-
 	// MARK: Private Constants
 	private let searchController = UISearchController(searchResultsController: nil)
 	private let keyboardManager = KeyboardManager(type: .timeline)
@@ -257,6 +241,12 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
 		if let collectionView {
+			// Wireloom: the rows' column depends on the list's width (rotation, window resizing, the tab sidebar).
+			let layoutWidth = ListColumnLayout.layoutWidth(of: collectionView)
+			if layoutWidth != columnLayoutWidth {
+				columnLayoutWidth = layoutWidth
+				collectionView.collectionViewLayout.invalidateLayout()
+			}
 			coverageGapsTipPresenter.layout(in: collectionView)
 		}
 	}
@@ -555,12 +545,20 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 			return
 		}
 		// Down Arrow from the last article moves on to the Next button, when it’s showing.
-		if coordinator.currentArticle != nil, !coordinator.isNextArticleAvailable, nextSidebarItemWithUnreadArticles != nil {
+		if isLastRowSelected, nextSidebarItemWithUnreadArticles != nil {
 			isNextUnreadButtonFocused = true
 			scrollNextUnreadButtonToVisible()
 			return
 		}
 		coordinator.selectNextArticle()
+	}
+
+	/// True when the selected row is the last one in the timeline.
+	private var isLastRowSelected: Bool {
+		guard let collectionView, let selectedIndexPath = collectionView.indexPathsForSelectedItems?.first else {
+			return false
+		}
+		return selectedIndexPath.item == collectionView.numberOfItems(inSection: selectedIndexPath.section) - 1
 	}
 
 	@objc func activateNextUnreadButton(_ sender: Any?) {
@@ -824,15 +822,6 @@ extension MainTimelineViewController: UICollectionViewDelegate {
 // MARK: Private API
 private extension MainTimelineViewController {
 
-	func updateVisibleCellConfigurations() {
-		guard isViewLoaded, let collectionView else {
-			return
-		}
-		for cell in collectionView.visibleCells {
-			cell.setNeedsUpdateConfiguration()
-		}
-	}
-
 	func addNotificationObservers() {
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(statusesDidChange(_:)), name: .StatusesDidChange, object: nil)
@@ -1064,6 +1053,9 @@ private extension MainTimelineViewController {
 				// The section’s inset doesn’t apply to the footer, so it gets its own, to keep it out from under the sidebar.
 				boundarySupplementaryItem.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: leadingInset, bottom: 0, trailing: 0)
 			}
+
+			// Wireloom: on a wide window the rows and the footer sit in a centred column.
+			ListColumnLayout.apply(to: section, layoutEnvironment: layoutEnvironment)
 
 			return section
 		}

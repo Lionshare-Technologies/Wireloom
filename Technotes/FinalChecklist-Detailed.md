@@ -94,7 +94,7 @@ The reader view now downloads the article's page itself and finds the article on
 2. **Menu and keyboard.** Long-press in the article: "Show Reader View" is in the menu and works. On an iPad with a keyboard, Shift-Command-R toggles it.
 3. **The failing and paywalled articles** from Mac steps 4 and 5: the button shows the failed state and the feed's version stays.
 4. **Always use reader view.** Long-press a feed > Get Info: "Always Use Reader View" is enabled (it was dimmed before). Turn it on, go back and open its articles: each opens in reader view. Turn it off again.
-5. **Relaunch.** With a reader view showing, send the app to the background, stop it from Xcode and run it again: the article comes back in reader view.
+5. **Relaunch.** No longer applies on iOS: a launch opens no article (`iOSNavigation.md`, Launch).
 6. **About.** Settings > About: the Readability line, with a link, under the NetNewsWire line.
 
 ## 3d. Stories list (branch `finish/stories-list`)

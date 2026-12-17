@@ -136,6 +136,26 @@ extension Notification.Name {
 		AppDefaults.grayscaleIcons ? iconImage.grayscaleIconImage : iconImage
 	}
 
+	/// Wireloom: the feed’s own icon (feed icon, home page icon or favicon), or nil when it has none.
+	/// Never the generated favicon, so the article view’s Coverage section can show the source’s letter instead.
+	/// Not affected by `AppDefaults.grayscaleIcons`.
+	func foundIconImage(for feed: Feed) -> IconImage? {
+		if Self.isNetNewsWireBrandedFeed(feed) {
+			return IconImage.nnwFeedIcon
+		}
+		let feedID = feed.sidebarItemID
+		if let iconImage = feedIcon(for: feed).iconImage {
+			if let feedID {
+				lastFoundFeedIconImages[feedID] = iconImage
+			}
+			return iconImage
+		}
+		if let feedID {
+			return lastFoundFeedIconImages[feedID]
+		}
+		return nil
+	}
+
 	func emptyCache() {
 		smartFeedIconImageCache.removeAll()
 		lastFoundFeedIconImages.removeAll()

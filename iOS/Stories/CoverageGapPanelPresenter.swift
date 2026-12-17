@@ -29,9 +29,9 @@ import StoryKit
 	}
 
 	/// Shows the panel for `article`. In regular width it is a popover from
-	/// `sourceRect` in `sourceView` or, without one, from `barButtonItem`;
+	/// `sourceRect` in `sourceView` or, without one, from `sourceItem`;
 	/// otherwise a sheet. When it is already showing, it moves to the article.
-	func show(article: Article, sourceRect: CGRect?, in sourceView: UIView?, barButtonItem: UIBarButtonItem?, in viewController: UIViewController) {
+	func show(article: Article, sourceRect: CGRect?, in sourceView: UIView?, sourceItem: (any UIPopoverPresentationControllerSourceItem)?, in viewController: UIViewController) {
 		if isShowing, let model {
 			model.show(article)
 			return
@@ -40,7 +40,7 @@ import StoryKit
 			return
 		}
 
-		let hasAnchor = (sourceRect != nil && sourceView != nil) || barButtonItem != nil
+		let hasAnchor = (sourceRect != nil && sourceView != nil) || sourceItem != nil
 		let usesPopover = hasAnchor && viewController.traitCollection.horizontalSizeClass == .regular
 		let panelModel = makeModel(article: article, container: usesPopover ? .popover : .sheet)
 		let hostingController = UIHostingController(rootView: CoverageGapPanelView(model: panelModel))
@@ -57,7 +57,7 @@ import StoryKit
 					popover.sourceView = sourceView
 					popover.sourceRect = sourceRect
 				} else {
-					popover.barButtonItem = barButtonItem
+					popover.sourceItem = sourceItem
 				}
 				popover.delegate = self
 				// In compact width the popover becomes the sheet.

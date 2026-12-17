@@ -2,20 +2,25 @@
 //  FeedsSidebarGroup.swift
 //  Wireloom
 //
-//  The Feeds group in the iPad tab sidebar (design 4.2, Technotes/iOSTabBarWiring.md):
-//  Starred, Today and All Unread when shown, then each active account with its
-//  folders beneath it. Sidebar only: never a tab in the tab bar.
+//  The feeds sections of the iPad tab sidebar (design 4.2, Technotes/iOSNavigation.md).
+//  Each is a top-level, sidebar-only UITabGroup, which the sidebar shows as a
+//  header with rows under it; groups are never nested, since the sidebar doesn’t
+//  show a group inside a group as a section.
 //
-//  Its tabs own no view controllers. A view controller can’t be shared between
-//  tabs, and the Feeds tab owns the one split view that shows these items, so the
-//  router refuses every selection in this group and opens the item in the Feeds
-//  tab instead (SceneRouter.shouldSelect).
+//  - Feeds: Starred, and Today and All Unread when shown.
+//  - One per active account, titled with the account’s name: All Feeds, then
+//    the account’s folders. Feeds themselves are left out to keep the sidebar short.
+//
+//  The tabs show nothing of their own. A view controller can’t be shared between
+//  tabs, and the Feeds tab’s stack is the one that shows these items, so each row
+//  has only a placeholder, and the router refuses every selection here and opens
+//  the item in the Feeds tab instead (SceneRouter.shouldSelect).
 //
 
 import UIKit
 import Account
 
-/// What a row of the Feeds group opens in the Feeds tab.
+/// What a row of the sidebar’s feeds sections opens in the Feeds tab.
 enum FeedsSidebarTarget {
 	case smartFeed(SidebarItemIdentifier)
 	case account(accountID: String)
@@ -26,18 +31,29 @@ enum FeedsSidebarTarget {
 
 	static let identifier = "feedsGroup"
 
-	let group: UITabGroup
+	/// The sections, in sidebar order: Feeds (left out while it has no rows), then one for each active
+	/// account. The router appends them to the tab bar controller’s tabs.
+	private(set) var groups = [UITabGroup]()
 
-	/// Every row, by its tab’s identifier. The identifiers come from the smart feed, account and folder
-	/// identifiers, so a rebuild keeps the same tabs for the same items.
+	/// Called after `groups` has gained, lost or reordered a section, for the router to set the tab bar
+	/// controller’s tabs again. Not called for changes inside a section.
+	var groupsDidChange: (() -> Void)?
+
+	/// Starred, Today and All Unread.
+	private let smartFeedsGroup: UITabGroup
+
+	/// What every row opens, and every account’s section header, by its tab’s identifier. The identifiers
+	/// come from the smart feed, account and folder identifiers, so a rebuild keeps the same tabs for
+	/// the same items.
 	private var targets = [String: FeedsSidebarTarget]()
-	private var tabsByIdentifier = [String: UITab]()
+	private var rowsByIdentifier = [String: UITab]()
+	private var accountGroupsByIdentifier = [String: UITabGroup]()
 	private var isRebuildScheduled = false
 	private var isBadgeUpdateScheduled = false
 
 	override init() {
-		group = UITabGroup(title: NSLocalizedString("Feeds", comment: "Feeds"), image: nil, identifier: Self.identifier, children: [], viewControllerProvider: nil)
-		group.preferredPlacement = .sidebarOnly
+		smartFeedsGroup = UITabGroup(title: NSLocalizedString("Feeds", comment: "Feeds"), image: nil, identifier: Self.identifier, children: [], viewControllerProvider: Self.placeholderProvider)
+		smartFeedsGroup.preferredPlacement = .sidebarOnly
 		super.init()
 		rebuild()
 
@@ -50,11 +66,12 @@ enum FeedsSidebarTarget {
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountsDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
 	}
 
-	/// True for the group and every row in it.
+	/// True for every section and every row in one.
 	func contains(_ tab: UITab) -> Bool {
 		tab.identifier == Self.identifier || targets[tab.identifier] != nil
 	}
 
+	/// What a row opens. An account’s section header opens its account; the Feeds header opens nothing.
 	func target(for tab: UITab) -> FeedsSidebarTarget? {
 		targets[tab.identifier]
 	}
@@ -90,14 +107,18 @@ private extension FeedsSidebarGroup {
 		}
 	}
 
-	/// The rows, in feeds list order. Existing tabs are reused by identifier; `children` is set only
-	/// when the rows change.
+	/// The sections and their rows, in feeds list order. Existing tabs and groups are reused by identifier;
+	/// a section’s `children` is set only when its rows change, and the router is told only when the
+	/// sections themselves change.
 	func rebuild() {
 		var newTargets = [String: FeedsSidebarTarget]()
-		var newTabs = [String: UITab]()
-		var children = [UITab]()
+		var newRows = [String: UITab]()
+		var newAccountGroups = [String: UITabGroup]()
+		var newGroups = [UITabGroup]()
 
 		// Starred, Today, All Unread: the shown smart feeds other than Stories and Coverage Gaps, which are tabs.
+		// Their icons are symbol images, so the sidebar sizes them as it does the other rows’ symbols.
+		var smartFeedRows = [UITab]()
 		let smartFeeds = SmartFeedsController.shared
 		for smartFeed in smartFeeds.shownSmartFeeds where !smartFeeds.isStoryFeed(smartFeed) {
 			guard let sidebarItemID = smartFeed.sidebarItemID, case .smartFeed(let smartFeedID) = sidebarItemID else {
@@ -106,59 +127,98 @@ private extension FeedsSidebarGroup {
 			let identifier = "\(Self.identifier).smartFeed.\(smartFeedID)"
 			let tab = rowTab(identifier: identifier, title: smartFeed.nameForDisplay, image: (smartFeed as? SmallIconProvider)?.smallIcon?.image)
 			newTargets[identifier] = .smartFeed(sidebarItemID)
-			newTabs[identifier] = tab
-			children.append(tab)
+			newRows[identifier] = tab
+			smartFeedRows.append(tab)
+		}
+		setChildren(smartFeedRows, of: smartFeedsGroup)
+		if !smartFeedRows.isEmpty {
+			newGroups.append(smartFeedsGroup)
 		}
 
-		// Each active account, its folders beneath it. Feeds are left out to keep the sidebar short.
+		// Each active account: All Feeds, then its folders.
+		let allFeedsTitle = NSLocalizedString("All Feeds", comment: "iPad sidebar: the first row under an account’s name, which opens the account in the Feeds tab")
 		for account in AccountManager.shared.sortedActiveAccounts {
-			var folderTabs = [UITab]()
+			let accountID = account.accountID
+			var accountRows = [UITab]()
+
+			let allFeedsIdentifier = "\(Self.identifier).allFeeds.\(accountID)"
+			let allFeedsTab = rowTab(identifier: allFeedsIdentifier, title: allFeedsTitle, image: UIImage(systemName: "tray.full"))
+			newTargets[allFeedsIdentifier] = .account(accountID: accountID)
+			newRows[allFeedsIdentifier] = allFeedsTab
+			accountRows.append(allFeedsTab)
+
 			for folder in account.sortedFolders ?? [] {
-				let identifier = "\(Self.identifier).folder.\(account.accountID).\(folder.nameForDisplay)"
-				let tab = rowTab(identifier: identifier, title: folder.nameForDisplay, image: folder.smallIcon?.image)
-				newTargets[identifier] = .folder(accountID: account.accountID, folderID: folder.folderID)
-				newTabs[identifier] = tab
-				folderTabs.append(tab)
+				let identifier = "\(Self.identifier).folder.\(accountID).\(folder.folderID)"
+				let tab = rowTab(identifier: identifier, title: folder.nameForDisplay, image: UIImage(systemName: "folder"))
+				newTargets[identifier] = .folder(accountID: accountID, folderID: folder.folderID)
+				newRows[identifier] = tab
+				accountRows.append(tab)
 			}
 
-			let identifier = "\(Self.identifier).account.\(account.accountID)"
+			// The header is text only: the account’s icon is a bitmap, which the sidebar draws far too large.
+			let groupIdentifier = "\(Self.identifier).account.\(accountID)"
 			let accountGroup: UITabGroup
-			if let existingGroup = tabsByIdentifier[identifier] as? UITabGroup {
+			if let existingGroup = accountGroupsByIdentifier[groupIdentifier] {
 				accountGroup = existingGroup
-				accountGroup.title = account.nameForDisplay
-				accountGroup.image = account.smallIcon?.image
-				if accountGroup.children.map({ $0.identifier }) != folderTabs.map({ $0.identifier }) {
-					accountGroup.children = folderTabs
+				if accountGroup.title != account.nameForDisplay {
+					accountGroup.title = account.nameForDisplay
 				}
+				setChildren(accountRows, of: accountGroup)
 			} else {
-				accountGroup = UITabGroup(title: account.nameForDisplay, image: account.smallIcon?.image, identifier: identifier, children: folderTabs, viewControllerProvider: nil)
+				accountGroup = UITabGroup(title: account.nameForDisplay, image: nil, identifier: groupIdentifier, children: accountRows, viewControllerProvider: Self.placeholderProvider)
+				accountGroup.preferredPlacement = .sidebarOnly
 			}
-			newTargets[identifier] = .account(accountID: account.accountID)
-			newTabs[identifier] = accountGroup
-			children.append(accountGroup)
+			// Should UIKit ever let a header be chosen, it opens its account.
+			newTargets[groupIdentifier] = .account(accountID: accountID)
+			newAccountGroups[groupIdentifier] = accountGroup
+			newGroups.append(accountGroup)
 		}
 
+		let didGroupsChange = groups.map({ $0.identifier }) != newGroups.map({ $0.identifier })
 		targets = newTargets
-		tabsByIdentifier = newTabs
-		if group.children.map({ $0.identifier }) != children.map({ $0.identifier }) {
-			group.children = children
-		}
+		rowsByIdentifier = newRows
+		accountGroupsByIdentifier = newAccountGroups
+		groups = newGroups
 		updateBadges()
+		if didGroupsChange {
+			groupsDidChange?()
+		}
 	}
 
+	func setChildren(_ children: [UITab], of group: UITabGroup) {
+		guard group.children.map({ $0.identifier }) != children.map({ $0.identifier }) else {
+			return
+		}
+		group.children = children
+	}
+
+	/// A row’s tab: the one made before for `identifier`, with its title brought up to date, else a new one.
+	/// A row’s image never changes.
 	func rowTab(identifier: String, title: String, image: UIImage?) -> UITab {
-		if let existingTab = tabsByIdentifier[identifier], !(existingTab is UITabGroup) {
-			existingTab.title = title
-			existingTab.image = image
+		if let existingTab = rowsByIdentifier[identifier] {
+			if existingTab.title != title {
+				existingTab.title = title
+			}
 			return existingTab
 		}
-		return UITab(title: title, image: image, identifier: identifier, viewControllerProvider: nil)
+		return UITab(title: title, image: image, identifier: identifier, viewControllerProvider: Self.placeholderProvider)
 	}
 
-	/// Unread counts as the tabs show theirs: a number, a dot, or nothing.
+	/// Every row and group is given a view controller, though none is ever shown: choosing a row is
+	/// refused and opened in the Feeds tab instead (`SceneRouter.shouldSelect`). On an iPad, setting the tab
+	/// bar controller's tabs raised an assertion at launch when rows and groups, some of them empty,
+	/// had no view controller at all.
+	private static let placeholderProvider: (UITab) -> UIViewController = { _ in
+		let viewController = UIViewController()
+		viewController.view.backgroundColor = .systemBackground
+		return viewController
+	}
+
+	/// Unread counts on the rows, as the tabs show theirs: a number, a dot, or nothing. An account’s count is
+	/// on its All Feeds row; the headers have none.
 	func updateBadges() {
 		let unreadCountDisplay = AppDefaults.unreadCountDisplay
-		for (identifier, tab) in tabsByIdentifier {
+		for (identifier, tab) in rowsByIdentifier {
 			guard let target = targets[identifier] else {
 				continue
 			}

@@ -16,7 +16,13 @@ final class DetailIconSchemeHandler: NSObject, WKURLSchemeHandler {
 
 	func webView(_ webView: WKWebView, start urlSchemeTask: WKURLSchemeTask) {
 
-		guard let responseURL = urlSchemeTask.request.url, let iconImage = self.currentArticle?.articleViewIconImage() else {
+		guard let responseURL = urlSchemeTask.request.url else {
+			urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
+			return
+		}
+		// Wireloom: the icon of a source in the Coverage section is found by its feed; any other address is the article’s icon.
+		let isSourceIcon = ArticleCoverageSection.isSourceIconURL(responseURL)
+		guard let iconImage = isSourceIcon ? ArticleCoverageSection.sourceIconImage(forIconURL: responseURL) : currentArticle?.articleViewIconImage() else {
 			urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
 			return
 		}

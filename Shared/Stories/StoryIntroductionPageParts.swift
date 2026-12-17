@@ -37,11 +37,16 @@ enum StoryIntroductionPageMetrics {
 
 /// One page of the introduction: `content` in a scroll view, centred and no
 /// wider than `maxContentWidth`, with `buttons` pinned under it. Large text
-/// scrolls under the buttons.
+/// scrolls under the buttons. On iPad at regular width, where the sheet is
+/// tall, content shorter than the page sits in the middle of it.
 struct StoryIntroductionPageLayout<Content: View, Buttons: View>: View {
 
 	private let content: Content
 	private let buttons: Buttons
+
+	#if os(iOS)
+	@Environment(\.horizontalSizeClass) private var horizontalSizeClass
+	#endif
 
 	init(@ViewBuilder content: () -> Content, @ViewBuilder buttons: () -> Buttons) {
 		self.content = content()
@@ -49,6 +54,28 @@ struct StoryIntroductionPageLayout<Content: View, Buttons: View>: View {
 	}
 
 	var body: some View {
+		page
+			.safeAreaInset(edge: .bottom, spacing: 0.0) {
+				buttonBar
+			}
+	}
+
+	@ViewBuilder private var page: some View {
+		#if os(iOS)
+		if horizontalSizeClass == .regular {
+			GeometryReader { proxy in
+				scrollView(minContentHeight: proxy.size.height)
+			}
+		} else {
+			scrollView(minContentHeight: nil)
+		}
+		#else
+		scrollView(minContentHeight: nil)
+		#endif
+	}
+
+	/// With a `minContentHeight` (the height of the page above the buttons), shorter content is centred in it.
+	private func scrollView(minContentHeight: CGFloat?) -> some View {
 		ScrollView {
 			content
 				.frame(maxWidth: StoryIntroductionPageMetrics.maxContentWidth)
@@ -56,9 +83,7 @@ struct StoryIntroductionPageLayout<Content: View, Buttons: View>: View {
 				.padding(.horizontal, StoryIntroductionPageMetrics.horizontalMargin)
 				.padding(.top, StoryIntroductionPageMetrics.topPadding)
 				.padding(.bottom, StoryIntroductionPageMetrics.bottomPadding)
-		}
-		.safeAreaInset(edge: .bottom, spacing: 0.0) {
-			buttonBar
+				.frame(minHeight: minContentHeight)
 		}
 	}
 

@@ -112,41 +112,12 @@ final class MainFeedCollectionViewCell: UICollectionViewCell {
     }
 
 	override func updateConfiguration(using state: UICellConfigurationState) {
-		var backgroundConfig = UIBackgroundConfiguration.listCell().updated(for: state)
-
-		// Matches the timeline: accent background and white text when the feeds list is first responder,
-		// and no highlight while a row is pressed, so the row goes straight to the selected style.
-		let isExpanded = isInExpandedSplitView
-		let isActiveSelection = state.isSelected && isExpanded && enclosingViewController?.isFirstResponder == true
-		let isHighlighted = state.isHighlighted && !isExpanded
-		if state.isHighlighted && !state.isSelected && isExpanded {
-			backgroundConfig.backgroundColor = .clear
-		}
-
-		switch (isHighlighted || state.isSelected || state.isFocused, traitCollection.userInterfaceIdiom) {
-		case _ where isActiveSelection:
-			backgroundConfig.backgroundColor = Assets.Colors.primaryAccent
-			feedTitle.textColor = .white
-			feedTitle.font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .body).pointSize, weight: .semibold)
-			unreadCountLabel.textColor = .white
-			unreadCountLabel.font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .body).pointSize, weight: .semibold)
-			faviconView.tintColor = .white
-		case (true, .pad):
-			backgroundConfig.backgroundColor = .tertiarySystemFill
-			feedTitle.textColor = Assets.Colors.primaryAccent
-			feedTitle.font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .body).pointSize,
-											   weight: .semibold)
-			unreadCountLabel.textColor = Assets.Colors.primaryAccent
-			unreadCountLabel.font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .body).pointSize, weight: .semibold)
-			faviconView.tintColor = iconImage?.preferredColor ?? Assets.Colors.secondaryAccent
-		default:
-			feedTitle.textColor = .label
-			feedTitle.font = UIFont.preferredFont(forTextStyle: .body)
-			unreadCountLabel.font = UIFont.preferredFont(forTextStyle: .body)
-			unreadCountLabel.textColor = .secondaryLabel
-			faviconView.tintColor = iconImage?.preferredColor ?? Assets.Colors.secondaryAccent
-		}
-		healthSymbolView.isOnAccentBackground = isActiveSelection
-		self.backgroundConfiguration = backgroundConfig
+		// One style on iPhone and iPad: the system’s list cell background for the state, and the row’s usual text.
+		feedTitle.textColor = .label
+		feedTitle.font = UIFont.preferredFont(forTextStyle: .body)
+		unreadCountLabel.font = UIFont.preferredFont(forTextStyle: .body)
+		unreadCountLabel.textColor = .secondaryLabel
+		faviconView.tintColor = iconImage?.preferredColor ?? Assets.Colors.secondaryAccent
+		backgroundConfiguration = UIBackgroundConfiguration.listCell().updated(for: state)
 	}
 }

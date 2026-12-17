@@ -192,7 +192,7 @@ extension ArticleCoverageSection {
 	#coverage .wl-col { padding-inline: 3px; }
 	#coverage .wl-tile { display: flex; align-items: center; gap: 0.35em; max-width: 100%; padding-block: 3px; padding-inline: 3px 0.5em; border-radius: 0.75em; background-color: $raised; }
 	#coverage .wl-col .wl-ic { font-size: 1.25em; }
-	#coverage .wl-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; font-size: max(11px, 0.7em); line-height: 1.15; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; }
+	#coverage .wl-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; font-size: max(11px, 0.7em); line-height: 1.15; font-weight: 600; overflow: hidden; text-overflow: ellipsis; word-break: normal; overflow-wrap: normal; -webkit-hyphens: none; hyphens: none; }
 	#coverage .wl-col .wl-ring { background-color: transparent; box-shadow: inset 0 0 0 1px $tertiary; }
 	#coverage .wl-ring .wl-tile-name { color: $secondary; }
 	#coverage .wl-tile-more { width: auto; height: auto; padding-inline: 0.7em; font-size: 1em; }

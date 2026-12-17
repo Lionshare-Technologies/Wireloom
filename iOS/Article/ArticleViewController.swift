@@ -659,6 +659,7 @@ private extension ArticleViewController {
 		button.accessibilityLabel = title
 		// A bar button item gets the large content viewer and the pointer's hover from the bar. A custom view doesn't.
 		button.showsLargeContentViewer = true
+		button.scalesLargeContentImage = true
 		button.largeContentTitle = title
 		button.largeContentImage = image
 		button.isPointerInteractionEnabled = true
@@ -672,6 +673,7 @@ private extension ArticleViewController {
 		articleExtractorButton.tintColor = Self.toolbarButtonTintColor
 		articleExtractorButton.addTarget(self, action: #selector(toggleArticleExtractor(_:)), for: .touchUpInside)
 		articleExtractorButton.showsLargeContentViewer = true
+		articleExtractorButton.scalesLargeContentImage = true
 		articleExtractorButton.largeContentTitle = NSLocalizedString("Reader View", comment: "Reader View")
 		articleExtractorButton.largeContentImage = Assets.Images.articleExtractorOff
 		articleExtractorButton.isPointerInteractionEnabled = true

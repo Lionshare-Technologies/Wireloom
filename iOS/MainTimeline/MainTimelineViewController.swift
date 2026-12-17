@@ -188,6 +188,9 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	@IBOutlet var markAllAsReadButton: UIBarButtonItem?
 	@IBOutlet var collectionView: UICollectionView?
 
+	/// The screen now shown in place of the rows; nil until one has been worked out (`updateCoverageGapsScreen`).
+	var installedListPlaceholder: ListPlaceholder?
+
     override func viewDidLoad() {
         super.viewDidLoad()
 
@@ -271,6 +274,12 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 		// Articles can change while this view is off screen, so always show what the model holds.
 		applyChanges(animated: false)
+	}
+
+	override func viewIsAppearing(_ animated: Bool) {
+		super.viewIsAppearing(animated)
+		// The view is in its window now, so the screen shown in place of the rows can be installed.
+		updateCoverageGapsScreen()
 	}
 
 	override func viewDidAppear(_ animated: Bool) {

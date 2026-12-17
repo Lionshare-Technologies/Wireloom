@@ -240,6 +240,7 @@ private extension ArticleRenderer {
 
 	private var articleCSS: String {
 		var css = try! MacroProcessor.renderedText(withTemplate: styleString(), substitutions: styleSubstitutions())
+		css += Self.galleryCSS // Wireloom
 		if includesCoverage {
 			css += ArticleCoverageSection.css
 		}

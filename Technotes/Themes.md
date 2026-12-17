@@ -83,6 +83,23 @@ The markup has no inline styles. `core.css` sets default margins, and themes can
 
 A video in `[[primary_media]]` uses the same `nnw-enclosure-video` block, and a YouTube video is an `<iframe>` in that block. An image has `width` and `height` only when the feed gives both. A caption appears only when there's text for it, and `nnw-primary-image-caption` only when the image's title differs from the article's.
 
+## Repeated Pictures and Photo Galleries (Wireloom)
+
+Two things happen to an article's pictures on every theme, on iPhone, iPad and the Mac. Both are done by `main.js` in `processPage()`, which runs at `DOMContentLoaded`, before the pictures have loaded. A theme needs to do nothing for either.
+
+**A picture is shown once.** `ArticleRenderer.imageIdentity` (and its twin in `main.js`, `wlImageIdentity`) says when two addresses are the same picture: the folder and file name match, ignoring the host, the query (`?w=1024`), WordPress size and edit suffixes (`-1024x683`, `-scaled`, `-e1699999999999`), an optimizer's second extension (`.jpg.webp`), and a resizing service that wraps the address (`/_next/image?url=…`). Different file names in one folder are always different pictures. The renderer leaves out an article image or enclosure that repeats a picture in the body or an earlier attachment. In the page, the first copy is kept (article image, then body, then enclosures) and later copies get the class `wl-repeat`, which `core.css` hides, along with the `<figure>`, `<p>`, `<a>` or `<div>` each was alone in. A repeat's caption goes with it when it matches the kept picture's caption, moves to the kept picture when that has none, and otherwise stays. Lazy-loading images are filled from `data-lazy-src`, `data-src` or `data-original` first. Small images (under 120 px by their attributes, or once loaded), emoji, icons and avatars may repeat, and nothing in the Coverage section is looked at.
+
+**Picture-heavy articles get a gallery.** In the body only, three or more pictures in a row with at most 25 words between neighbours (captions not counted, and no video, frame, audio, table or code block between them) become one grid. An article with four or more pictures and fewer than 12 words of text per picture gets all its pictures in one grid where the first one was, with the text in order around it. The thresholds are the `wlGallery…` constants in `main.js`. The markup:
+
+```html
+<div class="wl-gallery wl-gallery-lead">
+  <span class="wl-gallery-tile"><img src="…" alt="…" title="…"></span>
+  <span class="wl-gallery-tile"><a href="…"><img src="…"></a></span>
+</div>
+```
+
+The CSS is in `ArticleRenderer+Gallery.swift` and is added after the theme's style sheet. Every rule outranks theme rules and is `!important` where it matters, so a theme can't restyle the grid. Tiles are 4:3 with the picture cropped to fill; a caption becomes the picture's `title` (shown by the image viewer on iOS) and its `alt` when it has none. `wl-gallery-lead` (an odd number of pictures, five or more) makes the first tile twice the size. A tap on a tile does what a tap on any article picture does on iOS: the image viewer, or the link for a linked picture. On the Mac a click shows that picture whole across the grid (`wl-gallery-open`), and a second click puts it back.
+
 ## Add Themes Directly to NetNewsWire with URL Scheme
 On iOS and macOS, themes can be opened directly in NetNewsWire using the below URL scheme:
 

@@ -89,6 +89,8 @@ document.addEventListener("error", event => {
 		const originalSrc = element.getAttribute("data-nnw-src");
 		element.removeAttribute("data-nnw-src");
 		element.src = originalSrc;
+	} else if (element instanceof HTMLImageElement) {
+		wlShowRepeatOfFailedImage(element);
 	}
 }, true);
 
@@ -180,8 +182,8 @@ const wlArticleBodySelector = "#bodyContainer, #body-container, .articleBody, .a
 const wlImageWrapperTags = new Set(["A", "P", "DIV", "FIGURE", "PICTURE", "SPAN", "CENTER", "NOSCRIPT", "B", "STRONG", "EM", "I", "FONT"]);
 const wlRepeatClass = "wl-repeat";
 
-// The hidden repeats of each kept picture whose size isn't known yet.
-const wlUnconfirmedRepeats = new WeakMap();
+// The hidden repeats of each kept picture: {block, img}, block being what was hidden.
+const wlRepeats = new WeakMap();
 
 function wlFileExtension(fileName) {
 	const dotIndex = fileName.lastIndexOf(".");
@@ -466,35 +468,249 @@ function wlHideRepeatedImages() {
 			keptImages.set(identity, img);
 			continue;
 		}
-		const block = wlHideRepeat(img, kept);
-		if (wlImageKind(kept) === "unknown") {
-			const repeats = wlUnconfirmedRepeats.get(kept) || [];
-			repeats.push(block);
-			wlUnconfirmedRepeats.set(kept, repeats);
-		}
+		const repeats = wlRepeats.get(kept) || [];
+		repeats.push({block: wlHideRepeat(img, kept), img: img});
+		wlRepeats.set(kept, repeats);
 	}
+}
+
+function wlShowRepeat(repeat) {
+	repeat.block.classList.remove(wlRepeatClass);
+	repeat.img.removeAttribute("loading");
 }
 
 // A kept picture that turns out to be decoration, such as a small ornament between sections, gets its repeats back.
 function wlShowRepeatsOfDecoration(img) {
-	const repeats = wlUnconfirmedRepeats.get(img);
-	if (!repeats) {
+	const repeats = wlRepeats.get(img);
+	if (!repeats || wlImageKind(img) !== "decoration") {
 		return;
 	}
-	wlUnconfirmedRepeats.delete(img);
-	if (wlImageKind(img) !== "decoration") {
+	wlRepeats.delete(img);
+	repeats.forEach(wlShowRepeat);
+}
+
+// When the kept picture can't be loaded, its first repeat is shown in its place.
+function wlShowRepeatOfFailedImage(img) {
+	const repeats = wlRepeats.get(img);
+	if (!repeats || repeats.length === 0) {
 		return;
 	}
-	for (const block of repeats) {
-		block.classList.remove(wlRepeatClass);
-		const images = block.tagName === "IMG" ? [block] : block.querySelectorAll("img");
-		images.forEach(repeat => repeat.removeAttribute("loading"));
+	wlRepeats.delete(img);
+	wlShowRepeat(repeats[0]);
+	wlRepeats.set(repeats[0].img, repeats.slice(1));
+}
+
+// Wireloom: photo galleries.
+//
+// Some articles are mostly pictures: a dozen large photos and a sentence or two. Stacked at
+// full width they fill screen after screen. Pictures that come in a run, or that make up the
+// article, are shown as a grid of tiles instead (ArticleRenderer+Gallery.swift has the CSS).
+// Only the article's text is looked at: not the article image above it, the enclosures, or the
+// Coverage section. An article with a picture every few paragraphs is left as it is.
+//
+// A run: wlGalleryMinimumRunLength or more pictures in a row, with at most
+// wlGalleryMaximumWordsBetweenImages words between one and the next, and no video, frame, audio
+// player, table or code block between them. Each run becomes a gallery where its first picture was.
+//
+// A picture article: wlGalleryMinimumImagesInArticle or more pictures, and fewer than
+// wlGalleryMaximumWordsPerImage words of text for each. All its pictures go into one gallery
+// where the first picture was, and the text stays in its order around it.
+//
+// Captions aren't counted as text. Decoration (see wlMinimumContentImageSize) is never part of a
+// gallery, and neither is anything in a table. A picture with no size attributes that hasn't
+// loaded counts as a picture.
+const wlGalleryMinimumRunLength = 3;
+const wlGalleryMaximumWordsBetweenImages = 25;
+const wlGalleryMinimumImagesInArticle = 4;
+const wlGalleryMaximumWordsPerImage = 12;
+// A gallery of this many pictures or more, when the number is odd, shows its first one at twice
+// the width and height. With an even number every tile is the same size, which leaves no
+// half-filled row in two columns.
+const wlGalleryMinimumImagesForLeadTile = 5;
+
+const wlGalleryBreakTags = new Set(["IFRAME", "VIDEO", "AUDIO", "TABLE", "PRE", "OBJECT", "EMBED"]);
+const wlGallerySkippedTags = new Set(["SCRIPT", "STYLE", "TEMPLATE", "SOURCE", "SVG", "MATH"]);
+// Removed, as a picture's wrappers are, when moving its pictures to a gallery leaves it empty.
+const wlGalleryEmptiedTags = new Set(["BLOCKQUOTE", "UL", "OL", "LI", "SECTION", "ASIDE"]);
+const wlCJKCharacterPattern = /[぀-ヿ㐀-鿿가-힯]/g;
+
+// Words that have a letter or a digit. Chinese, Japanese and Korean text has no spaces: two characters count as a word.
+function wlWordCount(text) {
+	const cjkCharacters = text.match(wlCJKCharacterPattern);
+	const words = text.replace(wlCJKCharacterPattern, " ").split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
+	return words.length + (cjkCharacters ? Math.ceil(cjkCharacters.length / 2) : 0);
+}
+
+// The article's text in reading order, as pictures ({img}), counts of words ({words}) and
+// things a run can't continue across ({isBreak}).
+function wlGalleryItems(container) {
+	const items = [];
+	const visit = parent => {
+		for (const node of parent.childNodes) {
+			if (node.nodeType === Node.TEXT_NODE) {
+				const words = wlWordCount(node.textContent);
+				if (words > 0) {
+					items.push({words: words});
+				}
+				continue;
+			}
+			if (node.nodeType !== Node.ELEMENT_NODE) {
+				continue;
+			}
+			const tagName = node.tagName.toUpperCase();
+			if (wlGallerySkippedTags.has(tagName) || node.classList.contains(wlRepeatClass) || node.classList.contains("wl-gallery") || node.id === "wireloomCoverage" || node.classList.contains("nnw-enclosures")) {
+				continue;
+			}
+			if (tagName === "NOSCRIPT" && node.children.length === 0) {
+				continue;
+			}
+			if (!wlIsRendered(node)) {
+				continue;
+			}
+			if (tagName === "IMG") {
+				if (wlImageKind(node) !== "decoration" && wlImageSource(node)) {
+					items.push({img: node});
+				}
+			} else if (wlGalleryBreakTags.has(tagName)) {
+				items.push({isBreak: true});
+			} else if (!wlIsCaption(node)) {
+				visit(node);
+			}
+		}
+	};
+	visit(container);
+	return items;
+}
+
+// The groups of pictures to show as galleries: every picture for a picture article, else each run.
+function wlGalleryGroups(items) {
+	const images = items.filter(item => item.img).map(item => item.img);
+	const words = items.reduce((sum, item) => sum + (item.words || 0), 0);
+	if (images.length >= wlGalleryMinimumImagesInArticle && words < wlGalleryMaximumWordsPerImage * images.length) {
+		return [images];
+	}
+
+	const groups = [];
+	let run = [];
+	let wordsSinceImage = 0;
+	const endRun = () => {
+		if (run.length >= wlGalleryMinimumRunLength) {
+			groups.push(run);
+		}
+		run = [];
+	};
+	for (const item of items) {
+		if (item.img) {
+			if (wordsSinceImage > wlGalleryMaximumWordsBetweenImages) {
+				endRun();
+			}
+			run.push(item.img);
+			wordsSinceImage = 0;
+		} else {
+			wordsSinceImage += item.isBreak ? Infinity : item.words;
+		}
+	}
+	endRun();
+	return groups;
+}
+
+// Removes the wrappers a moved picture leaves empty, from the inside out.
+function wlRemoveEmptyWrappers(element, container) {
+	while (element && element !== container && container.contains(element) && (wlImageWrapperTags.has(element.tagName) || wlGalleryEmptiedTags.has(element.tagName))) {
+		for (const node of element.childNodes) {
+			if (!wlIsImageFurniture(node) || (node.nodeType === Node.ELEMENT_NODE && wlIsCaption(node))) {
+				return;
+			}
+		}
+		const parent = element.parentElement;
+		element.remove();
+		element = parent;
+	}
+}
+
+function wlGalleryClassName(count) {
+	let className = "wl-gallery";
+	if (count === 3) {
+		className += " wl-gallery-columns-3";
+	} else if (count === 4 || count === 5 || count === 8) {
+		className += " wl-gallery-max-4";
+	} else if (count === 7 || count === 10) {
+		className += " wl-gallery-max-5";
+	}
+	if (count >= wlGalleryMinimumImagesForLeadTile && count % 2 === 1) {
+		className += " wl-gallery-lead";
+	}
+	return className;
+}
+
+// Moves the pictures into a grid where the first one was. A tile holds the <img>, with its
+// <picture> and the link it is alone in, so a tap does what it does for any picture in an
+// article. The wrapper each picture was alone in goes; its caption becomes the picture's title
+// and, when it has none, its description for VoiceOver.
+function wlBuildGallery(images, container) {
+	const gallery = document.createElement("div");
+	gallery.className = wlGalleryClassName(images.length);
+	const firstBlock = wlImageBlock(images[0], container);
+	firstBlock.parentNode.insertBefore(gallery, firstBlock);
+
+	for (const img of images) {
+		const block = wlImageBlock(img, container);
+		const caption = wlCaption(block);
+		const captionText = caption ? wlNormalizedText(caption) : "";
+		const formerParent = block.parentElement;
+
+		let content = img;
+		if (content.parentElement.tagName === "PICTURE") {
+			content = content.parentElement;
+		}
+		const link = content.parentElement;
+		if (link.tagName === "A" && link.hasAttribute("href") && block.contains(link)) {
+			content = link;
+		}
+
+		const tile = document.createElement("span");
+		tile.className = "wl-gallery-tile";
+		tile.appendChild(content);
+		gallery.appendChild(tile);
+
+		if (captionText !== "") {
+			if (!img.getAttribute("title")) {
+				img.setAttribute("title", captionText);
+			}
+			if (!img.getAttribute("alt")) {
+				img.setAttribute("alt", captionText);
+			}
+		}
+		if (block !== content && block !== gallery && !block.contains(gallery)) {
+			block.remove();
+		}
+		wlRemoveEmptyWrappers(formerParent, container);
+		wlMarkSmallGalleryImage(img);
+	}
+}
+
+// A picture smaller than a tile isn't stretched to fill it.
+function wlMarkSmallGalleryImage(img) {
+	const tile = img.closest(".wl-gallery-tile");
+	if (tile && img.complete && img.naturalWidth > 0 && img.naturalWidth < wlMinimumContentImageSize && img.naturalHeight < wlMinimumContentImageSize) {
+		tile.classList.add("wl-gallery-small");
+	}
+}
+
+function wlBuildGalleries() {
+	const container = document.querySelector(wlArticleBodySelector);
+	if (!container) {
+		return;
+	}
+	for (const images of wlGalleryGroups(wlGalleryItems(container))) {
+		wlBuildGallery(images, container);
 	}
 }
 
 document.addEventListener("load", event => {
 	if (event.target instanceof HTMLImageElement) {
 		wlShowRepeatsOfDecoration(event.target);
+		wlMarkSmallGalleryImage(event.target);
 	}
 }, true);
 
@@ -723,6 +939,7 @@ function processPage() {
 	removeWpSmiley()
 	removeInstapaperIgnoreElements();
 	wlHideRepeatedImages();
+	wlBuildGalleries();
 	postRenderProcessing();
 }
 

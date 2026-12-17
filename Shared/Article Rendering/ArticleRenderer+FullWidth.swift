@@ -53,7 +53,7 @@ extension ArticleRenderer {
 	///   cap by name, and the page's top-level sections. Only `max-width` is changed: the side margins stay
 	///   the theme's own. Elements inside the article's own text keep the themes' `max-width: 100%`.
 	/// - Pictures and video in the article keep their own size up to the full width (nothing is scaled up),
-	///   and are no taller than 80% of the window. `object-fit` keeps the shape of a picture whose width
+	///   and are no taller than 40% of the window. `object-fit` keeps the shape of a picture whose width
 	///   comes from its `width` attribute; it then sits at the start of the box that attribute gives it.
 	/// - The Coverage section needs nothing here: it spans the width in its wide layout.
 	static let fullWidthCSS = """
@@ -63,7 +63,7 @@ extension ArticleRenderer {
 	html.wl-ipad body :has(#bodyContainer, #body-container, .articleBody, .article-body):not(:is(#bodyContainer, #body-container, .articleBody, .article-body) *) { max-width: none !important; }
 	html.wl-ipad :is(#bodyContainer, #body-container, .articleBody, .article-body, article, header, .barContent, .articleContent, .headerContainer, .header-container, .feedHeader, .headerTable, .articleTitle, .article-title):not(:is(#bodyContainer, #body-container, .articleBody, .article-body) *) { max-width: none !important; }
 	html.wl-ipad body > :is(header, main, article, section, footer, nav) { max-width: none !important; }
-	html.wl-ipad :is(#bodyContainer, #body-container, .articleBody, .article-body, .nnw-primary-media, .nnw-enclosure) :is(img, video):not(#wireloomCoverage *) { max-height: 80vh; object-fit: contain; object-position: left center; }
+	html.wl-ipad :is(#bodyContainer, #body-container, .articleBody, .article-body, .nnw-primary-media, .nnw-enclosure) :is(img, video):not(#wireloomCoverage *) { max-height: 40vh; object-fit: contain; object-position: left center; }
 	html.wl-ipad :is(#bodyContainer, #body-container, .articleBody, .article-body, .nnw-primary-media, .nnw-enclosure) :is(img, video):not(#wireloomCoverage *):dir(rtl) { object-position: right center; }
 	}
 

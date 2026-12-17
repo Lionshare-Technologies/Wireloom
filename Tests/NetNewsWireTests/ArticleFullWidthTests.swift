@@ -62,7 +62,7 @@ import Testing
 		#expect(css.contains(".barContent, .articleContent"))
 		// Nothing inside the article’s own text loses its width limit.
 		#expect(css.contains(":not(:is(#bodyContainer, #body-container, .articleBody, .article-body) *) { max-width: none !important; }"))
-		#expect(css.contains(":is(img, video):not(#wireloomCoverage *) { max-height: 80vh; object-fit: contain; object-position: left center; }"))
+		#expect(css.contains(":is(img, video):not(#wireloomCoverage *) { max-height: 40vh; object-fit: contain; object-position: left center; }"))
 		// Only the width limit is taken away: the side margins stay the theme’s.
 		#expect(!css.contains("padding"))
 		#expect(!css.contains("margin"))

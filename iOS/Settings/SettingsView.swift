@@ -360,9 +360,7 @@ private extension SettingsView {
 		presentingParentController?.dismiss(animated: true)
 
 		let addFeedView = AddFeedView(initialFeed: AccountManager.netNewsWireNewsURL, initialFeedName: NSLocalizedString("NetNewsWire News", comment: "NetNewsWire News"))
-		let hostingController = UIHostingController(rootView: addFeedView)
-		hostingController.modalPresentationStyle = .formSheet
-		hostingController.preferredContentSize = UIViewController.formSheetSize
+		let hostingController = TallSheet.hostingController(rootView: addFeedView, presenter: presentingParentController, phoneContentSize: UIViewController.formSheetSize)
 
 		presentingParentController?.present(hostingController, animated: true)
 	}

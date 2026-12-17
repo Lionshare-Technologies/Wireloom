@@ -2009,9 +2009,8 @@ struct SidebarItemNode: Hashable, Sendable {
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/4352>
 
 		let addFeedView = AddFeedView(initialFeed: initialFeed, initialFeedName: initialFeedName, initialMode: initialMode)
-		let hostingController = UIHostingController(rootView: addFeedView)
-		hostingController.modalPresentationStyle = .formSheet
-		hostingController.preferredContentSize = UIViewController.formSheetSize
+		// A tall sheet on iPad, so the list of sources has room.
+		let hostingController = TallSheet.hostingController(rootView: addFeedView, presenter: frontmostPresenter, phoneContentSize: UIViewController.formSheetSize)
 
 		// Presenting over an active nav-bar-hosted search bar crashes inside UIKit.
 		guard let mainTimelineViewController else {

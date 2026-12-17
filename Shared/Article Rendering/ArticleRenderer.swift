@@ -190,15 +190,10 @@ import Images
 		return Rendering(style: renderer.articleCSS, html: renderer.noContentHTML, title: renderer.title, baseURL: renderer.baseURL?.absoluteString ?? "")
 	}
 
-	/// Full page HTML for a rendering, ready to load into a web view.
-	static func pageHTML(_ rendering: Rendering, windowScrollY: Int) -> String {
-		let substitutions = [
-			"title": rendering.title,
-			"baseURL": rendering.baseURL,
-			"style": rendering.style,
-			"body": rendering.html,
-			"windowScrollY": String(windowScrollY)
-		]
+	/// Full page HTML for a rendering, ready to load into a web view. Used on iOS; the Mac assembles its page in `DetailWebViewController`.
+	/// Wireloom: with `fillsWidth` (iPad) the page’s `<html>` has `fullWidthHTMLClass` and `fullWidthCSS` follows every other style.
+	static func pageHTML(_ rendering: Rendering, windowScrollY: Int, fillsWidth: Bool = ArticleRenderer.fillsWidthOnThisDevice) -> String {
+		let substitutions = pageSubstitutions(rendering, windowScrollY: windowScrollY, fillsWidth: fillsWidth)
 
 		let html = try! MacroProcessor.renderedText(withTemplate: page.html, substitutions: substitutions)
 		return ArticleRenderingSpecialCases.filterHTMLIfNeeded(baseURL: rendering.baseURL, html: html)

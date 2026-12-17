@@ -602,13 +602,12 @@ struct SidebarItemNode: Hashable, Sendable {
 		present(hostingController)
 	}
 
-	/// Label Feeds…: Feed Lean Labels in a sheet, showing only the feeds with no label when there are any (design 4.3).
+	/// Label Feeds…: Feed Lean Labels in a sheet (tall on iPad), showing only the feeds with no label when there are any (design 4.3).
 	func showFeedLeanLabels() {
 		let showsOnlyUnlabelled = CoverageGapModel.shared.feedMix.unlabelledCount > 0
 		let labelsView = CoverageGapLabelFeedsSheet(showsOnlyUnlabelled: showsOnlyUnlabelled)
-		let hostingController = UIHostingController(rootView: labelsView)
-		hostingController.modalPresentationStyle = .formSheet
-		hostingController.preferredContentSize = UIViewController.formSheetSize
+		// A tall sheet on iPad: the list is long.
+		let hostingController = TallSheet.hostingController(rootView: labelsView, presenter: frontmostPresenter, phoneContentSize: UIViewController.formSheetSize)
 		present(hostingController)
 	}
 
@@ -2441,8 +2440,8 @@ extension SceneCoordinator {
 	private func presentSettings(opensStories: Bool) {
 		withFrontmostController { [weak self] presenter in
 			let settingsView = SettingsView(presentingParentController: presenter, coordinator: self, opensStories: opensStories)
-			let hostingController = UIHostingController(rootView: settingsView)
-			hostingController.modalPresentationStyle = .formSheet
+			// A tall sheet on iPad, for Settings and the long lists it opens (Feed Lean Labels).
+			let hostingController = TallSheet.hostingController(rootView: settingsView, presenter: presenter, phoneContentSize: nil)
 			presenter.present(hostingController, animated: true)
 		}
 	}

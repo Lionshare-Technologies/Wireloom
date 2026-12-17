@@ -19,7 +19,11 @@
 //  Sizes are in `em`, so the section follows the article text size, with
 //  pixel floors and ceilings where a part must stay readable or must fit.
 //  The wide layout (name chips in the plot, rows in three columns) starts
-//  when the section itself is 33em wide: the article column is at most 36em.
+//  when the section itself is 33em wide. On the Mac and on iPhone the article
+//  column is at most the theme's line length (36em in the default theme); on
+//  iPad the article fills the window (ArticleRenderer+FullWidth.swift), so
+//  the section is in its wide layout at up to about 1340 px: the plot and the
+//  three columns of rows span the width, and the filter keeps its 26em.
 //
 
 import Foundation

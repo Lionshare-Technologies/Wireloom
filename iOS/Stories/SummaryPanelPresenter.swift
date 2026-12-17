@@ -3,9 +3,10 @@
 //  Wireloom
 //
 //  Shows the AI Summary panel over the article (design 4): a sheet with
-//  medium and large detents on iPhone and in compact width, and a 400 point
+//  medium and large detents on iPhone and in compact width, and a 440 point
 //  popover from the Summarize button in regular width on iPad. The
-//  containers are the system's own; nothing here draws a background.
+//  containers are the system's own. The sheet draws no background; the
+//  popover's is opaque (`PanelPopover`), so the article does not show through.
 //
 
 import UIKit
@@ -40,14 +41,11 @@ import StorySummarizer
 		let usesPopover = sourceItem != nil && viewController.traitCollection.horizontalSizeClass == .regular
 		let panelModel = makeModel(article: article, scope: scope, container: usesPopover ? .popover : .sheet)
 		let hostingController = UIHostingController(rootView: SummaryPanelView(model: panelModel))
-		if #available(iOS 26, *) {
-			// The system's glass sheet and popover show through.
-			hostingController.view.backgroundColor = UIColor.clear
-		}
 
 		if usesPopover {
 			hostingController.modalPresentationStyle = .popover
 			hostingController.sizingOptions = [.preferredContentSize]
+			panelModel.popoverMaximumHeight = PanelPopover.maximumHeight(forWindowHeight: viewController.view.window?.bounds.height)
 			if let popover = hostingController.popoverPresentationController {
 				popover.sourceItem = sourceItem
 				popover.delegate = self
@@ -61,6 +59,8 @@ import StorySummarizer
 			}
 			hostingController.presentationController?.delegate = self
 		}
+		// Opaque in a popover: the system's glass popover lets the article show through the text.
+		PanelPopover.applyBackground(to: hostingController, isPopover: usesPopover)
 
 		model = panelModel
 		panelViewController = hostingController
@@ -78,6 +78,19 @@ import StorySummarizer
 			return
 		}
 		model.show(article, scope: nil)
+	}
+
+	/// The article view was laid out, as after a rotation or a window resize: the popover's
+	/// height limit follows the window of height `windowHeight`.
+	func updatePopoverHeight(forWindowHeight windowHeight: CGFloat?) {
+		guard let model else {
+			return
+		}
+		let maximumHeight = PanelPopover.maximumHeight(forWindowHeight: windowHeight)
+		guard model.popoverMaximumHeight != maximumHeight else {
+			return
+		}
+		model.popoverMaximumHeight = maximumHeight
 	}
 
 	func dismiss(completion: (() -> Void)? = nil) {
@@ -107,7 +120,9 @@ extension SummaryPanelPresenter: UIPopoverPresentationControllerDelegate {
 		guard presentationController.presentedViewController.modalPresentationStyle == .popover else {
 			return
 		}
-		model?.container = style == .none ? .popover : .sheet
+		let isPopover = style == .none
+		model?.container = isPopover ? .popover : .sheet
+		PanelPopover.applyBackground(to: presentationController.presentedViewController, isPopover: isPopover)
 	}
 }
 

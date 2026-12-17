@@ -226,6 +226,10 @@ final class ArticleViewController: UIViewController {
 		// Wireloom: the bottom bar's row of buttons spreads across the width the article now has.
 		updateToolbarButtonRowWidth()
 		updateSourceMenuWidth()
+		// Wireloom: a panel's popover stays inside the window when it rotates or is resized.
+		let windowHeight = view.window?.bounds.height
+		summaryPanelPresenter.updatePopoverHeight(forWindowHeight: windowHeight)
+		coverageGapPanelPresenter.updatePopoverHeight(forWindowHeight: windowHeight)
 	}
 
 	func updateUI() {

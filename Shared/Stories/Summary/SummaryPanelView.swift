@@ -6,7 +6,8 @@
 //  the popover on iPad and Mac. It holds the header, the Article | Story
 //  switch when the story has two or more sources, and the state of the
 //  scope in view. The container (the system's sheet or popover) supplies
-//  the material; nothing here draws glass of its own.
+//  the material; nothing here draws glass of its own. On iPad the popover
+//  has an opaque background, so the article does not show through.
 //
 
 import SwiftUI
@@ -124,8 +125,9 @@ private struct SummarySheetContainer: View {
 
 // MARK: - Popover
 
-/// The popover: a header row, then the content, 400 points wide and as tall
-/// as the content between its minimum and maximum (design 4).
+/// The popover: a header row, then the content, 400 points wide on Mac and
+/// 440 on iPad, and as tall as the content between its minimum and maximum
+/// (design 4).
 private struct SummaryPopoverContainer: View {
 
 	let model: SummaryPanelModel
@@ -137,6 +139,7 @@ private struct SummaryPopoverContainer: View {
 			SummaryScrollingContent(model: model, contentHeight: $contentHeight)
 		}
 		.frame(width: SummaryPanelMetrics.popoverWidth, height: popoverHeight)
+		.modifier(SummaryPopoverBackground())
 		.onChange(of: popoverHeight, initial: true) { _, newHeight in
 			model.popoverHeightHandler?(newHeight)
 		}
@@ -144,7 +147,7 @@ private struct SummaryPopoverContainer: View {
 	}
 
 	private var popoverHeight: CGFloat {
-		SummaryPanelMetrics.popoverHeight(contentHeight: contentHeight)
+		SummaryPanelMetrics.popoverHeight(contentHeight: contentHeight, maximumHeight: model.popoverMaximumHeight)
 	}
 }
 

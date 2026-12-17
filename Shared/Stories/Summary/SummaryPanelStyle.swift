@@ -16,8 +16,6 @@ import UIKit
 /// Sizes of the panel (design 4, 4.1, 4.2).
 enum SummaryPanelMetrics {
 
-	/// The popover's width on iPad and Mac.
-	static let popoverWidth: CGFloat = 400.0
 	/// The vertical gap between blocks.
 	static let blockSpacing: CGFloat = 20.0
 	static let bottomPadding: CGFloat = 20.0
@@ -47,23 +45,41 @@ enum SummaryPanelMetrics {
 	static let contrastOutlineOpacity: Double = 0.3
 
 	#if os(macOS)
+	/// The popover's width.
+	static let popoverWidth: CGFloat = 400.0
 	static let horizontalMargin: CGFloat = 16.0
 	static let popoverHeaderHeight: CGFloat = 36.0
 	static let popoverMinimumHeight: CGFloat = 220.0
 	static let popoverMaximumHeight: CGFloat = 640.0
 	static let sourceRowMinimumHeight: CGFloat = 28.0
 	#else
+	/// The popover's width on iPad.
+	static let popoverWidth: CGFloat = 440.0
 	static let horizontalMargin: CGFloat = 20.0
 	static let popoverHeaderHeight: CGFloat = 44.0
 	static let popoverMinimumHeight: CGFloat = 240.0
-	static let popoverMaximumHeight: CGFloat = 680.0
+	static let popoverMaximumHeight: CGFloat = 720.0
 	static let sourceRowMinimumHeight: CGFloat = 44.0
 	#endif
 
-	/// The popover's height for content of `contentHeight`, header included.
-	static func popoverHeight(contentHeight: CGFloat) -> CGFloat {
+	/// The popover's height for content of `contentHeight`, header included, up to `maximumHeight`.
+	static func popoverHeight(contentHeight: CGFloat, maximumHeight: CGFloat) -> CGFloat {
 		let fittingHeight = popoverHeaderHeight + contentHeight
-		return min(max(fittingHeight, popoverMinimumHeight), popoverMaximumHeight)
+		return min(max(fittingHeight, popoverMinimumHeight), maximumHeight)
+	}
+}
+
+/// The popover's background on iPad: opaque, so the article behind the popover does not show
+/// through the panel's text. On Mac the popover's own material is the background.
+struct SummaryPopoverBackground: ViewModifier {
+
+	func body(content: Content) -> some View {
+		#if os(macOS)
+		content
+		#else
+		content
+			.background(Color(uiColor: UIColor.systemBackground))
+		#endif
 	}
 }
 

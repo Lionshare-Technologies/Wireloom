@@ -51,15 +51,15 @@ public struct SummaryGapContext: Sendable, Hashable {
 	}
 
 	/// The addendum to the story instructions, such as: "Among the reader's
-	/// sources, the Center side covered this story less than the others: 0
+	/// sources, the Center lean covered this story less than the others: 0
 	/// of 3 Center sources; 5 of 6 Left; 4 of 5 Right. Add one line GAP: …"
 	public var instructionsAddendum: String {
 		let sideNames = gapSides.map(Self.englishName(for:))
 		let subject: String
 		if sideNames.count > 1 {
-			subject = "the \(sideNames.joined(separator: " and ")) sides"
+			subject = "the \(sideNames.joined(separator: " and ")) leans"
 		} else {
-			subject = "the \(sideNames.joined()) side"
+			subject = "the \(sideNames.joined()) lean"
 		}
 
 		var countParts = [String]()
@@ -78,7 +78,7 @@ public struct SummaryGapContext: Sendable, Hashable {
 		} else {
 			text += ": " + countParts.joined(separator: "; ") + "."
 		}
-		text += " Add one line GAP: one sentence on what the available coverage emphasises, comparing the sides that have articles. Do not guess why any source did not cover the story, and do not describe any source as biased."
+		text += " Add one line GAP: one sentence on what the available coverage emphasises, comparing the leans that have articles. Do not guess why any source did not cover the story, and do not describe any source as biased."
 		return text
 	}
 

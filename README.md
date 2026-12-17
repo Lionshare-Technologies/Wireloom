@@ -10,7 +10,7 @@ It reads [RSS](https://cyber.harvard.edu/rss/rss.html), [Atom](https://datatrack
 
 - **Stories.** Articles from different feeds about the same event are grouped into one story. A Stories list in the sidebar shows each story once, and every article in a story lists the other sources that covered it.
 - **Lean labels.** Each feed can carry a label on a five-point scale from Left to Right. You set the labels. A small starter list suggests labels for about 85 well-known outlets, and the app marks those as suggestions until you confirm them.
-- **Coverage Gaps.** A story covered by your labelled feeds on one side and by none on the other side is flagged as a Coverage Gap, and listed in the sidebar. How much evidence a flag needs is a setting.
+- **Coverage Gaps.** A story covered by your labelled feeds from one lean and much less by those from another is flagged as a Coverage Gap, and listed in the sidebar. How much evidence a flag needs is a setting.
 
 All of this works on your device, from your own feeds. The [user guide](Technotes/UserGuide.md) explains each feature and its limits.
 

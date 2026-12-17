@@ -98,6 +98,8 @@ private extension StoriesSettingsView {
 			}
 			.sheet(isPresented: $isShowingIntroduction) {
 				StoryIntroductionScreen(pages: StoryIntroduction.allPages)
+					// A tall sheet on iPad, as at first launch. On iPhone it is the usual sheet.
+					.presentationSizing(.page)
 			}
 		}
 	}

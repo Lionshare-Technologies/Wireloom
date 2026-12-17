@@ -56,6 +56,6 @@ The view model refreshes when asked, and, while the screen is visible (`startObs
 
 ## iOS
 
-iOS has no Subscriptions screen (design 5.3): health is in the Feeds tab's list and in the feed inspector, in the tab layout only. `FeedHealthStore` (`iOS/MainFeed/FeedHealthStore.swift`) keeps one view model, with its filter on All, and answers by feed in constant time: a feed's row, its level, the worst level in a folder, and the feeds at a level sorted by name. Nothing is measured per cell. The view model observes while the feeds list or a feed inspector is on screen; a change that happens while neither is brings one refresh when one of them next appears. The wiring is in `iOSTabBarWiring.md`, "Feeds tab: health".
+iOS has no Subscriptions screen (design 5.3): health is in the Feeds tab's list and in the feed inspector, in the tab layout only. `FeedHealthStore` (`iOS/MainFeed/FeedHealthStore.swift`) keeps one view model, with its filter on All, and answers by feed in constant time: a feed's row, its level, the worst level in a folder, and the feeds at a level sorted by name. Nothing is measured per cell. The view model observes while the feeds list or a feed inspector is on screen; a change that happens while neither is brings one refresh when one of them next appears. The wiring is in `iOSNavigation.md`, "Feeds tab: health".
 
 The feed inspector's Health section adds a sentence per measure and, for a feed that is not Healthy, one saying why. Those sentences are in `SubscriptionsStrings` with the rest.

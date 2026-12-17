@@ -58,14 +58,7 @@ final class WebViewController: UIViewController {
 			windowScrollY = 0
 		}
 	}
-	var isShowingExtractedArticle = false {
-		didSet {
-			// Wireloom: only the Feeds role saves what launch restores.
-			if writesSavedState && AppDefaults.isShowingExtractedArticle != isShowingExtractedArticle {
-				AppDefaults.isShowingExtractedArticle = isShowingExtractedArticle
-			}
-		}
-	}
+	var isShowingExtractedArticle = false
 
 	var articleExtractorButtonState: ArticleExtractorButtonState = .off {
 		didSet {
@@ -79,19 +72,7 @@ final class WebViewController: UIViewController {
 	private(set) var article: Article?
 
 	let scrollPositionQueue = CoalescingQueue(name: "Article Scroll Position", interval: 0.3, maxInterval: 0.3)
-	var windowScrollY = 0 {
-		didSet {
-			if writesSavedState && windowScrollY != AppDefaults.articleWindowScrollY {
-				AppDefaults.articleWindowScrollY = windowScrollY
-			}
-		}
-	}
-	private var restoreWindowScrollY: Int?
-
-	/// Wireloom: false in the tab layout’s Stories, Coverage Gaps and Search tabs.
-	private var writesSavedState: Bool {
-		coordinator?.role.writesSavedState ?? true
-	}
+	var windowScrollY = 0
 	private var isChangingSize = false
 	private var lastLayoutWidth: CGFloat = 0
 	private var isArticleContentJavascriptEnabled = AppDefaults.isArticleContentJavascriptEnabled
@@ -170,7 +151,7 @@ final class WebViewController: UIViewController {
 		loadWebView()
 	}
 
-	/// Wireloom: brings the article’s Coverage section and gap card up to date without reloading the page.
+	/// Wireloom: brings the article’s Coverage section up to date without reloading the page.
 	@objc func handleStoriesDidChange(_ note: Notification) {
 		guard let webView else {
 			return
@@ -178,25 +159,22 @@ final class WebViewController: UIViewController {
 		updateCoverageInPage(webView)
 	}
 
-	/// Wireloom: the Coverage section, and the gap card of an article shown from Coverage Gaps (Coverage Gaps design 8.1).
+	/// Wireloom: the Coverage section, with the story’s coverage gap in it (Coverage Gaps design 8.1).
 	func updateCoverageInPage(_ pageWebView: WKWebView) {
 		guard let article else {
 			return
 		}
-		if let coverageScript = ArticleCoverageSection.updateScript(for: article) {
+		if let coverageScript = ArticleCoverageSection.updateScript(for: article, isShownFromCoverageGaps: isShownFromCoverageGaps) {
 			pageWebView.evaluateJavaScript(coverageScript)
-		}
-		if let gapCardScript = ArticleCoverageSection.gapCardUpdateScript(for: article, showsCard: showsCoverageGapCard) {
-			pageWebView.evaluateJavaScript(gapCardScript)
 		}
 	}
 
-	/// Wireloom: true when the article is shown from Coverage Gaps, so the page starts with the gap card.
-	var showsCoverageGapCard: Bool {
+	/// Wireloom: true when the article is shown from Coverage Gaps, so its Coverage section shows a closed gap too.
+	var isShownFromCoverageGaps: Bool {
 		coordinator?.isArticleShownFromCoverageGaps ?? false
 	}
 
-	/// Wireloom: the rectangle of the gap link on the page, in the web view, for anchoring the
+	/// Wireloom: the rectangle of Show Details on the page, in the web view, for anchoring the
 	/// Coverage Gap popover to it (design 8.4). Nil, with the web view, when the page gives none.
 	func gapLinkRect(_ completion: @escaping @MainActor (CGRect?, UIView?) -> Void) {
 		guard let webView else {
@@ -232,43 +210,17 @@ final class WebViewController: UIViewController {
 
 	// MARK: API
 
-	func setArticle(_ article: Article?, updateView: Bool = true) {
+	func setArticle(_ article: Article?) {
 		stopArticleExtractor()
 
 		if article != self.article {
 			// The find bar must not stay attached to the previous article.
 			findInteraction?.dismissFindNavigator()
 			self.article = article
-			// A restoration offset belongs only to the article it was saved for.
-			// <https://github.com/Ranchero-Software/NetNewsWire/issues/5243>
-			restoreWindowScrollY = nil
-			if updateView {
-				if article?.feed?.readerViewAlwaysEnabled == true {
-					startArticleExtractor()
-				}
-				windowScrollY = 0
-				loadWebView()
-			}
-		}
-	}
-
-	func setScrollPosition(isShowingExtractedArticle: Bool, articleWindowScrollY: Int) {
-		if isShowingExtractedArticle {
-			switch articleExtractor?.state {
-			case .ready:
-				restoreWindowScrollY = articleWindowScrollY
-				startArticleExtractor()
-			case .complete:
-				windowScrollY = articleWindowScrollY
-				loadWebView()
-			case .processing:
-				restoreWindowScrollY = articleWindowScrollY
-			default:
-				restoreWindowScrollY = articleWindowScrollY
+			if article?.feed?.readerViewAlwaysEnabled == true {
 				startArticleExtractor()
 			}
-		} else {
-			windowScrollY = articleWindowScrollY
+			windowScrollY = 0
 			loadWebView()
 		}
 	}
@@ -398,10 +350,10 @@ final class WebViewController: UIViewController {
 		}
 	}
 
-	func showActivityDialog(popOverBarButtonItem: UIBarButtonItem? = nil) {
+	func showActivityDialog(popoverSourceItem: (any UIPopoverPresentationControllerSourceItem)? = nil) {
 		guard let url = article?.preferredURL else { return }
 		let activityViewController = UIActivityViewController(url: url, title: article?.title, applicationActivities: [FindInArticleActivity(), OpenInBrowserActivity()])
-		activityViewController.popoverPresentationController?.barButtonItem = popOverBarButtonItem
+		activityViewController.popoverPresentationController?.sourceItem = popoverSourceItem
 		present(activityViewController, animated: true)
 	}
 
@@ -433,10 +385,6 @@ extension WebViewController: ArticleExtractorDelegate {
 			return
 		}
 		self.extractedArticle = extractedArticle
-		if let restoreWindowScrollY = restoreWindowScrollY {
-			windowScrollY = restoreWindowScrollY
-			self.restoreWindowScrollY = nil
-		}
 		isShowingExtractedArticle = true
 		loadWebView()
 		articleExtractorButtonState = .on
@@ -456,7 +404,7 @@ extension WebViewController: WKNavigationDelegate {
 		}
 
 		// Wireloom: a story or summary change that arrived while the page was loading
-		// was applied to the previous page. Bring this page's Coverage section and gap card up to date.
+		// was applied to the previous page. Bring this page's Coverage section up to date.
 		updateCoverageInPage(webView)
 	}
 
@@ -708,15 +656,15 @@ private extension WebViewController {
 		if let articleExtractor = articleExtractor, articleExtractor.state == .processing {
 			rendering = ArticleRenderer.loadingHTML(theme: theme)
 		} else if let articleExtractor = articleExtractor, articleExtractor.state == .failedToParse, let article = article {
-			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
+			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, isShownFromCoverageGaps: isShownFromCoverageGaps)
 		} else if let article = article, let extractedArticle = extractedArticle {
 			if isShowingExtractedArticle {
-				rendering = ArticleRenderer.articleHTML(article: article, extractedArticle: extractedArticle, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
+				rendering = ArticleRenderer.articleHTML(article: article, extractedArticle: extractedArticle, theme: theme, routesThumbnailImages: true, isShownFromCoverageGaps: isShownFromCoverageGaps)
 			} else {
-				rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
+				rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, isShownFromCoverageGaps: isShownFromCoverageGaps)
 			}
 		} else if let article = article {
-			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, showsCoverageGapCard: showsCoverageGapCard)
+			rendering = ArticleRenderer.articleHTML(article: article, theme: theme, routesThumbnailImages: true, isShownFromCoverageGaps: isShownFromCoverageGaps)
 		} else {
 			rendering = ArticleRenderer.noSelectionHTML(theme: theme)
 		}

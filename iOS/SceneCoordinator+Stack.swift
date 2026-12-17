@@ -45,7 +45,6 @@ struct NavigationState {
 
 /// A change waiting for a transition in flight to end. Its state is worked out when it runs.
 struct PendingNavigationChange {
-	let name: String
 	let animated: Bool
 	let wantedState: @MainActor (SceneCoordinator) -> NavigationState
 }
@@ -54,7 +53,7 @@ extension SceneCoordinator {
 
 	/// The timeline on top, pushed over the feeds list in the Feeds tab, and the article cover down.
 	func showTimeline(animated: Bool) {
-		changeNavigation(animated: animated, "show timeline") { coordinator in
+		changeNavigation(animated: animated) { coordinator in
 			NavigationState(stack: coordinator.timelineStack, isArticleCoverUp: false)
 		}
 	}
@@ -62,21 +61,21 @@ extension SceneCoordinator {
 	/// The article cover up, over the timeline.
 	func showArticle(animated: Bool) {
 		endArticleCoverHold()
-		changeNavigation(animated: animated, "show article") { coordinator in
+		changeNavigation(animated: animated) { coordinator in
 			NavigationState(stack: coordinator.timelineStack, isArticleCoverUp: true)
 		}
 	}
 
-	/// The article cover down, the stack as it is. `how` is for the diagnostics.
-	func popToTimeline(_ how: String = "programmatic") {
-		changeNavigation(animated: true, "close article (\(how))") { coordinator in
+	/// The article cover down, the stack as it is.
+	func popToTimeline() {
+		changeNavigation(animated: true) { coordinator in
 			NavigationState(stack: coordinator.navigationController.viewControllers, isArticleCoverUp: false)
 		}
 	}
 
 	/// Back to the tab’s first screen: the article cover down, then the feeds list, or the timeline in the other tabs.
 	func popToRoot() {
-		changeNavigation(animated: true, "pop to root") { coordinator in
+		changeNavigation(animated: true) { coordinator in
 			NavigationState(stack: coordinator.rootStack, isArticleCoverUp: false)
 		}
 	}
@@ -130,15 +129,13 @@ extension SceneCoordinator {
 		articleCoverHoldSerialNumber += 1
 		let serialNumber = articleCoverHoldSerialNumber
 		isArticleCoverHeld = true
-		NavigationLog.log("\(role.logName): article cover held for a link")
 		DispatchQueue.main.asyncAfter(deadline: .now() + Self.articleCoverHoldDuration) { [weak self] in
 			guard let self, self.isArticleCoverHeld, self.articleCoverHoldSerialNumber == serialNumber else {
 				return
 			}
 			self.isArticleCoverHeld = false
-			NavigationLog.log("\(self.role.logName): article cover hold ended, article found \(self.currentArticle != nil)")
 			if self.currentArticle == nil {
-				self.popToTimeline("link found no article")
+				self.popToTimeline()
 			}
 		}
 	}
@@ -176,11 +173,11 @@ private extension SceneCoordinator {
 	}
 
 	/// Makes the screen match the state `wantedState` returns, now or once a transition in flight has ended.
-	func changeNavigation(animated: Bool, _ name: String, to wantedState: @escaping @MainActor (SceneCoordinator) -> NavigationState) {
+	func changeNavigation(animated: Bool, to wantedState: @escaping @MainActor (SceneCoordinator) -> NavigationState) {
 		guard !isNavigationDisabled else {
 			return
 		}
-		let change = PendingNavigationChange(name: name, animated: animated, wantedState: wantedState)
+		let change = PendingNavigationChange(animated: animated, wantedState: wantedState)
 		if let transitionCoordinator = navigationTransitionCoordinator {
 			waitForTransition(transitionCoordinator, toRun: change)
 			return
@@ -192,7 +189,6 @@ private extension SceneCoordinator {
 	func waitForTransition(_ transitionCoordinator: any UIViewControllerTransitionCoordinator, toRun change: PendingNavigationChange) {
 		let isWaiting = pendingNavigationChange != nil
 		pendingNavigationChange = change
-		NavigationLog.log("\(role.logName): \(change.name) deferred until the transition in flight ends")
 		guard !isWaiting else {
 			return
 		}
@@ -208,7 +204,6 @@ private extension SceneCoordinator {
 			return
 		}
 		pendingNavigationChange = nil
-		NavigationLog.log("\(role.logName): deferred change runs: \(change.name)")
 		applyNavigationChange(change)
 	}
 
@@ -238,11 +233,11 @@ private extension SceneCoordinator {
 		let wasArticleCoverUp = isArticleCoverUp
 		if wasArticleCoverUp && !wanted.isArticleCoverUp {
 			// Under the cover, so without animation; the reader sees the cover go and the stack as it now is.
-			setStack(wanted.stack, animated: false, change.name)
-			dismissArticleCover(animated: change.animated, how: change.name)
+			setStack(wanted.stack, animated: false)
+			dismissArticleCover(animated: change.animated)
 			return
 		}
-		setStack(wanted.stack, animated: change.animated && !wasArticleCoverUp, change.name)
+		setStack(wanted.stack, animated: change.animated && !wasArticleCoverUp)
 		guard wanted.isArticleCoverUp && !wasArticleCoverUp else {
 			return
 		}
@@ -251,16 +246,14 @@ private extension SceneCoordinator {
 			waitForTransition(transitionCoordinator, toRun: change)
 			return
 		}
-		presentArticleCover(animated: change.animated, change.name)
+		presentArticleCover(animated: change.animated)
 	}
 
-	func presentArticleCover(animated: Bool, _ name: String) {
+	func presentArticleCover(animated: Bool) {
 		guard navigationController.viewIfLoaded?.window != nil else {
 			// Another tab is selected: a coordinator that isn’t on screen doesn’t present.
-			NavigationLog.log("\(role.logName): \(name): article cover not presented, the tab is not on screen")
 			return
 		}
-		NavigationLog.log("\(role.logName): \(name): present article cover, animated \(animated)")
 		isArticleCoverPresentationRequested = true
 		present(articleNavigationController, animated: animated) { [weak self] in
 			guard let self else {
@@ -269,19 +262,14 @@ private extension SceneCoordinator {
 			// `present` can wait for a sheet’s transition; a close asked for meanwhile wins.
 			let isStillWanted = self.isArticleCoverPresentationRequested && self.wantsArticleCover
 			self.isArticleCoverPresentationRequested = false
-			if !isStillWanted {
-				NavigationLog.log("\(self.role.logName): \(name): article cover no longer wanted, not presented")
-			}
 			return isStillWanted
 		}
 	}
 
-	func dismissArticleCover(animated: Bool, how: String) {
+	func dismissArticleCover(animated: Bool) {
 		guard let presenter = articleNavigationController.presentingViewController else {
 			return
 		}
-		articleNavigationController.dismissalDescription = how
-		NavigationLog.log("\(role.logName): dismiss article cover (\(how)), animated \(animated)")
 		// Under something it presented full screen (an image, Safari) the cover has already disappeared, and
 		// won’t see its own dismissal: the close is reported here instead.
 		let isCoverInWindow = articleNavigationController.viewIfLoaded?.window != nil
@@ -290,13 +278,12 @@ private extension SceneCoordinator {
 			guard !isCoverInWindow, let self else {
 				return
 			}
-			NavigationLog.log("\(self.role.logName): article cover dismissed from under a full-screen presentation")
 			self.articleWillClose()
 			self.articleWasClosed()
 		}
 	}
 
-	func setStack(_ wantedStack: [UIViewController], animated: Bool, _ name: String) {
+	func setStack(_ wantedStack: [UIViewController], animated: Bool) {
 		let stack = navigationController.viewControllers
 		guard !wantedStack.isEmpty, !Self.isSameStack(stack, wantedStack) else {
 			return
@@ -308,7 +295,6 @@ private extension SceneCoordinator {
 		} else {
 			navigationController.setViewControllers(wantedStack, animated: animated)
 		}
-		NavigationLog.log("\(role.logName): \(name), depth \(stack.count) to \(navigationController.viewControllers.count), top \(navigationController.topViewController.map { String(describing: type(of: $0)) } ?? "none"), animated \(animated)")
 	}
 
 	static func isSameStack(_ stack: [UIViewController], _ otherStack: [UIViewController]) -> Bool {

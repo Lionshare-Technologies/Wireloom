@@ -27,18 +27,20 @@ import SwiftUI
 		}
 	}
 
-	/// Sizes the tip to the collection view's width and text size, and makes room for it.
+	/// Sizes the tip to the list's width (its column's, on a wide window) and text size, and makes room for it.
 	func layout(in collectionView: UICollectionView) {
 		guard let hostingController else {
 			return
 		}
-		let width = collectionView.bounds.width
+		// On a wide window the tip is in the rows' centred column (ListColumnLayout).
+		let column = ListColumnLayout.columnFrame(in: collectionView)
+		let width = column?.width ?? collectionView.bounds.width
 		guard width > 0.0 else {
 			return
 		}
 		let fittingSize = hostingController.sizeThatFits(in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
 		let height = ceil(fittingSize.height)
-		let frame = CGRect(x: 0.0, y: -height, width: width, height: height)
+		let frame = CGRect(x: column?.minX ?? 0.0, y: -height, width: width, height: height)
 		if hostingController.view.frame != frame {
 			hostingController.view.frame = frame
 		}

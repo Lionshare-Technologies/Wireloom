@@ -4,7 +4,7 @@
 //
 //  Opens the Coverage Gap panel for the article in view
 //  (Technotes/CoverageGapsDesign.md 7.2 and 8.4): from the Coverage
-//  section's Show Coverage Gap link and the gap card's Show Details,
+//  section's Show Details button,
 //  anchored to the link in the page; and from a timeline row's menu.
 //
 
@@ -33,6 +33,6 @@ extension ArticleViewController {
 			return
 		}
 		coverageGapPanelPresenter.coordinator = coordinator
-		coverageGapPanelPresenter.show(article: article, sourceRect: sourceRect, in: sourceView, barButtonItem: shownSummarizeBarButtonItem, in: self)
+		coverageGapPanelPresenter.show(article: article, sourceRect: sourceRect, in: sourceView, sourceItem: shownSummarizeButton, in: self)
 	}
 }

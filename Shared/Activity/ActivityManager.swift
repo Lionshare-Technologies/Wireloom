@@ -39,15 +39,6 @@ import Images
 		activity.becomeCurrent()
 		return activity
 	}
-	#else // iOS
-	var stateRestorationActivity: NSUserActivity {
-		// State restoration uses UserDefaults; this activity is left non-current so it doesn't displace
-		// the reading/selecting activity that Handoff advertises.
-		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5368>
-		let activity = NSUserActivity(activityType: ActivityType.restoration.rawValue)
-		activity.persistentIdentifier = UUID().uuidString
-		return activity
-	}
 	#endif
 
 	init() {

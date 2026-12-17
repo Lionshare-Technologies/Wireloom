@@ -4,7 +4,7 @@
 //
 //  Shows the AI Summary panel over the article (design 4): a sheet with
 //  medium and large detents on iPhone and in compact width, and a 400 point
-//  popover from the Summarize bar button in regular width on iPad. The
+//  popover from the Summarize button in regular width on iPad. The
 //  containers are the system's own; nothing here draws a background.
 //
 
@@ -28,7 +28,7 @@ import StorySummarizer
 
 	/// Shows the panel for `article` on `scope`. When it is already showing,
 	/// it moves to that article and scope.
-	func show(article: Article, scope: SummaryScope, from barButtonItem: UIBarButtonItem?, in viewController: UIViewController) {
+	func show(article: Article, scope: SummaryScope, from sourceItem: (any UIPopoverPresentationControllerSourceItem)?, in viewController: UIViewController) {
 		if isShowing, let model {
 			model.show(article, scope: scope)
 			return
@@ -37,7 +37,7 @@ import StorySummarizer
 			return
 		}
 
-		let usesPopover = barButtonItem != nil && viewController.traitCollection.horizontalSizeClass == .regular
+		let usesPopover = sourceItem != nil && viewController.traitCollection.horizontalSizeClass == .regular
 		let panelModel = makeModel(article: article, scope: scope, container: usesPopover ? .popover : .sheet)
 		let hostingController = UIHostingController(rootView: SummaryPanelView(model: panelModel))
 		if #available(iOS 26, *) {
@@ -49,7 +49,7 @@ import StorySummarizer
 			hostingController.modalPresentationStyle = .popover
 			hostingController.sizingOptions = [.preferredContentSize]
 			if let popover = hostingController.popoverPresentationController {
-				popover.barButtonItem = barButtonItem
+				popover.sourceItem = sourceItem
 				popover.delegate = self
 				// In compact width the popover becomes the sheet.
 				Self.configure(popover.adaptiveSheetPresentationController, traitCollection: viewController.traitCollection)

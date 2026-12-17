@@ -15,21 +15,11 @@ import Account
 import Articles
 import Symbols
 import StorySummarizer
-import ArticleExtractor
 
 final class ArticleViewController: UIViewController {
 
-	typealias State = (extractedArticle: ExtractedArticle?,
-		isShowingExtractedArticle: Bool,
-		articleExtractorButtonState: ArticleExtractorButtonState,
-		windowScrollY: Int)
-
-	@IBOutlet private weak var nextUnreadBarButtonItem: UIBarButtonItem!
 	@IBOutlet private weak var prevArticleBarButtonItem: UIBarButtonItem!
 	@IBOutlet private weak var nextArticleBarButtonItem: UIBarButtonItem!
-	@IBOutlet private weak var readBarButtonItem: UIBarButtonItem!
-	@IBOutlet private weak var starBarButtonItem: UIBarButtonItem!
-	@IBOutlet private weak var actionBarButtonItem: UIBarButtonItem!
 
 	private var defaultControls: [UIBarButtonItem]?
 
@@ -41,26 +31,28 @@ final class ArticleViewController: UIViewController {
 		return pageViewController?.viewControllers?.first as? WebViewController
 	}
 
-	private var articleExtractorButton: ArticleExtractorButton = {
-		let button = ArticleExtractorButton(type: .system)
-		button.frame = CGRect(x: 0, y: 0, width: 44.0, height: 44.0)
-		button.setImage(Assets.Images.articleExtractorOff, for: .normal)
-		if #unavailable(iOS 26) {
-			button.tintColor = Assets.Colors.primaryAccent
-		} else {
-			button.tintColor = .label
-		}
-		return button
+	// Wireloom: the bottom bar is one bar button item whose custom view is a row of equal buttons:
+	// Read/Unread, Star, Reader View, Summarize (absent while summaries are Disabled), Open in Browser, Share.
+	// The row lays its buttons out itself (see The article's bars in Technotes/iOSNavigation.md).
+	private let toolbarButtonRow: UIStackView = {
+		let stackView = UIStackView()
+		stackView.axis = .horizontal
+		stackView.distribution = .fillEqually
+		stackView.alignment = .fill
+		stackView.spacing = 0.0
+		stackView.translatesAutoresizingMaskIntoConstraints = false
+		return stackView
 	}()
-
-	// Wireloom: the Summarize button, directly after Reader View, and the AI Summary panel it opens.
-	private var articleExtractorBarButtonItem: UIBarButtonItem?
-	private lazy var summarizeBarButtonItem: UIBarButtonItem = makeSummarizeBarButtonItem()
-	// Wireloom: Open in Browser, directly before Share.
-	private lazy var openInBrowserBarButtonItem: UIBarButtonItem = makeOpenInBrowserBarButtonItem()
+	private lazy var toolbarButtonRowItem = UIBarButtonItem(customView: toolbarButtonRow)
+	private lazy var toolbarButtonRowWidthConstraint: NSLayoutConstraint = makeToolbarButtonRowWidthConstraint()
+	private lazy var readButton: UIButton = makeToolbarButton(image: Assets.Images.circleClosed, title: NSLocalizedString("Mark as Read", comment: "Command"), action: #selector(toggleRead(_:)))
+	private lazy var starButton: UIButton = makeToolbarButton(image: Assets.Images.starOpen, title: NSLocalizedString("Star", comment: "Star"), action: #selector(toggleStar(_:)))
+	private let articleExtractorButton = ArticleExtractorButton(type: .system)
+	private lazy var summarizeButton: UIButton = makeSummarizeButton()
+	private lazy var openInBrowserButton: UIButton = makeToolbarButton(image: Assets.Images.safari, title: NSLocalizedString("Open in Browser", comment: "Command"), action: #selector(openInBrowserFromToolbar(_:)))
+	private lazy var shareButton: UIButton = makeToolbarButton(image: UIImage(systemName: "square.and.arrow.up"), title: NSLocalizedString("Share", comment: "Share button"), action: #selector(showActivityDialog(_:)))
+	// Wireloom: the AI Summary panel the Summarize button opens.
 	private let summaryPanelPresenter = SummaryPanelPresenter()
-	/// The bar's items without the Summarize button, which is absent while summaries are Disabled.
-	private var toolbarItemsWithoutSummarize: [UIBarButtonItem]?
 	private var isSummarizeButtonInBar = false
 	private var isSummarizeSymbolAnimating = false
 	private var wasSummaryWorking = false
@@ -70,15 +62,19 @@ final class ArticleViewController: UIViewController {
 	/// Show Coverage Gap command that arrived before the article view was on screen.
 	let coverageGapPanelPresenter = CoverageGapPanelPresenter()
 	var isCoverageGapPending = false
+	/// Wireloom: the source menu in the middle of the top bar while a story with two or more sources
+	/// is open (see ArticleViewController+SourceMenu.swift).
+	let sourceMenuButton = StorySourceMenuButton(frame: .zero)
 
-	private var horizontalToolbarItems: [UIBarButtonItem]?
-	private var horizontalRightBarButtonItems: [UIBarButtonItem]?
-	/// Wireloom: the top bar's own items (the article arrows), before Share joins them on a narrow screen.
-	private var articleArrowBarButtonItems: [UIBarButtonItem]?
-	/// Wireloom: kept, so rebuilding the bars with unchanged items does not reassign them.
-	private let shareFixedSpace = UIBarButtonItem.fixedSpace(8.0)
-	private let verticalBarFixedSpace = UIBarButtonItem.fixedSpace(0.0)
-	private var isUsingVerticalBarLayout = false
+	/// Wireloom: the bottom bar's row of buttons keeps this much clear at each side, beyond the safe area.
+	/// The system draws its glass around the row with padding of its own, which has to fit in this
+	/// margin too. Make it smaller for a wider bar, larger if the glass reaches the screen's edges.
+	private static let toolbarButtonRowSideMargin: CGFloat = 36.0
+	private static let toolbarButtonRowHeight: CGFloat = 44.0
+	/// No button of the row gets narrower than this, whatever the margin.
+	private static let minimumToolbarButtonWidth: CGFloat = 44.0
+	/// The size and weight of the row's symbols, to match the top bar's buttons.
+	private static let toolbarSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 17.0, weight: .medium, scale: .large)
 
 	weak var coordinator: SceneCoordinator!
 
@@ -87,12 +83,6 @@ final class ArticleViewController: UIViewController {
 	var article: Article? {
 		didSet {
 			Self.logger.debug("ArticleViewController: article didSet: \(self.article?.accountID ?? "nil") \(self.article?.articleID ?? "nil") \(self.article?.title ?? "nil")")
-
-			if oldValue != article {
-				// The launch-restoration scroll position belongs only to the restored article.
-				// <https://github.com/Ranchero-Software/NetNewsWire/issues/5243>
-				restoreScrollPosition = nil
-			}
 
 			if let controller = currentWebViewController, controller.article != article {
 				controller.setArticle(article)
@@ -133,24 +123,6 @@ final class ArticleViewController: UIViewController {
 		}
 	}
 
-	var restoreScrollPosition: (isShowingExtractedArticle: Bool, articleWindowScrollY: Int)? {
-		didSet {
-			if let rsp = restoreScrollPosition {
-				currentWebViewController?.setScrollPosition(isShowingExtractedArticle: rsp.isShowingExtractedArticle, articleWindowScrollY: rsp.articleWindowScrollY)
-			}
-		}
-	}
-
-	var currentState: State? {
-		guard let controller = currentWebViewController else { return nil}
-		return State(extractedArticle: controller.extractedArticle,
-					 isShowingExtractedArticle: controller.isShowingExtractedArticle,
-					 articleExtractorButtonState: controller.articleExtractorButtonState,
-					 windowScrollY: controller.windowScrollY)
-	}
-
-	var restoreState: State?
-
 	private let keyboardManager = KeyboardManager(type: .detail)
 	override var keyCommands: [UIKeyCommand]? {
 		return keyboardManager.keyCommands
@@ -165,7 +137,7 @@ final class ArticleViewController: UIViewController {
 		navigationItem.largeTitleDisplayMode = .never
 		// Wireloom: the article cover’s close button, at the leading edge (PrePublishDesign.md 7.1).
 		let closeBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak self] _ in
-			self?.coordinator?.closeArticle(by: "close button")
+			self?.coordinator?.closeArticle()
 		})
 		closeBarButtonItem.accessibilityLabel = NSLocalizedString("Close", comment: "Close")
 		navigationItem.leftBarButtonItem = closeBarButtonItem
@@ -183,63 +155,17 @@ final class ArticleViewController: UIViewController {
 		navigationItem.scrollEdgeAppearance = appearance
 		navigationItem.compactAppearance = appearance
 
-		#if compiler(>=6.4.2)
-		if #available(iOS 27.1, *) {
-			registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
-				self.updateBarItemsForVerticalBar()
-			}
-		}
-		#endif
+		configureSourceMenu()
 
-		articleExtractorButton.addTarget(self, action: #selector(toggleArticleExtractor(_:)), for: .touchUpInside)
-		let articleExtractorBarButtonItem = UIBarButtonItem(customView: articleExtractorButton)
-		articleExtractorBarButtonItem.title = NSLocalizedString("Reader View", comment: "Reader View")
-		self.articleExtractorBarButtonItem = articleExtractorBarButtonItem
-
-		if #available(iOS 26, *) {
-			#if compiler(>=6.4)
-			// visibilityPriority is new in iOS 27.
-			if #available(iOS 27, *) {
-				readBarButtonItem.visibilityPriority = .standard
-				starBarButtonItem.visibilityPriority = .standard
-				nextUnreadBarButtonItem.visibilityPriority = .high
-				articleExtractorBarButtonItem.visibilityPriority = .low
-				actionBarButtonItem.visibilityPriority = .high
-			}
-			#endif
-			#if compiler(>=6.4.2)
-			// A custom view’s axes can’t be inferred, so without this the button sits outside the vertical bar.
-			if #available(iOS 27.1, *) {
-				articleExtractorBarButtonItem.axisBehavior = .verticalPreferred
-			}
-			#endif
-			toolbarItems?.insert(articleExtractorBarButtonItem, at: 5)
-			if let shareIndex = toolbarItems?.firstIndex(where: { $0 === actionBarButtonItem }) {
-				toolbarItems?.insert(openInBrowserBarButtonItem, at: shareIndex)
-			}
-		} else {
-			let flex = { UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil) }
-			toolbarItems = [
-				readBarButtonItem,
-				flex(),
-				starBarButtonItem,
-				flex(),
-				nextUnreadBarButtonItem,
-				flex(),
-				articleExtractorBarButtonItem,
-				flex(),
-				openInBrowserBarButtonItem,
-				flex(),
-				actionBarButtonItem
-			]
-		}
-		toolbarItemsWithoutSummarize = toolbarItems
-		articleArrowBarButtonItems = navigationItem.rightBarButtonItems
-		installToolbarItems()
-		// Wireloom: Share moves between the bottom and top bars as the width changes.
-		registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (self: Self, _) in
-			self.installToolbarItems()
-		}
+		configureArticleExtractorButton()
+		toolbarButtonRow.addInteraction(UILargeContentViewerInteraction())
+		NSLayoutConstraint.activate([
+			toolbarButtonRowWidthConstraint,
+			toolbarButtonRow.heightAnchor.constraint(equalToConstant: Self.toolbarButtonRowHeight)
+		])
+		installToolbarButtons()
+		// Wireloom: the flexible spaces centre the row, wherever the bar would put a lone item.
+		toolbarItems = [UIBarButtonItem.flexibleSpace(), toolbarButtonRowItem, UIBarButtonItem.flexibleSpace()]
 
 		pageViewController = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal, options: [:])
 		pageViewController.delegate = self
@@ -262,20 +188,7 @@ final class ArticleViewController: UIViewController {
 			view.bottomAnchor.constraint(equalTo: pageViewController.view.bottomAnchor)
 		])
 
-		let controller: WebViewController
-		if let state = restoreState {
-			controller = createWebViewController(article, updateView: false)
-			controller.extractedArticle = state.extractedArticle
-			controller.isShowingExtractedArticle = state.isShowingExtractedArticle
-			controller.articleExtractorButtonState = state.articleExtractorButtonState
-			controller.windowScrollY = state.windowScrollY
-		} else {
-			controller = createWebViewController(article, updateView: true)
-		}
-
-		if let rsp = restoreScrollPosition {
-			controller.setScrollPosition(isShowingExtractedArticle: rsp.isShowingExtractedArticle, articleWindowScrollY: rsp.articleWindowScrollY)
-		}
+		let controller = createWebViewController(article)
 
 		articleExtractorButton.buttonState = controller.articleExtractorButtonState
 
@@ -308,6 +221,13 @@ final class ArticleViewController: UIViewController {
 		view.layoutIfNeeded()
 	}
 
+	override func viewDidLayoutSubviews() {
+		super.viewDidLayoutSubviews()
+		// Wireloom: the bottom bar's row of buttons spreads across the width the article now has.
+		updateToolbarButtonRowWidth()
+		updateSourceMenuWidth()
+	}
+
 	func updateUI() {
 		// Wireloom: the coordinator can set the article before the cover is presented and its outlets exist.
 		// viewDidLoad calls this again.
@@ -315,46 +235,50 @@ final class ArticleViewController: UIViewController {
 			return
 		}
 
+		updateSourceMenu()
+
 		guard let article = article else {
 			articleExtractorButton.isEnabled = false
-			nextUnreadBarButtonItem.isEnabled = false
 			prevArticleBarButtonItem.isEnabled = false
 			nextArticleBarButtonItem.isEnabled = false
-			readBarButtonItem.isEnabled = false
-			starBarButtonItem.isEnabled = false
-			actionBarButtonItem.isEnabled = false
-			openInBrowserBarButtonItem.isEnabled = false
+			readButton.isEnabled = false
+			starButton.isEnabled = false
+			shareButton.isEnabled = false
+			openInBrowserButton.isEnabled = false
 			updateSummarizeButton()
 			return
 		}
 
-		nextUnreadBarButtonItem.isEnabled = coordinator.isNextUnreadAvailable
 		prevArticleBarButtonItem.isEnabled = coordinator.isPrevArticleAvailable
 		nextArticleBarButtonItem.isEnabled = coordinator.isNextArticleAvailable
-		readBarButtonItem.isEnabled = true
-		starBarButtonItem.isEnabled = true
+		readButton.isEnabled = true
+		starButton.isEnabled = true
 
 		let permalinkPresent = article.preferredLink != nil
 		articleExtractorButton.isEnabled = permalinkPresent
-		actionBarButtonItem.isEnabled = permalinkPresent
-		openInBrowserBarButtonItem.isEnabled = permalinkPresent
+		shareButton.isEnabled = permalinkPresent
+		openInBrowserButton.isEnabled = permalinkPresent
 
 		if article.status.read {
-			readBarButtonItem.image = Assets.Images.circleOpen
-			readBarButtonItem.isEnabled = article.isAvailableToMarkUnread
-			readBarButtonItem.accLabelText = NSLocalizedString("Mark Article Unread", comment: "Mark Article Unread")
+			setToolbarImage(Assets.Images.circleOpen, on: readButton)
+			readButton.isEnabled = article.isAvailableToMarkUnread
+			readButton.accessibilityLabel = NSLocalizedString("Mark Article Unread", comment: "Mark Article Unread")
+			readButton.largeContentTitle = NSLocalizedString("Mark as Unread", comment: "Command")
 		} else {
-			readBarButtonItem.image = Assets.Images.circleClosed
-			readBarButtonItem.isEnabled = true
-			readBarButtonItem.accLabelText = NSLocalizedString("Selected - Mark Article Unread", comment: "Selected - Mark Article Unread")
+			setToolbarImage(Assets.Images.circleClosed, on: readButton)
+			readButton.isEnabled = true
+			readButton.accessibilityLabel = NSLocalizedString("Selected - Mark Article Unread", comment: "Selected - Mark Article Unread")
+			readButton.largeContentTitle = NSLocalizedString("Mark as Read", comment: "Command")
 		}
 
 		if article.status.starred {
-			starBarButtonItem.image = Assets.Images.starClosed
-			starBarButtonItem.accLabelText = NSLocalizedString("Selected - Star Article", comment: "Selected - Star Article")
+			setToolbarImage(Assets.Images.starClosed, on: starButton)
+			starButton.accessibilityLabel = NSLocalizedString("Selected - Star Article", comment: "Selected - Star Article")
+			starButton.largeContentTitle = NSLocalizedString("Unstar", comment: "Unstar")
 		} else {
-			starBarButtonItem.image = Assets.Images.starOpen
-			starBarButtonItem.accLabelText = NSLocalizedString("Star Article", comment: "Star Article")
+			setToolbarImage(Assets.Images.starOpen, on: starButton)
+			starButton.accessibilityLabel = NSLocalizedString("Star Article", comment: "Star Article")
+			starButton.largeContentTitle = NSLocalizedString("Star", comment: "Star")
 		}
 
 		updateSummarizeButton()
@@ -394,16 +318,14 @@ final class ArticleViewController: UIViewController {
 	/// Wireloom: a summary started, progressed, finished or failed, or a summary setting or the article’s story changed.
 	@objc func handleSummaryDidChange(_ notification: Notification) {
 		updateSummarizeButton()
+		// Wireloom: the story's sources may have changed.
+		updateSourceMenu()
 	}
 
 	// MARK: Actions
 
 	@IBAction func toggleArticleExtractor(_ sender: Any) {
 		currentWebViewController?.toggleArticleExtractor()
-	}
-
-	@IBAction func nextUnread(_ sender: Any) {
-		coordinator.selectNextUnread()
 	}
 
 	@IBAction func prevArticle(_ sender: Any) {
@@ -423,7 +345,7 @@ final class ArticleViewController: UIViewController {
 	}
 
 	@IBAction func showActivityDialog(_ sender: Any) {
-		currentWebViewController?.showActivityDialog(popOverBarButtonItem: actionBarButtonItem)
+		currentWebViewController?.showActivityDialog(popoverSourceItem: shareButton)
 	}
 
 	@objc func toggleReaderView(_ sender: Any?) {
@@ -474,7 +396,7 @@ final class ArticleViewController: UIViewController {
 
 	/// Wireloom: the left arrow key closes the article cover, back to the list.
 	@objc func navigateToTimeline(_ sender: Any?) {
-		coordinator.closeArticle(by: "left arrow")
+		coordinator.closeArticle()
 	}
 
 	@objc func scrollLineDown(_ sender: Any?) {
@@ -514,10 +436,6 @@ final class ArticleViewController: UIViewController {
 
 	func openInAppBrowser() {
 		currentWebViewController?.openInAppBrowser()
-	}
-
-	func setScrollPosition(isShowingExtractedArticle: Bool, articleWindowScrollY: Int) {
-		currentWebViewController?.setScrollPosition(isShowingExtractedArticle: isShowingExtractedArticle, articleWindowScrollY: articleWindowScrollY)
 	}
 }
 
@@ -667,64 +585,12 @@ private extension ArticleViewController {
 		currentWebViewController?.findInteraction?.presentFindNavigator(showingReplace: false)
 	}
 
-	func createWebViewController(_ article: Article?, updateView: Bool = true) -> WebViewController {
+	func createWebViewController(_ article: Article?) -> WebViewController {
 		let controller = WebViewController()
 		controller.coordinator = coordinator
 		controller.delegate = self
-		controller.setArticle(article, updateView: updateView)
+		controller.setArticle(article)
 		return controller
-	}
-
-	/// With a vertical bar (Duo), Next Unread moves up below Previous and Next Article, near mid-column where the thumb rests.
-	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5566>
-	///
-	/// Rebuilds the bars only when the layout changes. The trait-change handler fires even when
-	/// the vertical bar edge hasn’t changed, and rebuilding the toolbar during the push transition
-	/// can leave the Reader View and Share buttons drawn in the navigation bar.
-	/// <https://github.com/Ranchero-Software/NetNewsWire/issues/5595>
-	func updateBarItemsForVerticalBar() {
-		let useVerticalBarLayout = hasVerticalBar
-		guard useVerticalBarLayout != isUsingVerticalBarLayout else {
-			return
-		}
-		isUsingVerticalBarLayout = useVerticalBarLayout
-		applyBarItems()
-	}
-
-	/// Wireloom: puts the current items in the bars. Split from `updateBarItemsForVerticalBar`, which only
-	/// rebuilds when the vertical bar comes or goes, because Summarize, Open in Browser and Share also
-	/// change the items. A bar is only reassigned when its items differ, as #5595 asks.
-	func applyBarItems() {
-		let newToolbarItems: [UIBarButtonItem]?
-		let newRightBarButtonItems: [UIBarButtonItem]?
-		if #available(iOS 26, *), isUsingVerticalBarLayout {
-			newToolbarItems = horizontalToolbarItems?.filter { $0 !== nextUnreadBarButtonItem }
-			newRightBarButtonItems = [nextUnreadBarButtonItem, verticalBarFixedSpace] + (horizontalRightBarButtonItems ?? [])
-		} else {
-			newToolbarItems = horizontalToolbarItems
-			newRightBarButtonItems = horizontalRightBarButtonItems
-		}
-		if !Self.areSameItems(toolbarItems, newToolbarItems) {
-			toolbarItems = newToolbarItems
-		}
-		if !Self.areSameItems(navigationItem.rightBarButtonItems, newRightBarButtonItems) {
-			navigationItem.rightBarButtonItems = newRightBarButtonItems
-		}
-	}
-
-	static func areSameItems(_ items: [UIBarButtonItem]?, _ otherItems: [UIBarButtonItem]?) -> Bool {
-		let items = items ?? []
-		let otherItems = otherItems ?? []
-		return items.count == otherItems.count && zip(items, otherItems).allSatisfy { $0 === $1 }
-	}
-
-	var hasVerticalBar: Bool {
-		#if compiler(>=6.4.2)
-		if #available(iOS 27.1, *) {
-			return traitCollection.verticalBarEdge != .unspecified
-		}
-		#endif
-		return false
 	}
 
 	func syncArticleExtractorButtonState() {
@@ -733,43 +599,20 @@ private extension ArticleViewController {
 
 	// MARK: Open in Browser (Wireloom)
 
-	func makeOpenInBrowserBarButtonItem() -> UIBarButtonItem {
-		let item = UIBarButtonItem(image: Assets.Images.safari, style: .plain, target: self, action: #selector(openInBrowserFromToolbar(_:)))
-		let title = NSLocalizedString("Open in Browser", comment: "Command")
-		item.title = title
-		item.accessibilityLabel = title
-		#if compiler(>=6.4)
-		// visibilityPriority is new in iOS 27.
-		if #available(iOS 27, *) {
-			item.visibilityPriority = .low
-		}
-		#endif
-		return item
-	}
-
 	@objc func openInBrowserFromToolbar(_ sender: Any?) {
 		coordinator.showBrowserForCurrentArticle()
 	}
 
 	// MARK: AI Summary (Wireloom)
 
-	func makeSummarizeBarButtonItem() -> UIBarButtonItem {
-		let image = UIImage(systemName: SummarySymbol.summarize)
-		let item = UIBarButtonItem(image: image, style: .plain, target: self, action: #selector(summarizeFromToolbar(_:)))
-		item.title = StorySummaryStrings.summarizeArticleTitle
-		item.accessibilityLabel = StorySummaryStrings.summarizeArticleTitle
+	func makeSummarizeButton() -> UIButton {
+		let button = makeToolbarButton(image: UIImage(systemName: SummarySymbol.summarize), title: StorySummaryStrings.summarizeArticleTitle, action: #selector(summarizeFromToolbar(_:)))
 		// A long press offers both summaries by name.
 		let menuElement = UIDeferredMenuElement.uncached { [weak self] completion in
 			completion(self?.summarizeMenuActions() ?? [])
 		}
-		item.menu = UIMenu(children: [menuElement])
-		#if compiler(>=6.4)
-		// visibilityPriority is new in iOS 27.
-		if #available(iOS 27, *) {
-			item.visibilityPriority = .standard
-		}
-		#endif
-		return item
+		button.menu = UIMenu(children: [menuElement])
+		return button
 	}
 
 	/// Summarize Article and, when the article’s story has two or more sources, Summarize Story.
@@ -792,34 +635,105 @@ private extension ArticleViewController {
 		return actions
 	}
 
-	/// Puts the Summarize button directly after Reader View, or leaves it out while summaries are Disabled.
-	/// On a narrow screen (iPhone, narrow iPad split view) the bar has no room for every button,
-	/// so Share moves up beside the article arrows and Open in Browser ends the bar.
-	func installToolbarItems() {
-		var items = toolbarItemsWithoutSummarize ?? []
-		let isEnabled = StorySummaryController.shared.isEnabled
-		if isEnabled, let extractorIndex = items.firstIndex(where: { $0 === articleExtractorBarButtonItem }) {
-			if #available(iOS 26, *) {
-				items.insert(summarizeBarButtonItem, at: extractorIndex + 1)
-			} else {
-				items.insert(contentsOf: [UIBarButtonItem.flexibleSpace(), summarizeBarButtonItem], at: extractorIndex + 1)
-			}
+	// MARK: Bottom Bar (Wireloom)
+
+	/// The colour of the bottom bar's buttons: the label colour in the glass bar of iOS 26, where
+	/// bar buttons are not tinted, and the app's accent colour before.
+	static var toolbarButtonTintColor: UIColor {
+		if #unavailable(iOS 26) {
+			return Assets.Colors.primaryAccent
 		}
+		return .label
+	}
+
+	/// A button of the bottom bar's row. It fills its slot of the row, so the whole slot is its tap target.
+	/// `title` is its accessibility label and its name in the large content viewer.
+	func makeToolbarButton(image: UIImage?, title: String, action: Selector) -> UIButton {
+		var configuration = UIButton.Configuration.plain()
+		configuration.image = image
+		configuration.preferredSymbolConfigurationForImage = Self.toolbarSymbolConfiguration
+		configuration.contentInsets = .zero
+		let button = UIButton(configuration: configuration)
+		button.tintColor = Self.toolbarButtonTintColor
+		button.addTarget(self, action: action, for: .touchUpInside)
+		button.accessibilityLabel = title
+		// A bar button item gets the large content viewer and the pointer's hover from the bar. A custom view doesn't.
+		button.showsLargeContentViewer = true
+		button.scalesLargeContentImage = true
+		button.largeContentTitle = title
+		button.largeContentImage = image
+		button.isPointerInteractionEnabled = true
+		return button
+	}
+
+	/// Reader View is a button with its own states. It goes in the row as it is.
+	func configureArticleExtractorButton() {
+		articleExtractorButton.setImage(Assets.Images.articleExtractorOff, for: .normal)
+		articleExtractorButton.setPreferredSymbolConfiguration(Self.toolbarSymbolConfiguration, forImageIn: .normal)
+		articleExtractorButton.tintColor = Self.toolbarButtonTintColor
+		articleExtractorButton.addTarget(self, action: #selector(toggleArticleExtractor(_:)), for: .touchUpInside)
+		articleExtractorButton.showsLargeContentViewer = true
+		articleExtractorButton.scalesLargeContentImage = true
+		articleExtractorButton.largeContentTitle = NSLocalizedString("Reader View", comment: "Reader View")
+		articleExtractorButton.largeContentImage = Assets.Images.articleExtractorOff
+		articleExtractorButton.isPointerInteractionEnabled = true
+	}
+
+	func setToolbarImage(_ image: UIImage?, on button: UIButton) {
+		guard button.configuration?.image !== image else {
+			return
+		}
+		button.configuration?.image = image
+		button.largeContentImage = image
+	}
+
+	/// Below required, so nothing is unsatisfiable while the bar offers the row less than it asks for.
+	func makeToolbarButtonRowWidthConstraint() -> NSLayoutConstraint {
+		let constraint = toolbarButtonRow.widthAnchor.constraint(equalToConstant: Self.minimumToolbarButtonWidth)
+		constraint.priority = UILayoutPriority(999)
+		return constraint
+	}
+
+	/// Puts the bottom bar's buttons in the row: Read, Star, Reader View, Summarize, Open in Browser, Share.
+	/// The Summarize button goes directly after Reader View, or is left out while summaries are Disabled.
+	/// The row gives its buttons equal widths, however many there are, and only changes when they differ.
+	func installToolbarButtons() {
+		let isEnabled = StorySummaryController.shared.isEnabled
+		var buttons: [UIView] = [readButton, starButton, articleExtractorButton]
+		if isEnabled {
+			buttons.append(summarizeButton)
+		}
+		buttons.append(contentsOf: [openInBrowserButton, shareButton])
 		isSummarizeButtonInBar = isEnabled
 
-		var rightItems = articleArrowBarButtonItems ?? []
-		if traitCollection.horizontalSizeClass == .compact, let shareIndex = items.firstIndex(where: { $0 === actionBarButtonItem }) {
-			items.remove(at: shareIndex)
-			if #unavailable(iOS 26), shareIndex > 0 {
-				// The flexible space that stood between Open in Browser and Share.
-				items.remove(at: shareIndex - 1)
+		let currentButtons = toolbarButtonRow.arrangedSubviews
+		let isUnchanged = currentButtons.count == buttons.count && zip(currentButtons, buttons).allSatisfy { $0 === $1 }
+		if !isUnchanged {
+			for button in currentButtons {
+				toolbarButtonRow.removeArrangedSubview(button)
+				button.removeFromSuperview()
 			}
-			// The first right item is the rightmost, so Share goes to the left of the arrows.
-			rightItems += [shareFixedSpace, actionBarButtonItem]
+			for button in buttons {
+				toolbarButtonRow.addArrangedSubview(button)
+			}
 		}
-		horizontalRightBarButtonItems = rightItems
-		horizontalToolbarItems = items
-		applyBarItems()
+		updateToolbarButtonRowWidth()
+	}
+
+	/// The row's width: the view's width less the safe area and a margin at each side, and no more
+	/// than `ListColumnLayout.barMaximumWidth`. The system ignored a width set on each bar button
+	/// item, so the row is one item's custom view and this one constraint is the only size the bar is given.
+	func updateToolbarButtonRowWidth() {
+		guard isViewLoaded else {
+			return
+		}
+		let sideInsets = view.safeAreaInsets.left + view.safeAreaInsets.right + (Self.toolbarButtonRowSideMargin * 2.0)
+		let availableWidth = min(view.bounds.width - sideInsets, ListColumnLayout.barMaximumWidth)
+		let minimumWidth = CGFloat(toolbarButtonRow.arrangedSubviews.count) * Self.minimumToolbarButtonWidth
+		let width = max(availableWidth, minimumWidth).rounded(.down)
+		if toolbarButtonRowWidthConstraint.constant != width {
+			toolbarButtonRowWidthConstraint.constant = width
+		}
 	}
 
 	/// The Summarize button’s state: plain, working, or tinted when a summary exists for the article or its story.
@@ -829,34 +743,34 @@ private extension ArticleViewController {
 		}
 		let controller = StorySummaryController.shared
 		if controller.isEnabled != isSummarizeButtonInBar {
-			installToolbarItems()
+			installToolbarButtons()
 		}
 		guard controller.isEnabled else {
 			summaryPanelPresenter.dismiss()
 			return
 		}
 
-		let item = summarizeBarButtonItem
+		let button = summarizeButton
 		guard let article else {
-			item.isEnabled = false
-			item.tintColor = nil
-			item.accessibilityValue = nil
+			button.isEnabled = false
+			button.tintColor = Self.toolbarButtonTintColor
+			button.accessibilityValue = nil
 			setSummarizeSymbolAnimating(false)
 			return
 		}
 
-		item.isEnabled = controller.canSummarize(article)
+		button.isEnabled = controller.canSummarize(article)
 		let scope = controller.scopeForToolbarPress(article: article, isShownFromStoryList: coordinator?.isArticleShownFromStoryList ?? false)
-		item.title = StorySummaryStrings.toolbarTitle(for: scope)
-		item.accessibilityLabel = StorySummaryStrings.toolbarTitle(for: scope)
+		button.largeContentTitle = StorySummaryStrings.toolbarTitle(for: scope)
+		button.accessibilityLabel = StorySummaryStrings.toolbarTitle(for: scope)
 
 		let isWorking = controller.isWorking(for: article)
 		let hasSummary = controller.hasStoredSummary(for: article)
-		item.tintColor = hasSummary ? Assets.Colors.primaryAccent : nil
+		button.tintColor = hasSummary ? Assets.Colors.primaryAccent : Self.toolbarButtonTintColor
 		if isWorking {
-			item.accessibilityValue = StorySummaryStrings.summarizingAccessibilityValue
+			button.accessibilityValue = StorySummaryStrings.summarizingAccessibilityValue
 		} else {
-			item.accessibilityValue = hasSummary ? StorySummaryStrings.summaryAvailableAccessibilityValue : nil
+			button.accessibilityValue = hasSummary ? StorySummaryStrings.summaryAvailableAccessibilityValue : nil
 		}
 
 		setSummarizeSymbolAnimating(isWorking)
@@ -869,14 +783,13 @@ private extension ArticleViewController {
 		guard shouldAnimate != isSummarizeSymbolAnimating else {
 			return
 		}
-		// UIBarButtonItem has no symbol effects on iOS 18, so the symbol stays still; the accessibility value says "Summarizing".
+		// The symbol stays still; the accessibility value says "Summarizing".
 		isSummarizeSymbolAnimating = shouldAnimate
 	}
 
 	func showSummaryPanel(for article: Article, scope: SummaryScope) {
 		summaryPanelPresenter.coordinator = coordinator
-		let barButtonItem = isSummarizeButtonInBar ? summarizeBarButtonItem : nil
-		summaryPanelPresenter.show(article: article, scope: scope, from: barButtonItem, in: self)
+		summaryPanelPresenter.show(article: article, scope: scope, from: shownSummarizeButton, in: self)
 	}
 
 }
@@ -887,7 +800,7 @@ extension ArticleViewController {
 
 	/// Wireloom: the Summarize button when it is in the bar, where a Coverage Gap popover is
 	/// anchored when the page gives no link rectangle (Coverage Gaps design 8.4).
-	var shownSummarizeBarButtonItem: UIBarButtonItem? {
-		isSummarizeButtonInBar ? summarizeBarButtonItem : nil
+	var shownSummarizeButton: UIButton? {
+		isSummarizeButtonInBar ? summarizeButton : nil
 	}
 }

@@ -110,11 +110,15 @@ The bar never relies on colour alone: the text beside it says the same thing, an
 
 Below an article that belongs to a multi-source story, Wireloom adds a **Coverage** section:
 
-- the coverage bar and a summary line;
-- the other sources, in Left, Center and Right columns, each with its headline. Sources with no label are listed under **No Label**;
-- a note when a side has no coverage, such as "No source you follow on the Right has covered this story."
+- **The plot.** The five positions from Left to Right, with each source that covered the story standing on its own position, so you can see at a glance whether coverage is level or lopsided. Under the scale are the totals for Left, Center and Right. In a wide window each source is shown with its name. Sources with no lean label have no place on the scale; the plot says how many there are.
+- **Summarize Story**, or **Show Story Summary** when a summary is stored (see AI summaries).
+- **All, Left, Center, Right.** Choose a side to list only its sources; **All** lists every side. Each button shows its number of sources.
+- **The sources**, grouped by side, each with its icon, name, lean label, when it reported and its headline. The article you are reading is marked **Reading now**. Sources with no label are listed under **No Label**. A side with more than three sources shows the first three and "and 2 more".
+- A note when a side has no coverage, such as "No source you follow on the Right has covered this story."
 
-Select a source to open its article in Wireloom. The section uses your article theme's fonts and colours, so it works with every theme.
+Select a source to open its article in Wireloom. The section takes its text colour from your article theme, so it works with every theme, and it follows the article text size. Lean is never shown by colour alone: every source has its position on the scale and its label in words, and VoiceOver reads the counts.
+
+When the story has a coverage gap, the section also shows the gap: see Finding out more about a gap.
 
 What selecting a source does depends on the list you are in:
 
@@ -182,8 +186,9 @@ Coverage Gaps compares sides, so it needs **2 labelled feeds on each of at least
 
 ### Finding out more about a gap
 
-- An article opened from **Coverage Gaps** starts with a gap card: the side, the strength, one sentence and a small chart. **Show Details** opens the Coverage Gap panel.
-- From any list, **Show Coverage Gap** opens the same panel: in the article's Coverage section, in a row's context menu (and as its VoiceOver action), and on the Mac in Article > Show Coverage Gap.
+- The article's **Coverage** section shows the gap in one place, below the article. Above the plot are the side, the strength and one sentence. In the plot, each source you follow that has not covered the story is a ring, the totals read "4 of 5", and the thin side has a dashed outline and an outlined number. In the list, the thin side comes first and names your sources that have not covered the story. **Show Details** opens the Coverage Gap panel.
+- An open gap is shown this way in every list. A gap that has since closed is shown only in an article opened from **Coverage Gaps**.
+- **Show Coverage Gap** opens the same panel from a row's context menu (and as its VoiceOver action), and on the Mac from Article > Show Coverage Gap.
 
 The panel (a sheet on iPhone, a popover on iPad and the Mac) shows your sources on each side, when each side reported, the headlines by side, words and names one side used that the other did not, the sources that covered the story and the ones that have not, **Search for This Story**, and a footnote on what the comparison can and cannot say.
 
@@ -282,7 +287,7 @@ You choose in the Stories settings (on the Mac, Wireloom > Settings > Stories; o
 
 - **Apple Intelligence (Local)** (on this device). Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and writes the summary on your device with Apple's on-device model. The text is not sent to any AI service, and there is no key and no cost. It needs a device that supports Apple Intelligence, running iOS 26, iPadOS 26 or macOS 26 or later; elsewhere the choice is dimmed, with the reason. Its summaries are plainer, and it reads at most 6 sources of a story.
 - **Claude** (your own Anthropic API key). When you press Summarize, Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and sends that text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize.
-- **Disabled.** No summaries. The Summarize button is hidden on iPhone and iPad and dimmed on the Mac, and the Coverage section has no summary link.
+- **Disabled.** No summaries. The Summarize button is hidden on iPhone and iPad and dimmed on the Mac, and the Coverage section has no summary button.
 
 Until you choose, Wireloom uses Apple Intelligence (Local) where the on-device model is ready and Claude elsewhere. Claude does nothing without a key.
 
@@ -304,7 +309,7 @@ Other ways in, which name their scope and always start it when nothing is stored
 
 - Mac: Article > **Summarize Article** (Command-Y) and **Summarize Story** (Shift-Command-Y); the same two in an article row's context menu.
 - iPhone and iPad: long-press the Summarize button, or an article row, for the same two commands; with a keyboard, Command-Y and Shift-Command-Y.
-- The first line of an article's Coverage section: **Summarize Story**, or **Show Story Summary** when one is stored.
+- The button under the plot in an article's Coverage section: **Summarize Story**, or **Show Story Summary** when one is stored.
 
 ### What a summary shows
 

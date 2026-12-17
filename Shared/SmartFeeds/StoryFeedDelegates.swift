@@ -225,7 +225,7 @@ extension SmartFeedsController {
 	}
 
 	/// True for the Coverage Gaps smart feed: its rows show the gap line, and
-	/// an article opened from it shows the gap card.
+	/// an article opened from it shows a closed gap too in its Coverage section.
 	func isCoverageGapsFeed(_ object: Any?) -> Bool {
 		guard let smartFeed = object as? SmartFeed else {
 			return false

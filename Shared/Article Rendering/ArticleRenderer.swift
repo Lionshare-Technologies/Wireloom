@@ -319,6 +319,8 @@ private extension ArticleRenderer {
 		if !showsPrimaryImage, let primaryImage = Self.primaryImage(imageLink: imageLink, thumbnailLink: nil, attachments: attachments, body: body, bodyImageIdentities: bodyImageIdentities), !primaryMediaURLs.contains(primaryImage.url), !attachments.contains(primaryImage) {
 			attachments.insert(primaryImage, at: 0)
 		}
+		// Wireloom: a picture the feed lists at more than one size is shown once.
+		attachments = Self.removingRepeatedImages(attachments, shownURLs: primaryMediaURLs)
 
 		// Templates without [[enclosures]] get them at the end of the body.
 		var enclosures = Self.enclosuresHTML(attachments: attachments, body: body, bodyImageIdentities: bodyImageIdentities, posterURL: imageLink ?? thumbnailLink)

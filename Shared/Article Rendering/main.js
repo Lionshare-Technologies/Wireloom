@@ -131,12 +131,379 @@ document.addEventListener("click", event => {
 	}
 });
 
+// Wireloom: a picture is shown once.
+//
+// Feeds repeat pictures: the article image again at the top of the text, a lazy-loading image and
+// its <noscript> copy, the same photo at two sizes. The first one in the page is kept (the article
+// image, then the text, then the enclosures) and the later ones are hidden.
+//
+// wlImageIdentity says when two addresses are the same picture. It is the rule of
+// ArticleRenderer.imageIdentity, which leaves a repeated article image or enclosure out of the page
+// in the first place:
+//
+// 1. A resizing service that takes the picture's address as a query parameter (url, src, u, image,
+//    img or source, as in /_next/image?url=…photo.jpg&w=800) stands for the address it wraps.
+// 2. The scheme, host, port and fragment are ignored: copies are often served by a CDN or a
+//    resizing proxy that puts the original address in its path (i0.wp.com/example.com/uploads/photo.jpg).
+// 3. The identity is the last two path components (the folder and the file name), lowercased.
+//    Different file names in one folder are always different pictures.
+// 4. These are taken off the end of the file name, before its extension: a second extension an
+//    image optimizer adds (photo.jpg.webp), a WordPress size (photo-1024x683.jpg) or -scaled, a
+//    WordPress edit stamp (photo-e1699999999999.jpg), a high-resolution mark (photo_2x.png,
+//    photo@2x.png), and _thumb or _preview.
+// 5. When the file name has an image extension, the query is ignored (?w=1024,
+//    ?quality=75&strip=all&w=744, ?resize=…, ?fit=…). When it has none (/image.php?id=12,
+//    /photo/12345?w=800), the query is part of the identity, without the parameters in
+//    wlSizeQueryParameters, since there the query may be what says which picture it is.
+//
+// An <img> has one address: data-nnw-src (the original of an image served from the timeline's
+// copy), else src, which wlLoadLazyImages has filled from data-lazy-src, data-src or data-original,
+// else the first candidate of its srcset or of its <picture>'s first <source>. The other srcset
+// candidates and <source>s are sizes of that picture and are not compared.
+
+const wlImageExtensions = new Set(["jpg", "jpeg", "jpe", "jfif", "png", "gif", "webp", "avif", "heic", "heif", "bmp", "tif", "tiff", "svg", "ico"]);
+const wlAddedImageExtensions = new Set(["webp", "avif"]);
+const wlWrappedURLQueryParameters = new Set(["url", "src", "u", "image", "img", "source"]);
+const wlSizeQueryParameters = new Set(["w", "h", "width", "height", "q", "quality", "fit", "crop", "resize", "zoom", "dpr", "auto", "fm", "format", "strip", "ssl", "name", "size"]);
+const wlMaximumUnwrappingDepth = 2;
+const wlLazySourceAttributes = ["data-lazy-src", "data-src", "data-original"];
+const wlLazySrcsetAttributes = ["data-lazy-srcset", "data-srcset"];
+
+// A picture narrower or shorter than this is decoration (an icon, an avatar, an emoji, a rule):
+// it may repeat, and it never joins a gallery.
+const wlMinimumContentImageSize = 120;
+const wlDecorationClassPattern = /(?:^|[\s_-])(?:emoji|twemoji|smiley|avatar|gravatar|icon|nozoom|activityIndicator)(?:$|[\s_-])/i;
+
+const wlCaptionSelector = "figcaption, .wp-caption-text, .wp-element-caption, .nnw-primary-image-caption, .nnw-enclosure-caption, [class*='caption-text'], [class*='image-caption'], [class*='img-caption'], [class*='photo-caption']";
+const wlArticleBodySelector = "#bodyContainer, #body-container, .articleBody, .article-body";
+// What may be wrapped around a picture with nothing else in it.
+const wlImageWrapperTags = new Set(["A", "P", "DIV", "FIGURE", "PICTURE", "SPAN", "CENTER", "NOSCRIPT", "B", "STRONG", "EM", "I", "FONT"]);
+const wlRepeatClass = "wl-repeat";
+
+// The hidden repeats of each kept picture whose size isn't known yet.
+const wlUnconfirmedRepeats = new WeakMap();
+
+function wlFileExtension(fileName) {
+	const dotIndex = fileName.lastIndexOf(".");
+	return dotIndex > 0 ? fileName.substring(dotIndex + 1).toLowerCase() : null;
+}
+
+function wlHasImageExtension(fileName) {
+	return wlImageExtensions.has(wlFileExtension(fileName));
+}
+
+// The address a resizing service was asked for, when a query parameter holds one.
+// An address with no scheme gets a stand-in host, which the identity ignores.
+function wlWrappedImageURLString(url) {
+	for (const [name, value] of url.searchParams) {
+		if (!value || !wlWrappedURLQueryParameters.has(name.toLowerCase())) {
+			continue;
+		}
+		const fileName = value.split(/[?#]/)[0].split("/").pop();
+		if (!wlHasImageExtension(fileName)) {
+			continue;
+		}
+		return value.includes("://") ? value : "https://wrapped.invalid/" + value.replace(/^\/+/, "");
+	}
+	return null;
+}
+
+// Null for an address that can't be compared: a data: or blob: URL, or one with no path.
+function wlImageIdentity(urlString, baseURI, unwrappingDepth = wlMaximumUnwrappingDepth) {
+	let url;
+	try {
+		url = new URL(String(urlString).trim(), baseURI || undefined);
+	} catch (error) {
+		return null;
+	}
+	if (/^(?:data|blob|about|javascript):$/i.test(url.protocol)) {
+		return null;
+	}
+	const wrappedURLString = unwrappingDepth > 0 ? wlWrappedImageURLString(url) : null;
+	if (wrappedURLString) {
+		return wlImageIdentity(wrappedURLString, null, unwrappingDepth - 1);
+	}
+
+	let path = url.pathname;
+	try {
+		path = decodeURIComponent(path);
+	} catch (error) {
+		// A stray % in the path: compare it as it is.
+	}
+	const pathComponents = path.split("/").filter(component => component !== "");
+	if (pathComponents.length === 0) {
+		return null;
+	}
+	let fileName = pathComponents[pathComponents.length - 1];
+	if (wlAddedImageExtensions.has(wlFileExtension(fileName))) {
+		const shortenedFileName = fileName.substring(0, fileName.lastIndexOf("."));
+		if (wlHasImageExtension(shortenedFileName)) {
+			fileName = shortenedFileName;
+		}
+	}
+	fileName = fileName.replace(/-(?:\d+x\d+|scaled)(?=\.[A-Za-z0-9]+$)/, "").replace(/-e\d{10,13}(?=\.[A-Za-z0-9]+$)/, "").replace(/[_@][23]x(?=\.[A-Za-z0-9]+$)/, "").replace(/_(?:thumb|preview)(?=\.[A-Za-z0-9]+$)/, "");
+	const identity = pathComponents.slice(-2, -1).concat(fileName).join("/").toLowerCase();
+	if (wlHasImageExtension(fileName)) {
+		return identity;
+	}
+	const query = Array.from(url.searchParams).filter(([name]) => !wlSizeQueryParameters.has(name.toLowerCase())).map(([name, value]) => name + "=" + value).sort().join("&");
+	return query === "" ? identity : identity + "?" + query;
+}
+
+function wlIsLoadableImageURL(urlString) {
+	return typeof urlString === "string" && urlString.trim() !== "" && !/^\s*(?:data|blob|about|javascript):/i.test(urlString) && !/[{}]/.test(urlString);
+}
+
+function wlFirstSrcsetCandidate(srcset) {
+	const candidate = (srcset || "").trim().split(/\s+/)[0].replace(/,+$/, "");
+	return wlIsLoadableImageURL(candidate) ? candidate : null;
+}
+
+// Lazy-loading images keep the real address in a data attribute, with a placeholder or nothing
+// in src, for a script of the site's that never runs here.
+function wlLoadLazyImages() {
+	document.querySelectorAll("img, picture > source").forEach(element => {
+		if (element.closest("#wireloomCoverage") || element.hasAttribute("data-nnw-src") || element.hasAttribute("data-canonical-src")) {
+			return;
+		}
+		for (const name of wlLazySrcsetAttributes) {
+			const srcset = element.getAttribute(name);
+			if (wlFirstSrcsetCandidate(srcset)) {
+				element.setAttribute("srcset", srcset);
+				break;
+			}
+		}
+		if (element.tagName !== "IMG") {
+			return;
+		}
+		for (const name of wlLazySourceAttributes) {
+			const source = element.getAttribute(name);
+			if (wlIsLoadableImageURL(source)) {
+				if (element.getAttribute("src") !== source) {
+					element.setAttribute("src", source);
+				}
+				break;
+			}
+		}
+	});
+}
+
+function wlImageSource(img) {
+	const originalSource = img.getAttribute("data-nnw-src");
+	if (wlIsLoadableImageURL(originalSource)) {
+		return originalSource;
+	}
+	const source = img.getAttribute("src");
+	if (wlIsLoadableImageURL(source)) {
+		return source;
+	}
+	const candidate = wlFirstSrcsetCandidate(img.getAttribute("srcset"));
+	if (candidate) {
+		return candidate;
+	}
+	const pictureSource = img.parentElement && img.parentElement.tagName === "PICTURE" ? img.parentElement.querySelector("source[srcset]") : null;
+	return pictureSource ? wlFirstSrcsetCandidate(pictureSource.getAttribute("srcset")) : null;
+}
+
+// A width or height in pixels from the attribute, else from the inline style. Null for none, a percentage or another unit.
+function wlPixelDimension(img, name) {
+	for (const value of [img.getAttribute(name), img.style[name]]) {
+		const match = /^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/i.exec(value || "");
+		if (match) {
+			return parseFloat(match[1]);
+		}
+	}
+	return null;
+}
+
+// "content", "decoration", or "unknown" for a picture with no size attributes that hasn't loaded.
+function wlImageKind(img) {
+	if (wlDecorationClassPattern.test(img.getAttribute("class") || "") || img.id === "nnwImageIcon") {
+		return "decoration";
+	}
+	const width = wlPixelDimension(img, "width");
+	const height = wlPixelDimension(img, "height");
+	if ((width !== null && width < wlMinimumContentImageSize) || (height !== null && height < wlMinimumContentImageSize)) {
+		return "decoration";
+	}
+	if (width !== null || height !== null) {
+		return "content";
+	}
+	if (img.complete && img.naturalWidth > 0) {
+		return img.naturalWidth < wlMinimumContentImageSize && img.naturalHeight < wlMinimumContentImageSize ? "decoration" : "content";
+	}
+	return "unknown";
+}
+
+function wlIsRendered(element) {
+	return getComputedStyle(element).display !== "none";
+}
+
+function wlIsCaption(element) {
+	return element.matches(wlCaptionSelector) && !element.querySelector("img, iframe, video, picture, table");
+}
+
+// True for what a wrapper may have beside its picture: white space, line breaks, the picture's
+// caption, <source>s, a <noscript> the browser didn't parse, and hidden repeats.
+function wlIsImageFurniture(node) {
+	if (node.nodeType === Node.TEXT_NODE) {
+		return node.textContent.trim() === "";
+	}
+	if (node.nodeType !== Node.ELEMENT_NODE) {
+		return true;
+	}
+	if (node.tagName === "BR" || node.tagName === "SOURCE" || node.classList.contains(wlRepeatClass)) {
+		return true;
+	}
+	if (node.tagName === "NOSCRIPT" && node.children.length === 0) {
+		return true;
+	}
+	return wlIsCaption(node);
+}
+
+// The outermost element that holds this picture and nothing else but its caption: the <figure>,
+// <p>, <a> or <div> around it. The picture itself when it has text or other pictures beside it.
+// Never `limit` or anything outside it.
+function wlImageBlock(img, limit) {
+	let block = img;
+	while (true) {
+		const parent = block.parentElement;
+		if (!parent || parent === limit || parent === document.body || !wlImageWrapperTags.has(parent.tagName) || parent.matches(wlArticleBodySelector) || parent.classList.contains("wl-gallery")) {
+			return block;
+		}
+		for (const sibling of parent.childNodes) {
+			if (sibling !== block && !wlIsImageFurniture(sibling)) {
+				return block;
+			}
+		}
+		block = parent;
+	}
+}
+
+function wlCaption(block) {
+	if (block.tagName === "IMG") {
+		return null;
+	}
+	for (const element of block.querySelectorAll(wlCaptionSelector)) {
+		if (wlIsCaption(element) && !element.closest("." + wlRepeatClass) && element.textContent.trim() !== "") {
+			return element;
+		}
+	}
+	return null;
+}
+
+function wlNormalizedText(element) {
+	return element.textContent.replace(/\s+/g, " ").trim();
+}
+
+// Puts a hidden repeat's caption with the kept picture, which has none. False when there's no good place for it.
+function wlMoveCaption(caption, kept, keptBlock) {
+	const container = kept.closest(".nnw-primary-image, .nnw-enclosure");
+	if (container) {
+		const div = document.createElement("div");
+		div.className = container.classList.contains("nnw-primary-image") ? "nnw-primary-image-caption" : "nnw-enclosure-caption";
+		div.textContent = wlNormalizedText(caption);
+		container.appendChild(div);
+		caption.remove();
+		return true;
+	}
+	let figure = kept.closest("figure");
+	if (!figure || !keptBlock.contains(figure)) {
+		if (keptBlock === kept && kept.parentElement.closest("p, h1, h2, h3, h4, h5, h6, li, td, a")) {
+			return false;
+		}
+		figure = document.createElement("figure");
+		keptBlock.parentNode.insertBefore(figure, keptBlock);
+		figure.appendChild(keptBlock);
+	}
+	let figcaption = caption;
+	if (caption.tagName !== "FIGCAPTION") {
+		figcaption = document.createElement("figcaption");
+		while (caption.firstChild) {
+			figcaption.appendChild(caption.firstChild);
+		}
+		caption.remove();
+	}
+	figure.appendChild(figcaption);
+	return true;
+}
+
+// Hides a picture that repeats `kept`, with the wrapper it was alone in. Its caption goes too
+// when it says what the kept picture's caption says; it moves to the kept picture when that has
+// none; otherwise it stays where it is, without its picture.
+function wlHideRepeat(img, kept) {
+	let block = wlImageBlock(img, null);
+	const caption = wlCaption(block);
+	if (caption) {
+		const keptBlock = wlImageBlock(kept, null);
+		const keptCaption = wlCaption(keptBlock);
+		const isSameCaption = keptCaption && wlNormalizedText(keptCaption).toLowerCase() === wlNormalizedText(caption).toLowerCase();
+		if (!isSameCaption && (keptCaption || !wlMoveCaption(caption, kept, keptBlock))) {
+			block = wlImageBlock(img, caption.parentElement);
+		}
+	}
+	block.classList.add(wlRepeatClass);
+	// A lazy image that isn't rendered is never downloaded.
+	img.setAttribute("loading", "lazy");
+	return block;
+}
+
+function wlHideRepeatedImages() {
+	const keptImages = new Map();
+	for (const img of document.body.querySelectorAll("img")) {
+		if (img.closest("#wireloomCoverage, ." + wlRepeatClass)) {
+			continue;
+		}
+		if (wlImageKind(img) === "decoration" || !wlIsRendered(img)) {
+			continue;
+		}
+		const identity = wlImageIdentity(wlImageSource(img), document.baseURI);
+		if (!identity) {
+			continue;
+		}
+		const kept = keptImages.get(identity);
+		if (!kept) {
+			keptImages.set(identity, img);
+			continue;
+		}
+		const block = wlHideRepeat(img, kept);
+		if (wlImageKind(kept) === "unknown") {
+			const repeats = wlUnconfirmedRepeats.get(kept) || [];
+			repeats.push(block);
+			wlUnconfirmedRepeats.set(kept, repeats);
+		}
+	}
+}
+
+// A kept picture that turns out to be decoration, such as a small ornament between sections, gets its repeats back.
+function wlShowRepeatsOfDecoration(img) {
+	const repeats = wlUnconfirmedRepeats.get(img);
+	if (!repeats) {
+		return;
+	}
+	wlUnconfirmedRepeats.delete(img);
+	if (wlImageKind(img) !== "decoration") {
+		return;
+	}
+	for (const block of repeats) {
+		block.classList.remove(wlRepeatClass);
+		const images = block.tagName === "IMG" ? [block] : block.querySelectorAll("img");
+		images.forEach(repeat => repeat.removeAttribute("loading"));
+	}
+}
+
+document.addEventListener("load", event => {
+	if (event.target instanceof HTMLImageElement) {
+		wlShowRepeatsOfDecoration(event.target);
+	}
+}, true);
+
 // Convert all Feedbin proxy images to be used as src, otherwise change image locations to be absolute if not already
 function convertImgSrc() {
 	document.querySelectorAll("img").forEach(element => {
 		if (element.hasAttribute("data-canonical-src")) {
 			element.src = element.getAttribute("data-canonical-src")
-		} else if (!element.hasAttribute("data-nnw-src") && !/^[a-z]+\:\/\//i.test(element.src)) {
+		} else if (element.hasAttribute("src") && !element.hasAttribute("data-nnw-src") && !/^[a-z]+\:\/\//i.test(element.src)) {
 			element.src = new URL(element.src, document.baseURI).href;
 		}
 	});
@@ -349,11 +716,13 @@ function processPage() {
 	inlineVideos();
 	sizeTailwindSVGs();
 	constrainBodyRelativeIframes();
+	wlLoadLazyImages();
 	convertImgSrc();
 	flattenPreElements();
 	styleLocalFootnotes();
 	removeWpSmiley()
 	removeInstapaperIgnoreElements();
+	wlHideRepeatedImages();
 	postRenderProcessing();
 }
 

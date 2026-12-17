@@ -112,6 +112,13 @@ img.twemoji, img.emoji {
 	font-size: 0.9em;
 }
 
+/* Wireloom: a picture that repeats an earlier one in the page (wlHideRepeatedImages in main.js).
+   The ID in :is() matches nothing; it is there so no theme rule outranks this one. */
+
+:is(html, #wl-repeat-rule) body .wl-repeat {
+	display: none !important;
+}
+
 /* Hide the external link at the bottom of Daring Fireball posts */
 
 .x-netnewswire-hide {

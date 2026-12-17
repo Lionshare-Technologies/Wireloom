@@ -54,7 +54,7 @@ extension ArticleRenderer {
 	#gallery .wl-gallery-tile img:not(.activityIndicator) { display: block !important; float: none !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: none !important; height: auto !important; min-height: 100% !important; max-height: none !important; aspect-ratio: 4 / 3 !important; object-fit: cover !important; object-position: center !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; transform: none !important; }
 	#gallery .wl-gallery-tile.wl-gallery-small img:not(.activityIndicator) { object-fit: scale-down !important; }
 	#gallery .wl-gallery-tile :is(figcaption, br) { display: none !important; }
-	#gallery > .wl-gallery-tile.wl-gallery-open { grid-column: 1 / -1 !important; grid-row: auto !important; }
+	#gallery > .wl-gallery-tile.wl-gallery-open, #gallery.wl-gallery-lead > .wl-gallery-tile.wl-gallery-open:first-child { grid-column: 1 / -1 !important; grid-row: auto !important; }
 	#gallery .wl-gallery-tile.wl-gallery-open img:not(.activityIndicator) { width: auto !important; max-width: 100% !important; min-height: 0 !important; max-height: 85vh !important; aspect-ratio: auto !important; object-fit: contain !important; margin: 0 auto !important; }
 	@media (min-resolution: 2dppx) { #gallery > .wl-gallery-tile { border-width: 0.5px !important; } }
 	@supports not (-webkit-touch-callout: none) { #gallery .wl-gallery-tile img { cursor: zoom-in; } #gallery .wl-gallery-tile.wl-gallery-open img { cursor: zoom-out; } #gallery .wl-gallery-tile a img { cursor: pointer; } }

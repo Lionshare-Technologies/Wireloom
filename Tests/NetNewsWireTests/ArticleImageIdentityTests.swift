@@ -36,6 +36,8 @@ import Articles
 			"https://nypress.example/wp-content/uploads/sites/2/2026/12/harbor-fire-1024x683.jpg.webp",
 			"https://nypress.example/wp-content/uploads/sites/2/2026/12/harbor-fire.jpg.avif",
 			"https://i0.wp.com/nypress.example/wp-content/uploads/sites/2/2026/12/harbor-fire.jpg?resize=640%2C427&ssl=1",
+			"https://nypress.example/cdn-cgi/image/width=800,quality=80/https://nypress.example/wp-content/uploads/sites/2/2026/12/harbor-fire.jpg",
+			"https://cdn.example/image/fetch/w_1456,c_limit,f_auto/https%3A%2F%2Fnypress.example%2Fwp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Fharbor-fire.jpg",
 			"https://nypress.example/_next/image?url=https%3A%2F%2Fnypress.example%2Fwp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Fharbor-fire.jpg&w=828&q=75",
 			"https://nypress.example/_next/image?url=%2Fwp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Fharbor-fire.jpg&w=828",
 			"https://images.proxy.example/?url=nypress.example/wp-content/uploads/sites/2/2026/12/harbor-fire.jpg&w=600"

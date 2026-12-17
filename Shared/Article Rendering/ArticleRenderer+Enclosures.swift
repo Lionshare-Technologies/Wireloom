@@ -186,7 +186,9 @@ private extension ArticleRenderer {
 			return resolvedImageIdentity(wrappedURLString, unwrappingDepth: unwrappingDepth - 1)
 		}
 
-		let pathComponents = url.pathComponents.filter { $0 != "/" }
+		// A component can hold a whole percent-encoded address (`…/fetch/w_1456/https%3A%2F%2Fexample.com%2Fphoto.jpg`),
+		// which has slashes of its own once decoded. Splitting again gives the same components however Foundation decoded it.
+		let pathComponents = url.pathComponents.flatMap { $0.split(separator: "/").map { String($0) } }
 		guard let lastPathComponent = pathComponents.last else {
 			return nil
 		}

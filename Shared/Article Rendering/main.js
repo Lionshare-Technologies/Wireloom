@@ -181,6 +181,8 @@ const wlArticleBodySelector = "#bodyContainer, #body-container, .articleBody, .a
 // What may be wrapped around a picture with nothing else in it.
 const wlImageWrapperTags = new Set(["A", "P", "DIV", "FIGURE", "PICTURE", "SPAN", "CENTER", "NOSCRIPT", "B", "STRONG", "EM", "I", "FONT"]);
 const wlRepeatClass = "wl-repeat";
+// A later copy this many times as wide as the first is kept in the first one's place.
+const wlMuchLargerRatio = 1.5;
 
 // The hidden repeats of each kept picture: {block, img}, block being what was hidden.
 const wlRepeats = new WeakMap();
@@ -210,11 +212,14 @@ function wlWrappedImageURLString(url) {
 	return null;
 }
 
-// Null for an address that can't be compared: a data: or blob: URL, or one with no path.
+// Null for an address that can't be compared: none at all, a data: or blob: URL, or one with no path.
 function wlImageIdentity(urlString, baseURI, unwrappingDepth = wlMaximumUnwrappingDepth) {
+	if (typeof urlString !== "string" || urlString.trim() === "") {
+		return null;
+	}
 	let url;
 	try {
-		url = new URL(String(urlString).trim(), baseURI || undefined);
+		url = new URL(urlString.trim(), baseURI || undefined);
 	} catch (error) {
 		return null;
 	}
@@ -226,13 +231,15 @@ function wlImageIdentity(urlString, baseURI, unwrappingDepth = wlMaximumUnwrappi
 		return wlImageIdentity(wrappedURLString, null, unwrappingDepth - 1);
 	}
 
-	let path = url.pathname;
-	try {
-		path = decodeURIComponent(path);
-	} catch (error) {
-		// A stray % in the path: compare it as it is.
-	}
-	const pathComponents = path.split("/").filter(component => component !== "");
+	// A component can hold a whole percent-encoded address (…/fetch/w_1456/https%3A%2F%2Fexample.com%2Fphoto.jpg).
+	const pathComponents = url.pathname.split("/").flatMap(component => {
+		try {
+			return decodeURIComponent(component).split("/");
+		} catch (error) {
+			// A stray %: compare the component as it is.
+			return [component];
+		}
+	}).filter(component => component !== "");
 	if (pathComponents.length === 0) {
 		return null;
 	}
@@ -261,11 +268,34 @@ function wlFirstSrcsetCandidate(srcset) {
 	return wlIsLoadableImageURL(candidate) ? candidate : null;
 }
 
+// What a lazy-loading image has in src until a script of the site's swaps in the real address.
+const wlPlaceholderFileNamePattern = /placeholder|blank|spacer|lazy|loading|1x1|pixel|transparent|gr[ae]y\.gif/i;
+const wlMaximumPlaceholderDataURLLength = 4096;
+
+// True for no src, about:blank, a small data: URL, or a file named like a placeholder.
+function wlIsPlaceholderSource(source) {
+	if (typeof source !== "string" || source.trim() === "") {
+		return true;
+	}
+	if (/^\s*data:/i.test(source)) {
+		return source.length <= wlMaximumPlaceholderDataURLLength;
+	}
+	if (!wlIsLoadableImageURL(source)) {
+		return true;
+	}
+	return wlPlaceholderFileNamePattern.test(source.split(/[?#]/)[0].split("/").pop());
+}
+
 // Lazy-loading images keep the real address in a data attribute, with a placeholder or nothing
-// in src, for a script of the site's that never runs here.
+// in src, for a script of the site's that never runs here. An image with a real src keeps it:
+// some sites put a full-size copy for a lightbox in data-src.
 function wlLoadLazyImages() {
 	document.querySelectorAll("img, picture > source").forEach(element => {
 		if (element.closest("#wireloomCoverage") || element.hasAttribute("data-nnw-src") || element.hasAttribute("data-canonical-src")) {
+			return;
+		}
+		const isImage = element.tagName === "IMG";
+		if (isImage ? !wlIsPlaceholderSource(element.getAttribute("src")) : wlFirstSrcsetCandidate(element.getAttribute("srcset")) !== null) {
 			return;
 		}
 		for (const name of wlLazySrcsetAttributes) {
@@ -275,15 +305,13 @@ function wlLoadLazyImages() {
 				break;
 			}
 		}
-		if (element.tagName !== "IMG") {
+		if (!isImage) {
 			return;
 		}
 		for (const name of wlLazySourceAttributes) {
 			const source = element.getAttribute(name);
 			if (wlIsLoadableImageURL(source)) {
-				if (element.getAttribute("src") !== source) {
-					element.setAttribute("src", source);
-				}
+				element.setAttribute("src", source);
 				break;
 			}
 		}
@@ -337,8 +365,36 @@ function wlImageKind(img) {
 	return "unknown";
 }
 
+// For the walk down the article's text, which has already checked each ancestor.
 function wlIsRendered(element) {
 	return getComputedStyle(element).display !== "none";
+}
+
+// False when the image or anything around it is hidden: display: none, a closed <details>, content-visibility: hidden.
+function wlIsVisible(img) {
+	return typeof img.checkVisibility === "function" ? img.checkVisibility() : img.getClientRects().length > 0;
+}
+
+// True for an image the browser has given up on. One with no address at all isn't one.
+function wlHasFailedToLoad(img) {
+	return img.complete && img.naturalWidth === 0 && wlImageSource(img) !== null;
+}
+
+// The width in pixels an image is known to have: its width attribute, else the size in its file name (photo-1024x683.jpg). Null when unknown.
+function wlKnownWidth(img) {
+	const width = wlPixelDimension(img, "width");
+	if (width !== null) {
+		return width;
+	}
+	const match = /-(\d+)x\d+(?:\.[A-Za-z0-9]+)+(?:[?#]|$)/.exec(wlImageSource(img) || "");
+	return match ? parseFloat(match[1]) : null;
+}
+
+// True when both widths are known and `img` is at least wlMuchLargerRatio times as wide as `other`.
+function wlIsMuchLarger(img, other) {
+	const width = wlKnownWidth(img);
+	const otherWidth = wlKnownWidth(other);
+	return width !== null && otherWidth !== null && otherWidth > 0 && width >= otherWidth * wlMuchLargerRatio;
 }
 
 function wlIsCaption(element) {
@@ -450,16 +506,21 @@ function wlHideRepeat(img, kept) {
 	return block;
 }
 
+// The first copy of a picture is kept and the later ones are hidden. Two exceptions: a copy that
+// can't be seen or has failed to load is neither kept nor hidden, and a later copy known to be
+// much larger than the kept one (wlMuchLargerRatio) is kept in its place, so a thumbnail doesn't
+// stand in for the photo.
 function wlHideRepeatedImages() {
 	const keptImages = new Map();
 	for (const img of document.body.querySelectorAll("img")) {
 		if (img.closest("#wireloomCoverage, ." + wlRepeatClass)) {
 			continue;
 		}
-		if (wlImageKind(img) === "decoration" || !wlIsRendered(img)) {
+		if (wlImageKind(img) === "decoration" || !wlIsVisible(img) || wlHasFailedToLoad(img)) {
 			continue;
 		}
-		const identity = wlImageIdentity(wlImageSource(img), document.baseURI);
+		const source = wlImageSource(img);
+		const identity = source === null ? null : wlImageIdentity(source, document.baseURI);
 		if (!identity) {
 			continue;
 		}
@@ -469,8 +530,15 @@ function wlHideRepeatedImages() {
 			continue;
 		}
 		const repeats = wlRepeats.get(kept) || [];
-		repeats.push({block: wlHideRepeat(img, kept), img: img});
-		wlRepeats.set(kept, repeats);
+		if (wlIsMuchLarger(img, kept)) {
+			wlRepeats.delete(kept);
+			repeats.push({block: wlHideRepeat(kept, img), img: kept});
+			wlRepeats.set(img, repeats);
+			keptImages.set(identity, img);
+		} else {
+			repeats.push({block: wlHideRepeat(img, kept), img: img});
+			wlRepeats.set(kept, repeats);
+		}
 	}
 }
 
@@ -517,8 +585,13 @@ function wlShowRepeatOfFailedImage(img) {
 // where the first picture was, and the text stays in its order around it.
 //
 // Captions aren't counted as text. Decoration (see wlMinimumContentImageSize) is never part of a
-// gallery, and neither is anything in a table. A picture with no size attributes that hasn't
-// loaded counts as a picture.
+// gallery, and neither is anything in a table. An image with no size attributes that hasn't loaded
+// counts only with other evidence that it is a picture (wlIsLikelyPicture); nothing waits for it to
+// load, so nothing moves after the page is shown.
+//
+// Pictures whose captions carry the story stay as they are: no gallery when at least half of the
+// group's pictures have a caption and those captions average more than
+// wlGalleryMaximumAverageCaptionWords words, credits not counted.
 const wlGalleryMinimumRunLength = 3;
 const wlGalleryMaximumWordsBetweenImages = 25;
 const wlGalleryMinimumImagesInArticle = 4;
@@ -527,12 +600,18 @@ const wlGalleryMaximumWordsPerImage = 12;
 // the width and height. With an even number every tile is the same size, which leaves no
 // half-filled row in two columns.
 const wlGalleryMinimumImagesForLeadTile = 5;
+const wlGalleryMaximumAverageCaptionWords = 8;
+// File extensions photographs have. Badges, buttons and diagrams are mostly PNG, GIF or SVG.
+const wlPhotoExtensions = new Set(["jpg", "jpeg", "jpe", "jfif", "webp", "avif", "heic", "heif"]);
+const wlNotAPictureHintPattern = /badge|button|btn|logo|icon|sprite|banner|avatar|emoji|share|social|app-?store|google-?play|download|subscribe|donate|pixel|spacer/i;
+// A credit at the end of a caption: "Photo: A. Alder", "Image courtesy of …", "© Agency", "(AP Photo/A. Alder)".
+const wlCaptionCreditPattern = /(?:\b(?:photo(?:graph)?s?|images?|pictures?|credits?|illustrations?|graphics?)\s*(?:by\b|:|credit\b:?|courtesy\b|\/)|\bcourtesy of\b|©)[\s\S]{0,60}$|\([^()]{0,60}\)\s*$/i;
 
 const wlGalleryBreakTags = new Set(["IFRAME", "VIDEO", "AUDIO", "TABLE", "PRE", "OBJECT", "EMBED"]);
 const wlGallerySkippedTags = new Set(["SCRIPT", "STYLE", "TEMPLATE", "SOURCE", "SVG", "MATH"]);
 // Removed, as a picture's wrappers are, when moving its pictures to a gallery leaves it empty.
 const wlGalleryEmptiedTags = new Set(["BLOCKQUOTE", "UL", "OL", "LI", "SECTION", "ASIDE"]);
-const wlCJKCharacterPattern = /[぀-ヿ㐀-鿿가-힯]/g;
+const wlCJKCharacterPattern = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g;
 
 // Words that have a letter or a digit. Chinese, Japanese and Korean text has no spaces: two characters count as a word.
 function wlWordCount(text) {
@@ -541,9 +620,45 @@ function wlWordCount(text) {
 	return words.length + (cjkCharacters ? Math.ceil(cjkCharacters.length / 2) : 0);
 }
 
-// The article's text in reading order, as pictures ({img}), counts of words ({words}) and
-// things a run can't continue across ({isBreak}).
-function wlGalleryItems(container) {
+// True when there's reason to take an image for a picture and not a badge or a button: a size of
+// wlMinimumContentImageSize or more (attributes, or natural size once loaded); or, with no size
+// known, a <figure> or a caption around it, or a photograph's file extension with nothing in its
+// address, class or description that says otherwise.
+function wlIsLikelyPicture(img, container) {
+	const kind = wlImageKind(img);
+	if (kind !== "unknown") {
+		return kind === "content";
+	}
+	const figure = img.closest("figure");
+	if ((figure && container.contains(figure)) || wlCaption(wlImageBlock(img, container))) {
+		return true;
+	}
+	const source = wlImageSource(img) || "";
+	const fileName = source.split(/[?#]/)[0].split("/").pop();
+	const link = img.closest("a[href]");
+	const hints = [source, img.getAttribute("class"), img.getAttribute("alt"), link ? link.getAttribute("class") : ""].join(" ");
+	return wlPhotoExtensions.has(wlFileExtension(fileName)) && !wlNotAPictureHintPattern.test(hints);
+}
+
+// A caption's words, without its credit.
+function wlCaptionWordCount(caption) {
+	const copy = caption.cloneNode(true);
+	copy.querySelectorAll("cite, small, [class*='credit'], [class*='byline']").forEach(element => element.remove());
+	return wlWordCount(copy.textContent.replace(/\s+/g, " ").trim().replace(wlCaptionCreditPattern, ""));
+}
+
+// True when the pictures' captions say too much to be put out of sight.
+function wlHasSubstantialCaptions(images, container) {
+	const wordCounts = images.map(img => wlCaption(wlImageBlock(img, container))).map(caption => caption ? wlCaptionWordCount(caption) : 0).filter(count => count > 0);
+	if (wordCounts.length * 2 < images.length) {
+		return false;
+	}
+	return wordCounts.reduce((sum, count) => sum + count, 0) / wordCounts.length > wlGalleryMaximumAverageCaptionWords;
+}
+
+// The text under `root`, part of the article's text in `container`, in reading order: pictures
+// ({img}), counts of words ({words}) and things a run can't continue across ({isBreak}).
+function wlGalleryItems(root, container) {
 	const items = [];
 	const visit = parent => {
 		for (const node of parent.childNodes) {
@@ -564,11 +679,11 @@ function wlGalleryItems(container) {
 			if (tagName === "NOSCRIPT" && node.children.length === 0) {
 				continue;
 			}
-			if (!wlIsRendered(node)) {
+			if (!wlIsRendered(node) || (tagName === "DETAILS" && !node.open)) {
 				continue;
 			}
 			if (tagName === "IMG") {
-				if (wlImageKind(node) !== "decoration" && wlImageSource(node)) {
+				if (wlImageSource(node) && !wlHasFailedToLoad(node) && wlIsLikelyPicture(node, container)) {
 					items.push({img: node});
 				}
 			} else if (wlGalleryBreakTags.has(tagName)) {
@@ -578,15 +693,16 @@ function wlGalleryItems(container) {
 			}
 		}
 	};
-	visit(container);
+	visit(root);
 	return items;
 }
 
 // The groups of pictures to show as galleries: every picture for a picture article, else each run.
-function wlGalleryGroups(items) {
+// None for pictures with substantial captions.
+function wlGalleryGroups(items, container) {
 	const images = items.filter(item => item.img).map(item => item.img);
 	const words = items.reduce((sum, item) => sum + (item.words || 0), 0);
-	if (images.length >= wlGalleryMinimumImagesInArticle && words < wlGalleryMaximumWordsPerImage * images.length) {
+	if (images.length >= wlGalleryMinimumImagesInArticle && words < wlGalleryMaximumWordsPerImage * images.length && !wlHasSubstantialCaptions(images, container)) {
 		return [images];
 	}
 
@@ -594,7 +710,7 @@ function wlGalleryGroups(items) {
 	let run = [];
 	let wordsSinceImage = 0;
 	const endRun = () => {
-		if (run.length >= wlGalleryMinimumRunLength) {
+		if (run.length >= wlGalleryMinimumRunLength && !wlHasSubstantialCaptions(run, container)) {
 			groups.push(run);
 		}
 		run = [];
@@ -643,6 +759,19 @@ function wlGalleryClassName(count) {
 	return className;
 }
 
+// What goes into a tile: the image, with its <picture>, and with the link it is alone in.
+function wlTileContent(img, block) {
+	let content = img;
+	if (content.parentElement.tagName === "PICTURE") {
+		content = content.parentElement;
+	}
+	const link = content.parentElement;
+	if (link.tagName === "A" && link.hasAttribute("href") && block.contains(link)) {
+		content = link;
+	}
+	return content;
+}
+
 // Moves the pictures into a grid where the first one was. A tile holds the <img>, with its
 // <picture> and the link it is alone in, so a tap does what it does for any picture in an
 // article. The wrapper each picture was alone in goes; its caption becomes the picture's title
@@ -650,8 +779,17 @@ function wlGalleryClassName(count) {
 function wlBuildGallery(images, container) {
 	const gallery = document.createElement("div");
 	gallery.className = wlGalleryClassName(images.length);
-	const firstBlock = wlImageBlock(images[0], container);
-	firstBlock.parentNode.insertBefore(gallery, firstBlock);
+	// The grid goes where the first picture's block was, or before the list (or quote, or section)
+	// around it when that holds nothing but this gallery's pictures: a grid inside a list item would keep its bullet.
+	let anchor = wlImageBlock(images[0], container);
+	const firstContent = wlTileContent(images[0], anchor);
+	if (firstContent.contains(anchor)) {
+		anchor = firstContent;
+	}
+	while (anchor.parentElement !== container && container.contains(anchor.parentElement) && wlGalleryEmptiedTags.has(anchor.parentElement.tagName) && wlGalleryItems(anchor.parentElement, container).every(item => item.img && images.includes(item.img))) {
+		anchor = anchor.parentElement;
+	}
+	anchor.parentNode.insertBefore(gallery, anchor);
 
 	for (const img of images) {
 		const block = wlImageBlock(img, container);
@@ -659,14 +797,8 @@ function wlBuildGallery(images, container) {
 		const captionText = caption ? wlNormalizedText(caption) : "";
 		const formerParent = block.parentElement;
 
-		let content = img;
-		if (content.parentElement.tagName === "PICTURE") {
-			content = content.parentElement;
-		}
-		const link = content.parentElement;
-		if (link.tagName === "A" && link.hasAttribute("href") && block.contains(link)) {
-			content = link;
-		}
+		const content = wlTileContent(img, block);
+		const formerContentParent = content.parentElement;
 
 		const tile = document.createElement("span");
 		tile.className = "wl-gallery-tile";
@@ -681,10 +813,12 @@ function wlBuildGallery(images, container) {
 				img.setAttribute("alt", captionText);
 			}
 		}
-		if (block !== content && block !== gallery && !block.contains(gallery)) {
+		// `content` holds `block` when a <picture> has more in it than its sources and its image.
+		if (block !== content && !content.contains(block) && !block.contains(gallery)) {
 			block.remove();
 		}
 		wlRemoveEmptyWrappers(formerParent, container);
+		wlRemoveEmptyWrappers(formerContentParent, container);
 		wlMarkSmallGalleryImage(img);
 	}
 }
@@ -702,7 +836,7 @@ function wlBuildGalleries() {
 	if (!container) {
 		return;
 	}
-	for (const images of wlGalleryGroups(wlGalleryItems(container))) {
+	for (const images of wlGalleryGroups(wlGalleryItems(container, container), container)) {
 		wlBuildGallery(images, container);
 	}
 }
@@ -923,6 +1057,15 @@ function removeInstapaperIgnoreElements() {
 	document.querySelectorAll(".instapaper_ignore").forEach(element => element.remove());
 }
 
+// Wireloom: markup nobody foresaw must not stop the rest of the page's processing.
+function wlRunSafely(step) {
+	try {
+		step();
+	} catch (error) {
+		console.error(error);
+	}
+}
+
 function processPage() {
 	// stripStyles must run first — wrapFrames sets aspect-ratio on fixed-size iframes, which stripStyles would remove.
 	stripStyles();
@@ -932,14 +1075,14 @@ function processPage() {
 	inlineVideos();
 	sizeTailwindSVGs();
 	constrainBodyRelativeIframes();
-	wlLoadLazyImages();
+	wlRunSafely(wlLoadLazyImages);
 	convertImgSrc();
 	flattenPreElements();
 	styleLocalFootnotes();
 	removeWpSmiley()
 	removeInstapaperIgnoreElements();
-	wlHideRepeatedImages();
-	wlBuildGalleries();
+	wlRunSafely(wlHideRepeatedImages);
+	wlRunSafely(wlBuildGalleries);
 	postRenderProcessing();
 }
 

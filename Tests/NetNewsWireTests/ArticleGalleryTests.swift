@@ -44,5 +44,7 @@ import Testing
 		#expect(css.contains("gap: 6px !important;"))
 		#expect(css.contains("border-radius: 10px !important;"))
 		#expect(css.contains(".wl-gallery-lead > .wl-gallery-tile:first-child { grid-column: span 2 !important; grid-row: span 2 !important; }"))
+		// An opened lead tile spans the grid like any other: its rule names the lead tile, to outrank the rule above.
+		#expect(css.contains(".wl-gallery-lead > .wl-gallery-tile.wl-gallery-open:first-child { grid-column: 1 / -1 !important; grid-row: auto !important; }"))
 	}
 }

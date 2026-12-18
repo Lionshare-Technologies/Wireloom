@@ -16,6 +16,9 @@
 //    theme: the bundled themes force `height: auto !important` on those,
 //    which is what hid the old coverage bar.
 //
+//  A line across the article's column sits above the section's title, so the
+//  section reads as the app's, not part of the article.
+//
 //  Sizes are in `em`, so the section follows the article text size, with
 //  pixel floors and ceilings where a part must stay readable or must fit.
 //  The wide layout (name chips in the plot, rows in three columns) starts
@@ -77,7 +80,7 @@ extension ArticleCoverageSection {
 	// MARK: - Base, title, gap header, buttons
 
 	private static let baseCSS = """
-	#coverage { clear: both; container-type: inline-size; container-name: wl-coverage; margin: 2.5em 0 1em 0; padding: 0; font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif; font-size: var(--article-text-size, 1em); font-style: normal; font-weight: 400; line-height: 1.3; letter-spacing: normal; text-align: start; text-transform: none; word-break: normal; overflow-wrap: break-word; -webkit-hyphens: manual; hyphens: manual; }
+	#coverage { clear: both; container-type: inline-size; container-name: wl-coverage; margin: 2.5em 0 1em 0; padding: 1.5em 0 0 0; border-top: 1px solid $tertiary; font-family: -apple-system, system-ui, "Helvetica Neue", sans-serif; font-size: var(--article-text-size, 1em); font-style: normal; font-weight: 400; line-height: 1.3; letter-spacing: normal; text-align: start; text-transform: none; word-break: normal; overflow-wrap: break-word; -webkit-hyphens: manual; hyphens: manual; }
 	#coverage div, #coverage p, #coverage ul, #coverage li, #coverage h2, #coverage h3, #coverage h4, #coverage span, #coverage i, #coverage small, #coverage a, #coverage button, #coverage details, #coverage summary { box-sizing: border-box; margin: 0; padding: 0; border: 0; max-width: none; float: none; font: inherit; letter-spacing: inherit; text-transform: inherit; text-indent: 0; text-decoration: none; text-shadow: none; background: none; list-style: none; }
 	#coverage div, #coverage p, #coverage ul, #coverage li, #coverage h2, #coverage h3, #coverage h4, #coverage span, #coverage i, #coverage small, #coverage button, #coverage details, #coverage summary, #coverage svg, #coverage svg * { color: inherit; }
 	#coverage a:hover { text-decoration: none; }

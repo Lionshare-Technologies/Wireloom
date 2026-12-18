@@ -52,7 +52,7 @@ import Articles
 
 	// MARK: - Attached pictures
 
-	private func picture(_ name: String, title: String? = nil, width: Int? = nil, height: Int? = nil) throws -> Attachment {
+	private func picture(_ name: String, title: String? = nil, width: Int? = nil, height: Int? = nil) throws -> Articles.Attachment {
 		try #require(Attachment(url: "https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2F\(name).jpg?w%3D1024", mimeType: nil, title: title, sizeInBytes: nil, durationInSeconds: nil, width: width, height: height, medium: .image))
 	}
 
@@ -60,7 +60,7 @@ import Articles
 		"<span class=\"wl-gallery-tile\"><img src=\"https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2F\(name).jpg?w%3D1024\" alt=\"\"></span>"
 	}
 
-	private func enclosuresHTML(_ attachments: [Attachment], body: String = "One sentence.") -> String {
+	private func enclosuresHTML(_ attachments: [Articles.Attachment], body: String = "One sentence.") -> String {
 		ArticleRenderer.enclosuresHTML(attachments: attachments, body: body, bodyImageIdentities: ArticleRenderer.bodyImageIdentities(body, baseURL: nil), posterURL: nil)
 	}
 

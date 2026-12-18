@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest something Wireloom could do, or do better.
+title: "[Request] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Describing the problem you're trying to solve helps more than describing a particular design.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation or problem behind the request.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Wireloom to do?
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Which devices does this matter on?
+      multiple: true
+      options:
+        - iPhone
+        - iPad
+        - Mac
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you manage today?
+      description: Any workaround you use now, or another app that does this well.
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else?

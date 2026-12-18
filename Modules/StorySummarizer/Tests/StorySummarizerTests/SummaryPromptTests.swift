@@ -20,9 +20,9 @@ import Testing
 		#expect(prepared.instructions == SummaryPrompt.storyInstructions)
 		#expect(message.contains("<source>Left Daily</source>"))
 		#expect(message.contains("<lean>Lean Left</lean>"))
-		#expect(message.contains("<side>Left</side>"))
+		#expect(message.contains("<lean-group>Left</lean-group>"))
 		#expect(message.contains("<lean>Unlabelled</lean>"))
-		#expect(message.contains("<side>None</side>"))
+		#expect(message.contains("<lean-group>None</lean-group>"))
 		#expect(message.contains("<headline>Bank raises rates</headline>"))
 		#expect(message.contains("<text>The bank raised rates.</text>"))
 		#expect(message.contains("<excerpt>Rates went up.</excerpt>"))
@@ -68,6 +68,9 @@ import Testing
 		#expect(SummaryPrompt.storyInstructions.contains("Stay neutral"))
 		#expect(SummaryPrompt.storyInstructions.contains("language most of the text"))
 		#expect(SummaryPrompt.onDeviceStoryInstructions.count < SummaryPrompt.storyInstructions.count)
+		for instructions in [SummaryPrompt.storyInstructions, SummaryPrompt.onDeviceStoryInstructions] {
+			#expect(instructions.contains("Never call them sides."))
+		}
 		#expect(SummaryPrompt.onDeviceCondenseInstructions.contains("60 words"))
 	}
 

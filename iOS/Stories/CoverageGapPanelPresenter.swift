@@ -5,9 +5,10 @@
 //  Shows the Coverage Gap panel over the article
 //  (Technotes/CoverageGapsDesign.md 8.2 and 8.4), as the AI Summary panel
 //  is shown: a sheet with medium and large detents on iPhone and in compact
-//  width, and a 400 point popover on iPad, anchored to the link that was
+//  width, and a 440 point popover on iPad, anchored to the link that was
 //  tapped in the page, or else to the Summarize button. The containers are
-//  the system's own; nothing here draws a background.
+//  the system's own. The sheet draws no background; the popover's is opaque
+//  (`PanelPopover`), so the article does not show through.
 //
 
 import UIKit
@@ -44,14 +45,11 @@ import StoryKit
 		let usesPopover = hasAnchor && viewController.traitCollection.horizontalSizeClass == .regular
 		let panelModel = makeModel(article: article, container: usesPopover ? .popover : .sheet)
 		let hostingController = UIHostingController(rootView: CoverageGapPanelView(model: panelModel))
-		if #available(iOS 26, *) {
-			// The system's glass sheet and popover show through.
-			hostingController.view.backgroundColor = UIColor.clear
-		}
 
 		if usesPopover {
 			hostingController.modalPresentationStyle = .popover
 			hostingController.sizingOptions = [.preferredContentSize]
+			panelModel.popoverMaximumHeight = PanelPopover.maximumHeight(forWindowHeight: viewController.view.window?.bounds.height)
 			if let popover = hostingController.popoverPresentationController {
 				if let sourceRect, let sourceView {
 					popover.sourceView = sourceView
@@ -70,6 +68,8 @@ import StoryKit
 			}
 			hostingController.presentationController?.delegate = self
 		}
+		// Opaque in a popover: the system's glass popover lets the article show through the text.
+		PanelPopover.applyBackground(to: hostingController, isPopover: usesPopover)
 
 		model = panelModel
 		panelViewController = hostingController
@@ -87,6 +87,19 @@ import StoryKit
 			return
 		}
 		model.show(article)
+	}
+
+	/// The article view was laid out, as after a rotation or a window resize: the popover's
+	/// height limit follows the window of height `windowHeight`.
+	func updatePopoverHeight(forWindowHeight windowHeight: CGFloat?) {
+		guard let model else {
+			return
+		}
+		let maximumHeight = PanelPopover.maximumHeight(forWindowHeight: windowHeight)
+		guard model.popoverMaximumHeight != maximumHeight else {
+			return
+		}
+		model.popoverMaximumHeight = maximumHeight
 	}
 
 	func dismiss(completion: (() -> Void)? = nil) {
@@ -115,7 +128,9 @@ extension CoverageGapPanelPresenter: UIPopoverPresentationControllerDelegate {
 		guard presentationController.presentedViewController.modalPresentationStyle == .popover else {
 			return
 		}
-		model?.container = style == .none ? .popover : .sheet
+		let isPopover = style == .none
+		model?.container = isPopover ? .popover : .sheet
+		PanelPopover.applyBackground(to: presentationController.presentedViewController, isPopover: isPopover)
 	}
 }
 

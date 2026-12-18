@@ -42,7 +42,26 @@ function selectedHTML() {
 	return container.innerHTML;
 }
 
+// Wireloom: a click on a gallery tile (wlBuildGalleries in main.js) shows that picture whole, across
+// the gallery's width; a click on it again, or on another tile, puts it back. The style sheet does the
+// showing. A picture inside a link opens the link, as any linked picture does.
+function galleryClicks() {
+	document.addEventListener("click", event => {
+		if (!(event.target instanceof Element) || !event.target.matches(".wl-gallery-tile img") || event.target.closest("a[href]")) {
+			return;
+		}
+		const tile = event.target.closest(".wl-gallery-tile");
+		const wasOpen = tile.classList.contains("wl-gallery-open");
+		tile.parentElement.querySelectorAll(".wl-gallery-open").forEach(openTile => openTile.classList.remove("wl-gallery-open"));
+		if (!wasOpen) {
+			tile.classList.add("wl-gallery-open");
+			tile.scrollIntoView({block: "nearest"});
+		}
+	});
+}
+
 function postRenderProcessing() {
 	scrollDetection();
 	linkHover();
+	galleryClicks();
 }

@@ -6,7 +6,7 @@ This guide covers what Wireloom adds:
 
 - **Stories**: articles from different feeds about the same event are grouped together.
 - **Lean labels**: each feed can carry a label on a five-point scale from Left to Right.
-- **Coverage Gaps**: stories that your sources on one side covered much less than the rest of your sources did.
+- **Coverage Gaps**: stories that your sources from one lean covered much less than the rest of your sources did.
 - **Choosing sources**: a list of well-known news outlets to subscribe to, in the introduction and in Add Feed.
 - **Feed health**: how each of your feeds is doing, and whether it carries enough text for AI summaries.
 
@@ -100,9 +100,9 @@ In the article list, an article that belongs to a multi-source story gets one ex
 
 - a coverage bar, with one segment for each lean position, sized by the number of sources at that position. Sources with no label are drawn as a hollow segment;
 - the number of sources;
-- for a story with an open coverage gap, while Coverage Gaps is unlocked, the gap symbol and the side, such as "◐ Right". It is the first thing to go when the line is short.
+- for a story with an open coverage gap, while Coverage Gaps is unlocked, the gap symbol and the lean, such as "◐ Right". It is the first thing to go when the line is short.
 
-In **Coverage Gaps** the line says the gap instead: one dot per source you follow on the thinner side, filled if it covered the story (a bar above 8 sources), then the side and its count, such as "Right 0 of 5". When there is room it adds a second thin side or the best-covered side ("· Left 4 of 6"). A gap that has since closed says "later". The side and the count are never cut short; at the largest text sizes the line is stacked under the date.
+In **Coverage Gaps** the line says the gap instead: one dot per source you follow from the thinner lean, filled if it covered the story (a bar above 8 sources), then the lean and its count, such as "Right 0 of 5". When there is room it adds a second thin lean or the best-covered lean ("· Left 4 of 6"). A gap that has since closed says "later". The lean and the count are never cut short; at the largest text sizes the line is stacked under the date.
 
 The bar never relies on colour alone: the text beside it says the same thing, and VoiceOver reads it out.
 
@@ -112,9 +112,9 @@ Below an article that belongs to a multi-source story, Wireloom adds a **Coverag
 
 - **The plot.** The five positions from Left to Right, with each source that covered the story standing on its own position, so you can see at a glance whether coverage is level or lopsided. Under the scale are the totals for Left, Center and Right. In a wide window each source is shown with its name. Sources with no lean label have no place on the scale; the plot says how many there are.
 - **Summarize Story**, or **Show Story Summary** when a summary is stored (see AI summaries).
-- **All, Left, Center, Right.** Choose a side to list only its sources; **All** lists every side. Each button shows its number of sources.
-- **The sources**, grouped by side, each with its icon, name, lean label, when it reported and its headline. The article you are reading is marked **Reading now**. Sources with no label are listed under **No Label**. A side with more than three sources shows the first three and "and 2 more".
-- A note when a side has no coverage, such as "No source you follow on the Right has covered this story."
+- **All, Left, Center, Right.** Choose a lean to list only its sources; **All** lists every lean. Each button shows its number of sources.
+- **The sources**, grouped by lean, each with its icon, name, lean label, when it reported and its headline. The article you are reading is marked **Reading now**. Sources with no label are listed under **No Label**. A lean with more than three sources shows the first three and "and 2 more".
+- A note when a lean has no coverage, such as "No source you follow on the Right has covered this story."
 
 Select a source to open its article in Wireloom. The section takes its text colour from your article theme, so it works with every theme, and it follows the article text size. Lean is never shown by colour alone: every source has its position on the scale and its label in words, and VoiceOver reads the counts.
 
@@ -174,23 +174,23 @@ If a sync service removes a feed and adds it back, the feed's settings are clear
 
 ## Coverage Gaps
 
-Coverage Gaps compares each multi-source story with the sources **you** follow. For each side (Left, Center and Right; Left and Lean Left count as the left side, Lean Right and Right as the right side), it looks at how many of your labelled sources on that side were publishing at the time, and how many of them covered the story, and compares that with your sources on the other two sides together. A side that covered the story much less than the rest is a **coverage gap**, such as "Coverage Gap on the Right" or "Coverage Gap in the Center". Its strength is **Strong**, **Clear** or **Slight**.
+Coverage Gaps compares each multi-source story with the sources **you** follow. For each lean (Left, Center and Right; Left and Lean Left count as the Left lean, Lean Right and Right as the Right lean), it looks at how many of your labelled sources from that lean were publishing at the time, and how many of them covered the story, and compares that with your sources from the other two leans together. When your sources from one lean covered the story much less than the rest, that is a **coverage gap**, such as "Coverage Gap on the Right" or "Coverage Gap in the Center". Its strength is **Strong**, **Clear** or **Slight**.
 
-A Coverage Gap says something about **the feeds you follow**, not about the news media as a whole, and nothing about why a source did not cover a story. Wireloom waits 12 hours after a story's first report before calling a gap, needs at least 3 labelled sources on the story, and tests only a side with at least 2 of your sources publishing at the time. Feeds with no label are listed but not counted.
+A Coverage Gap says something about **the feeds you follow**, not about the news media as a whole, and nothing about why a source did not cover a story. Wireloom waits 12 hours after a story's first report before calling a gap, needs at least 3 labelled sources on the story, and tests only a lean with at least 2 of your sources publishing at the time. Feeds with no label are listed but not counted.
 
 ### Unlocking Coverage Gaps
 
-Coverage Gaps compares sides, so it needs **2 labelled feeds on each of at least 2 sides**. Until then its list is replaced by an explanation with a chart of your feeds by side, what is missing, and **Label Feeds…** and **Add Feed…**. While it is locked there is no count, no gap marks anywhere in the app, and no badge. If you later drop below the bar (unsubscribing, relabelling), it locks again at once. Suggested labels count.
+Coverage Gaps compares leans, so it needs **2 labelled feeds in each of at least 2 leans**. Until then its list is replaced by an explanation with a chart of your feeds by lean, what is missing, and **Label Feeds…** and **Add Feed…**. While it is locked there is no count, no gap marks anywhere in the app, and no badge. If you later drop below the bar (unsubscribing, relabelling), it locks again at once. Suggested labels count.
 
-**Your Feeds by Side** shows the same chart when Coverage Gaps is unlocked. Open it from the Coverage Gap panel, on the Mac from the Coverage Gaps item's context menu in the sidebar, or on iPhone and iPad from the button at the top left of the Coverage Gaps tab.
+**Your Feeds by Lean** shows the same chart when Coverage Gaps is unlocked. Open it from the Coverage Gap panel, on the Mac from the Coverage Gaps item's context menu in the sidebar, or on iPhone and iPad from the button at the top left of the Coverage Gaps tab.
 
 ### Finding out more about a gap
 
-- The article's **Coverage** section shows the gap in one place, below the article. Above the plot are the side, the strength and one sentence. In the plot, each source you follow that has not covered the story is a ring, the totals read "4 of 5", and the thin side has a dashed outline and an outlined number. In the list, the thin side comes first and names your sources that have not covered the story. **Show Details** opens the Coverage Gap panel.
+- The article's **Coverage** section shows the gap in one place, below the article. Above the plot are the lean, the strength and one sentence. In the plot, each source you follow that has not covered the story is a ring, the totals read "4 of 5", and the thin lean has a dashed outline and an outlined number. In the list, the thin lean comes first and names your sources that have not covered the story. **Show Details** opens the Coverage Gap panel.
 - An open gap is shown this way in every list. A gap that has since closed is shown only in an article opened from **Coverage Gaps**.
 - **Show Coverage Gap** opens the same panel from a row's context menu (and as its VoiceOver action), and on the Mac from Article > Show Coverage Gap.
 
-The panel (a sheet on iPhone, a popover on iPad and the Mac) shows your sources on each side, when each side reported, the headlines by side, words and names one side used that the other did not, the sources that covered the story and the ones that have not, **Search for This Story**, and a footnote on what the comparison can and cannot say.
+The panel (a sheet on iPhone, a popover on iPad and the Mac) shows your sources from each lean, when each lean reported, the headlines by lean, words and names one lean's sources used that another's did not, the sources that covered the story and the ones that have not, **Search for This Story**, and a footnote on what the comparison can and cannot say.
 
 With AI summaries on, **What the Coverage Emphasises** compares the coverage in one sentence. **Compare Coverage with AI** starts a story summary with that comparison, as Summarize Story does; it replaces a stored story summary that was written without one. Nothing is sent unless you press it, and the usual privacy rules for summaries apply.
 
@@ -198,7 +198,7 @@ With AI summaries on, **What the Coverage Emphasises** compares the coverage in 
 
 **Coverage gap sensitivity** chooses which gaps are listed: **Low** lists strong gaps only; **Standard** (the default) clear and strong gaps; **High** also slight gaps, some of which can be chance.
 
-**Include Closed Gaps** (on by default) keeps a story in Coverage Gaps for a day after the thin side covers it, marked "later". Closed gaps never get the badge in other lists.
+**Include Closed Gaps** (on by default) keeps a story in Coverage Gaps for a day after sources from the thin lean cover it, marked "later". Closed gaps never get the badge in other lists.
 
 ## Sync with iCloud
 
@@ -229,9 +229,9 @@ You see the list in two places:
 ### Using the list
 
 - Choose a category: All, National, World, Politics, Business, Technology, Science & Health, Local & Regional, or Opinion & Analysis.
-- Narrow the list with the two buttons above the categories. **Side** has All Sides, Left, Center, Right and Unlabelled; Left includes Lean Left, and Right includes Lean Right. **Feed Text** has Any Length, Full text, Partial text and Short excerpts. Each button shows its current choice, such as "Side: Left".
+- Narrow the list with the two buttons above the categories. **Lean** has All Leans, Left, Center, Right and Unlabelled; Left includes Lean Left, and Right includes Lean Right. **Feed Text** has Any Length, Full text, Partial text and Short excerpts. Each button shows its current choice, such as "Lean: Left".
 - Type in the search field to find a source by name or web address. The search, the category and the filters all apply together.
-- When nothing matches, the list says "No sources match." **Clear Filters** goes back to All, All Sides and Any Length, and empties the search field.
+- When nothing matches, the list says "No sources match." **Clear Filters** goes back to All, All Leans and Any Length, and empties the search field.
 - Filters only change what is shown. They never change what you have selected.
 - Each source shows its lean label (or "Unlabelled") and how much text its feed carries: **Full text**, **Partial text** or **Short excerpts**. Sources you already follow say **Subscribed**.
 - Some sources have more than one feed, such as World or Politics. Use the arrow beside the source to see them and choose.

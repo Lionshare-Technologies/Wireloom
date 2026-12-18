@@ -31,7 +31,7 @@ Open an issue first, describing the bug or the change. Wait for a reply before w
 
 ## Words and labels
 
-- The one-sided coverage feature is called **Coverage Gaps**, everywhere.
+- The feature that flags uneven coverage is called **Coverage Gaps**, everywhere.
 - Do not name or compare Wireloom with other news apps in the app or its documentation.
 - Changes to the starter list of lean labels (`Shared/Stories/SourceLeanSuggestions.json`) need a note on anything debatable and the owner's approval. See `Technotes/SourceLeanSuggestions.md`.
 - User-facing text: plain words, short sentences, nothing the code does not do.

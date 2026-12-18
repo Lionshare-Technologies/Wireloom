@@ -102,6 +102,8 @@ extension SummaryScopeState {
 	@ObservationIgnored var useReaderViewTextHandler: (() -> Void)?
 	/// Mac: told the popover's height whenever its content's height changes.
 	@ObservationIgnored var popoverHeightHandler: ((CGFloat) -> Void)?
+	/// The tallest the popover may be. On iPad the presenter lowers it in a short window.
+	var popoverMaximumHeight: CGFloat = SummaryPanelMetrics.popoverMaximumHeight
 
 	init(article: Article, scope: SummaryScope, container: SummaryPanelContainer) {
 		self.article = article

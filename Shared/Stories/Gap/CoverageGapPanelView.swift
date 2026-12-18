@@ -79,7 +79,7 @@ private struct CoverageGapSheetContainer: View {
 
 // MARK: - Popover
 
-/// The popover: a header row, then the content, 400 points wide and as tall
+/// The popover: a header row, then the content, as wide as the AI Summary's and as tall
 /// as the content between the AI Summary's minimum and maximum.
 private struct CoverageGapPopoverContainer: View {
 
@@ -92,6 +92,7 @@ private struct CoverageGapPopoverContainer: View {
 			CoverageGapScrollingContent(model: model, contentHeight: $contentHeight)
 		}
 		.frame(width: SummaryPanelMetrics.popoverWidth, height: popoverHeight)
+		.modifier(SummaryPopoverBackground())
 		.onChange(of: popoverHeight, initial: true) { _, newHeight in
 			model.popoverHeightHandler?(newHeight)
 		}
@@ -99,7 +100,7 @@ private struct CoverageGapPopoverContainer: View {
 	}
 
 	private var popoverHeight: CGFloat {
-		SummaryPanelMetrics.popoverHeight(contentHeight: contentHeight)
+		SummaryPanelMetrics.popoverHeight(contentHeight: contentHeight, maximumHeight: model.popoverMaximumHeight)
 	}
 }
 

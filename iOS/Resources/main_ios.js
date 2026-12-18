@@ -34,8 +34,8 @@ class ImageViewer {
 	showViewer() {
 		this.hideLoadingIndicator();
 		
-		const rect = this.img.getBoundingClientRect();
-		
+		const rect = this.uncroppedRect(this.img.getBoundingClientRect());
+
 		// Instead of trying to convert to canvas (which fails with CORS),
 		// send the image's src URL. Swift checks a routed timeline image's signature.
 		const message = {
@@ -49,6 +49,19 @@ class ImageViewer {
 
 		var jsonMessage = JSON.stringify(message);
 		window.webkit.messageHandlers.imageWasClicked.postMessage(jsonMessage);
+	}
+
+	// Wireloom: a gallery tile crops its picture to fill the tile. The viewer zooms from, and back to,
+	// where the whole picture is: centered on the tile and reaching past two of its edges.
+	uncroppedRect(rect) {
+		const img = this.img;
+		if (!img.closest(".wl-gallery-tile") || !(img.naturalWidth > 0) || !(img.naturalHeight > 0) || !(rect.width > 0) || !(rect.height > 0)) {
+			return rect;
+		}
+		const scale = Math.max(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
+		const width = img.naturalWidth * scale;
+		const height = img.naturalHeight * scale;
+		return {x: rect.x + (rect.width - width) / 2, y: rect.y + (rect.height - height) / 2, width: width, height: height};
 	}
 
 	hideImage() {

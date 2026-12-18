@@ -212,7 +212,7 @@ import StorySummarizer
 	static func readingLimitsFooter(for choice: SummaryProviderChoice) -> String? {
 		switch choice {
 		case .claude:
-			NSLocalizedString("Wireloom reads at most this much before a summary is written. Higher limits give fuller summaries and use more of your Anthropic credit. When a story has more sources than the limit, Wireloom keeps every side.", comment: "Stories settings: footer of Reading Limits with Claude chosen")
+			NSLocalizedString("Wireloom reads at most this much before a summary is written. Higher limits give fuller summaries and use more of your Anthropic credit. When a story has more sources than the limit, Wireloom keeps at least one source from every lean.", comment: "Stories settings: footer of Reading Limits with Claude chosen")
 		case .privateCloudCompute:
 			NSLocalizedString("Wireloom reads at most this much before a summary is written. Higher limits give fuller summaries and use more of your daily limit. Apple’s model has its own size limit, so Wireloom shortens further when it has to.", comment: "Stories settings: footer of Reading Limits with Private Cloud Compute chosen")
 		case .local, .disabled:
@@ -629,7 +629,7 @@ import StorySummarizer
 		case .lowDataMode:
 			return NSLocalizedString("Low Data Mode is on, so this summary is from feed text.", comment: "AI Summary notice: no pages were loaded because of Low Data Mode")
 		case .coversSomeSources(let covered, let total):
-			let format = NSLocalizedString("This summary covers %1$d of the story’s %2$d sources, chosen to keep every side.", comment: "AI Summary notice: the story had more sources than the limit")
+			let format = NSLocalizedString("This summary covers %1$d of the story’s %2$d sources, chosen to include every lean.", comment: "AI Summary notice: the story had more sources than the limit")
 			return String.localizedStringWithFormat(format, covered, total)
 		}
 	}

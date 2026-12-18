@@ -20,6 +20,16 @@ import SwiftUI
 import Articles
 import StoryKit
 
+/// A screen shown in place of a list's rows: Coverage Gaps locked or empty, Stories without enough
+/// sources or without stories.
+enum ListPlaceholder: Hashable {
+	case none
+	case coverageGapsLocked(CoverageGapFeedMix)
+	case noCoverageGaps
+	case storiesNeedSources(feedCount: Int)
+	case noStories
+}
+
 extension MainTimelineViewController {
 
 	// MARK: - Locked and empty
@@ -31,22 +41,56 @@ extension MainTimelineViewController {
 	/// Shows the locked screen in place of the Coverage Gaps list while it is
 	/// locked and "No Coverage Gaps" when it is unlocked and empty; in place of
 	/// the Stories list, its own two screens; and nothing for any other list.
+	///
+	/// The screen is installed only while the list is in a window, and only when it changes. A tab that
+	/// isn’t selected keeps its view out of the window, and a screen installed there (its layout guides
+	/// tied to a layout that is thrown away when the view enters the window) crashed the iPad app on the
+	/// next switch to that tab. `viewIsAppearing` calls this again, when the view is in the window.
 	func updateCoverageGapsScreen() {
 		guard isViewLoaded else {
 			return
 		}
 		updateCoverageGapsTip()
-		guard isCoverageGapsList else {
-			updateStoriesScreen()
+		guard view.window != nil else {
 			return
 		}
-		let gapModel = CoverageGapModel.shared
-		if !gapModel.isUnlocked {
-			contentUnavailableConfiguration = lockedConfiguration(mix: gapModel.feedMix)
-		} else if coordinator?.articles.isEmpty ?? true {
-			contentUnavailableConfiguration = emptyConfiguration()
-		} else {
+		let placeholder = currentListPlaceholder
+		guard placeholder != installedListPlaceholder else {
+			return
+		}
+		installedListPlaceholder = placeholder
+		switch placeholder {
+		case .none:
 			contentUnavailableConfiguration = nil
+		case .coverageGapsLocked(let mix):
+			contentUnavailableConfiguration = lockedConfiguration(mix: mix)
+		case .noCoverageGaps:
+			contentUnavailableConfiguration = emptyConfiguration()
+		case .storiesNeedSources(let feedCount):
+			contentUnavailableConfiguration = storiesNeedSourcesConfiguration(feedCount: feedCount)
+		case .noStories:
+			contentUnavailableConfiguration = storiesEmptyConfiguration()
+		}
+	}
+
+	/// The screen the list should be showing in place of its rows now.
+	var currentListPlaceholder: ListPlaceholder {
+		let rowCount = coordinator?.articles.count ?? 0
+		if isCoverageGapsList {
+			let gapModel = CoverageGapModel.shared
+			if !gapModel.isUnlocked {
+				return .coverageGapsLocked(gapModel.feedMix)
+			}
+			return rowCount == 0 ? .noCoverageGaps : .none
+		}
+		guard isStoriesList, let state = StoriesListState.current(rowCount: rowCount) else {
+			return .none
+		}
+		switch state {
+		case .needsSources(let feedCount):
+			return .storiesNeedSources(feedCount: feedCount)
+		case .noStories:
+			return .noStories
 		}
 	}
 
@@ -111,23 +155,6 @@ private extension MainTimelineViewController {
 		}
 		return UIHostingConfiguration {
 			FeedMixLockedScreen(mix: mix, labelFeeds: labelFeeds, addFeed: addFeed)
-		}
-	}
-
-	/// For any list but Coverage Gaps: the Stories list's screen, or nothing.
-	func updateStoriesScreen() {
-		let rowCount = coordinator?.articles.count ?? 0
-		guard isStoriesList, let state = StoriesListState.current(rowCount: rowCount) else {
-			if contentUnavailableConfiguration != nil {
-				contentUnavailableConfiguration = nil
-			}
-			return
-		}
-		switch state {
-		case .needsSources(let feedCount):
-			contentUnavailableConfiguration = storiesNeedSourcesConfiguration(feedCount: feedCount)
-		case .noStories:
-			contentUnavailableConfiguration = storiesEmptyConfiguration()
 		}
 	}
 

@@ -101,7 +101,7 @@ enum SourceCatalogStrings {
 		if centerNeeded == 0 && leftNeeded > 0 && rightNeeded > 0 {
 			return rightNeeded < leftNeeded ? addMoreOnTheRight(rightNeeded) : addMoreOnTheLeft(leftNeeded)
 		}
-		return NSLocalizedString("Add 2 sources on each of two sides to unlock Coverage Gaps.", comment: "Source picker: under the balance strip while no side has enough sources")
+		return NSLocalizedString("Add 2 sources from each of two leans to unlock Coverage Gaps.", comment: "Source picker: under the balance strip while no lean has enough sources")
 	}
 
 	private static func addMoreOnTheLeft(_ count: Int) -> String {
@@ -183,7 +183,7 @@ enum SourceCatalogStrings {
 
 	// MARK: - Filters
 
-	static let sideFilterTitle = NSLocalizedString("Side", comment: "Source picker: the menu button that filters sources by side of the lean scale")
+	static let sideFilterTitle = NSLocalizedString("Lean", comment: "Source picker: the menu button that filters sources by lean (Left, Center or Right)")
 	static let textLevelFilterTitle = NSLocalizedString("Feed Text", comment: "Source picker: the menu button that filters sources by how much text their feed carries")
 	static let noSourcesMatch = NSLocalizedString("No sources match.", comment: "Source picker: shown when the filters and search leave no sources")
 	static let clearFiltersTitle = NSLocalizedString("Clear Filters", comment: "Source picker: button that resets the category, side, feed text and search filters")
@@ -192,7 +192,7 @@ enum SourceCatalogStrings {
 	static func sideFilterName(_ filter: SourceSideFilter) -> String {
 		switch filter {
 		case .all:
-			NSLocalizedString("All Sides", comment: "Source picker: the Side filter’s choice that shows sources from every side, and those with no label")
+			NSLocalizedString("All Leans", comment: "Source picker: the Lean filter’s choice that shows sources from every lean, and those with no label")
 		case .left:
 			CoverageSide.left.name
 		case .center:
@@ -214,7 +214,7 @@ enum SourceCatalogStrings {
 
 	/// The Side menu button's title: "Side: Left", "Side: All Sides".
 	static func sideFilterButtonTitle(_ filter: SourceSideFilter) -> String {
-		let format = NSLocalizedString("Side: %@", comment: "Source picker: the Side menu button; %@ is the current choice, such as “Left” or “All Sides”")
+		let format = NSLocalizedString("Lean: %@", comment: "Source picker: the Lean menu button; %@ is the current choice, such as “Left” or “All Leans”")
 		return String.localizedStringWithFormat(format, sideFilterName(filter))
 	}
 

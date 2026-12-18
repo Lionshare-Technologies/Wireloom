@@ -64,7 +64,7 @@ import SwiftUI
 			Topic(id: 1,
 				  symbolName: "circle.lefthalf.filled",
 				  title: NSLocalizedString("Coverage Gaps", comment: "Coverage Gaps smart feed title"),
-				  text: NSLocalizedString("A coverage gap is a story that sources on one side are covering and sources on the other are not. Wireloom points them out, so you can see what you might be missing.", comment: "Introduction: explains coverage gaps")),
+				  text: NSLocalizedString("A coverage gap is a story that sources from one lean are covering and sources from another are not. Wireloom points them out, so you can see what you might be missing.", comment: "Introduction: explains coverage gaps")),
 			Topic(id: 2,
 				  symbolName: "list.bullet",
 				  title: NSLocalizedString("Feeds", comment: "Introduction: title of the part that explains feeds"),

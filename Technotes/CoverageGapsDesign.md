@@ -288,7 +288,7 @@ Plain HTML/CSS like the Coverage section (inherits theme fonts and colours; 1 px
 
 ### 8.2 Coverage Gap panel
 
-AI Summary's container (`SummaryPanelPresenter` / `SummaryPopoverController`): sheet on iPhone (`.medium` / `.large`), 400 pt popover on iPad and Mac. Contents:
+AI Summary's container (`SummaryPanelPresenter` / `SummaryPopoverController`): sheet on iPhone (`.medium` / `.large`), popover on iPad (440 pt, opaque) and Mac (400 pt). Contents:
 
 1. Header "Coverage Gap"; More menu: **Copy**, **Your Feeds by Side**, **Stories Settings…**.
 2. Status: capsule ("Strong Gap"; with a secondary side, "Strong Gap · 2 sides"), headline, sentence.

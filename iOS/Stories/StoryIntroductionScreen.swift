@@ -10,7 +10,7 @@
 //  shown when it appears.
 //
 //  On iPad the sheet is taller than the app's other form sheets: as tall as
-//  the window allows, up to a limit (`StoryIntroductionHostingController`).
+//  the window allows, up to a limit (`TallSheet`).
 //
 
 import UIKit
@@ -181,21 +181,10 @@ private extension StorySummaryIntroductionPage {
 
 	/// Shows `pages` of the introduction, in order, over `viewController`.
 	static func present(from viewController: UIViewController, pages: [StoryIntroduction.Page]) {
-		if UIDevice.current.userInterfaceIdiom == .pad {
-			// A tall sheet, sized to the window. At compact width the system shows its usual sheet.
-			let hostingController = StoryIntroductionHostingController(rootView: StoryIntroductionScreen(pages: pages))
-			hostingController.modalPresentationStyle = .formSheet
-			let windowSize = viewController.view.window?.bounds.size ?? viewController.view.bounds.size
-			hostingController.preferredContentSize = StoryIntroductionHostingController.sheetSize(forWindowSize: windowSize)
-			viewController.present(hostingController, animated: true)
-			return
-		}
-		let hostingController = UIHostingController(rootView: StoryIntroductionScreen(pages: pages))
-		hostingController.modalPresentationStyle = .formSheet
-		if pages.first != .sources {
-			// The picker by itself gets the system's form sheet size, which is taller.
-			hostingController.preferredContentSize = UIViewController.formSheetSize
-		}
+		// On iPad a tall sheet, sized to the window. On iPhone the picker by itself gets the system's
+		// form sheet size, which is taller.
+		let phoneContentSize = pages.first == .sources ? nil : UIViewController.formSheetSize
+		let hostingController = TallSheet.hostingController(rootView: StoryIntroductionScreen(pages: pages), presenter: viewController, phoneContentSize: phoneContentSize)
 		viewController.present(hostingController, animated: true)
 	}
 
@@ -218,55 +207,6 @@ private extension StorySummaryIntroductionPage {
 		}
 		stopObservingScenes()
 		Self.present(from: rootViewController, pages: pages)
-	}
-}
-
-/// The introduction's sheet on iPad: about 620 pt wide and as tall as its window allows, up to 900 pt,
-/// leaving a margin of dimmed background above and below. The size follows the window when it rotates
-/// or is resized. A size the window can't fit is cut down by the system, and at compact width (Split
-/// View, Stage Manager) the system shows its usual sheet and ignores the size.
-private final class StoryIntroductionHostingController: UIHostingController<StoryIntroductionScreen> {
-
-	private static let sheetWidth: CGFloat = 620.0
-	private static let maxSheetHeight: CGFloat = 900.0
-	/// The dimmed background left above and below the sheet.
-	private static let verticalMargin: CGFloat = 40.0
-
-	static func sheetSize(forWindowSize windowSize: CGSize) -> CGSize {
-		let availableHeight = windowSize.height - (verticalMargin * 2.0)
-		let height = min(maxSheetHeight, max(UIViewController.formSheetSize.height, availableHeight))
-		return CGSize(width: sheetWidth, height: height)
-	}
-
-	override func viewIsAppearing(_ animated: Bool) {
-		super.viewIsAppearing(animated)
-		updateSheetSize()
-	}
-
-	override func viewDidLayoutSubviews() {
-		super.viewDidLayoutSubviews()
-		updateSheetSize()
-	}
-
-	override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-		super.viewWillTransition(to: size, with: coordinator)
-		coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-			Task { @MainActor [weak self] in
-				self?.updateSheetSize()
-			}
-		}
-	}
-
-	/// Depends only on the window's size, so setting it from layout settles at once.
-	private func updateSheetSize() {
-		guard let windowSize = view.window?.bounds.size else {
-			return
-		}
-		let sheetSize = Self.sheetSize(forWindowSize: windowSize)
-		guard preferredContentSize != sheetSize else {
-			return
-		}
-		preferredContentSize = sheetSize
 	}
 }
 

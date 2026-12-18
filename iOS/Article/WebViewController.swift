@@ -115,6 +115,27 @@ final class WebViewController: UIViewController {
 		lastLayoutWidth = width
 	}
 
+	/// The article’s scroll view, which the top bar’s fade (the scroll edge effect) follows.
+	var articleScrollView: UIScrollView? {
+		webView?.scrollView
+	}
+
+	/// Wireloom: makes the system draw the fade under the top bar again. After an article opened in portrait
+	/// was turned to landscape, the fade kept its portrait width until the article was closed.
+	func refreshTopEdgeEffect() {
+		guard let scrollView = articleScrollView else {
+			return
+		}
+		if #available(iOS 26, *) {
+			let wasHidden = scrollView.topEdgeEffect.isHidden
+			scrollView.topEdgeEffect.isHidden = true
+			DispatchQueue.main.async {
+				scrollView.topEdgeEffect.isHidden = wasHidden
+			}
+		}
+		scrollView.setNeedsLayout()
+	}
+
 	override func viewWillDisappear(_ animated: Bool) {
 		super.viewWillDisappear(animated)
 		findInteraction?.dismissFindNavigator()

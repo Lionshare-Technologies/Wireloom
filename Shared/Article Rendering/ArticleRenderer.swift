@@ -300,6 +300,8 @@ private extension ArticleRenderer {
 		// The thumbnail is used only for [[primary_media]].
 		let bodyImageIdentities = Self.bodyImageIdentities(body, baseURL: baseURL)
 		var attachments = (article.attachments ?? []).filter { !SignificantImageFilter.isPlaceholder(urlString: $0.url) }
+		// Wireloom: a publisher’s crop of another attached picture is left out, so the picture isn’t shown twice.
+		attachments = Self.removingCropsOfOtherPictures(attachments)
 		// A sync service’s thumbnail is its crop of the article image, so it’s a placeholder too.
 		let hasPlaceholderImage = SignificantImageFilter.isPlaceholder(urlString: article.imageLink ?? "")
 		let imageLink = hasPlaceholderImage ? nil : article.imageLink

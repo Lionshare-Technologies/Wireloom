@@ -360,6 +360,14 @@ import StorySummarizer
 
 extension StorySummaryController {
 
+	/// True when the summary choice can't be used until it is set up: Claude without an API key, or Local or
+	/// Private Cloud Compute unavailable. The AI Summary panel then opens on a note that leads to Stories
+	/// settings, and on iPad it is a popover from the Summarize button, not a sheet (SummaryPanelPresenter).
+	var summaryChoiceNeedsSetup: Bool {
+		unavailableFailure(for: .article) != nil
+	}
+
+
 	/// What the Coverage Gap panel's What the Coverage Emphasises section
 	/// shows for the article's story (Technotes/CoverageGapsDesign.md 9.5).
 	/// Reads only the local database; never starts a request.

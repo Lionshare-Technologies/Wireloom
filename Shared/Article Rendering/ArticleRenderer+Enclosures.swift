@@ -210,8 +210,13 @@ private extension ArticleRenderer {
 		}
 
 		// A component can hold a whole percent-encoded address (`…/fetch/w_1456/https%3A%2F%2Fexample.com%2Fphoto.jpg`),
-		// which has slashes of its own once decoded. Splitting again gives the same components however Foundation decoded it.
-		let pathComponents = url.pathComponents.flatMap { $0.split(separator: "/").map { String($0) } }
+		// or a path's slashes can themselves be encoded (`/wp-content%2Fuploads%2Fphoto.jpg`). The encoded path is
+		// split, each part decoded, and split again, as `wlImageIdentity` in main.js does, so the result doesn't
+		// depend on how Foundation decodes `%2F` in `URL.pathComponents`.
+		let encodedPath = URLComponents(string: urlString)?.percentEncodedPath ?? url.path
+		let pathComponents = encodedPath.split(separator: "/").flatMap { component in
+			(component.removingPercentEncoding ?? String(component)).split(separator: "/").map { String($0) }
+		}
 		guard let lastPathComponent = pathComponents.last else {
 			return nil
 		}

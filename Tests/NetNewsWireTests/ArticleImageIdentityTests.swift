@@ -101,4 +101,23 @@ import Articles
 
 		#expect(ArticleRenderer.primaryImage(imageLink: imageURL, thumbnailLink: nil, attachments: nil, body: body, bodyImageIdentities: ArticleRenderer.bodyImageIdentities(body, baseURL: nil)) == nil)
 	}
+
+	// New York Post on 2026-12-18 (host changed): every address has its path’s slashes, and its query’s `=` and `&`, percent-encoded.
+	// One file is listed as the enclosure, as media:content at another size, and as media:thumbnail.
+	@Test func copiesWithAPercentEncodedPathHaveOneIdentity() {
+		let enclosureURL = "https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2F152538746.jpg?quality%3D90%26strip%3Dall"
+		let copies = [
+			"https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2F152538746.jpg?w%3D1024",
+			"https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2F152538746.jpg?quality%3D90%26",
+			"https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2F152538746.jpg?quality%3D90%26strip%3Dall%261797563321",
+			"https://example.com/wp-content/uploads/sites/2/2026/12/152538746.jpg?quality=90&strip=all",
+			"https://example.com/wp-content/uploads/sites/2/2026/12/152538746.jpg?w=1024"
+		]
+
+		#expect(ArticleRenderer.imageIdentity(enclosureURL) == "12/152538746.jpg")
+		for copy in copies {
+			#expect(ArticleRenderer.imageIdentity(copy) == "12/152538746.jpg", "Not the same picture: \(copy)")
+		}
+		#expect(ArticleRenderer.imageIdentity("https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Ffred-warner-54-san-francisco-152530399.jpg?w%3D1024") == "12/fred-warner-54-san-francisco-152530399.jpg")
+	}
 }

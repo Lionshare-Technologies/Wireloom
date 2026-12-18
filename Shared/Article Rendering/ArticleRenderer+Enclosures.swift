@@ -26,12 +26,35 @@ extension ArticleRenderer {
 	/// Empty when there’s nothing to show. Skips attachments already in the body, including resized copies,
 	/// since feeds often embed the same image they list as an enclosure.
 	/// `posterURL` is the poster for video enclosures.
+	///
+	/// Wireloom: two or more pictures are shown as one photo gallery (`attachedGalleryHTML`), where the first
+	/// of them was. Players and a single picture are shown as they always were, in the feed’s order.
 	static func enclosuresHTML(attachments: [Attachment]?, body: String, bodyImageIdentities: Set<String>, posterURL: String?) -> String {
-		let enclosures = (attachments ?? []).filter { !bodyContains($0.url, body: body, bodyImageIdentities: bodyImageIdentities) }.compactMap { enclosureHTML($0, posterURL: posterURL) }
+		let shownAttachments = (attachments ?? []).filter { !bodyContains($0.url, body: body, bodyImageIdentities: bodyImageIdentities) }
+		let pictures = shownAttachments.filter { isPicture($0) }
+		let showsGallery = pictures.count >= galleryMinimumAttachedPictureCount
+
+		var enclosures = [String]()
+		var hasGallery = false
+		for attachment in shownAttachments {
+			if showsGallery && isPicture(attachment) {
+				if !hasGallery {
+					enclosures.append(attachedGalleryHTML(pictures))
+					hasGallery = true
+				}
+			} else if let html = enclosureHTML(attachment, posterURL: posterURL) {
+				enclosures.append(html)
+			}
+		}
 		guard !enclosures.isEmpty else {
 			return ""
 		}
 		return "<div class=\"nnw-enclosures\">\n\(enclosures.joined(separator: "\n"))\n</div>"
+	}
+
+	/// True for an attachment `enclosureHTML` shows as an image.
+	static func isPicture(_ attachment: Attachment) -> Bool {
+		attachment.displayMedium == .image && ArticleRenderingSpecialCases.youTubeEmbedURL(forAttachmentURL: attachment.url) == nil
 	}
 
 	static func dimensionAttributes(_ attachment: Attachment) -> String {

@@ -456,6 +456,18 @@ function wlNormalizedText(element) {
 
 // Puts a hidden repeat's caption with the kept picture, which has none. False when there's no good place for it.
 function wlMoveCaption(caption, kept, keptBlock) {
+	// A gallery tile shows no caption: it is the picture's title, and its description when it has none.
+	if (kept.closest(".wl-gallery-tile")) {
+		const text = wlNormalizedText(caption);
+		if (!kept.getAttribute("title")) {
+			kept.setAttribute("title", text);
+		}
+		if (!kept.getAttribute("alt")) {
+			kept.setAttribute("alt", text);
+		}
+		caption.remove();
+		return true;
+	}
 	const container = kept.closest(".nnw-primary-image, .nnw-enclosure");
 	if (container) {
 		const div = document.createElement("div");
@@ -540,11 +552,30 @@ function wlHideRepeatedImages() {
 			wlRepeats.set(kept, repeats);
 		}
 	}
+	wlUpdateAttachedGalleries();
+}
+
+// The renderer puts an article's attached pictures in a gallery (attachedGalleryHTML in
+// ArticleRenderer+Gallery.swift), with the classes for their number. When some of them are hidden
+// as repeats, the hidden tiles go to the end and the gallery gets the classes for the number left.
+function wlUpdateAttachedGalleries() {
+	for (const gallery of document.querySelectorAll(".nnw-enclosures > .wl-gallery")) {
+		const tiles = Array.from(gallery.children);
+		const hiddenTiles = tiles.filter(tile => tile.classList.contains(wlRepeatClass));
+		const className = wlGalleryClassName(tiles.length - hiddenTiles.length);
+		if (hiddenTiles.length > 0) {
+			gallery.append(...hiddenTiles);
+		}
+		if (gallery.className !== className) {
+			gallery.className = className;
+		}
+	}
 }
 
 function wlShowRepeat(repeat) {
 	repeat.block.classList.remove(wlRepeatClass);
 	repeat.img.removeAttribute("loading");
+	wlUpdateAttachedGalleries();
 }
 
 // A kept picture that turns out to be decoration, such as a small ornament between sections, gets its repeats back.
@@ -575,6 +606,8 @@ function wlShowRepeatOfFailedImage(img) {
 // article, are shown as a grid of tiles instead (ArticleRenderer+Gallery.swift has the CSS).
 // Only the article's text is looked at: not the article image above it, the enclosures, or the
 // Coverage section. An article with a picture every few paragraphs is left as it is.
+// (The article's attached pictures, two or more, arrive in a gallery the renderer made, with the
+// same markup: attachedGalleryHTML in ArticleRenderer+Gallery.swift. Nothing here rebuilds it.)
 //
 // A run: wlGalleryMinimumRunLength or more pictures in a row, with at most
 // wlGalleryMaximumWordsBetweenImages words between one and the next, and no video, frame, audio
@@ -744,9 +777,15 @@ function wlRemoveEmptyWrappers(element, container) {
 	}
 }
 
+// The gallery's classes for this many pictures. The renderer has the same rule
+// (galleryClassName in ArticleRenderer+Gallery.swift): change both together.
 function wlGalleryClassName(count) {
 	let className = "wl-gallery";
-	if (count === 3) {
+	if (count === 1) {
+		className += " wl-gallery-single";
+	} else if (count === 2) {
+		className += " wl-gallery-columns-2";
+	} else if (count === 3) {
 		className += " wl-gallery-columns-3";
 	} else if (count === 4 || count === 5 || count === 8) {
 		className += " wl-gallery-max-4";

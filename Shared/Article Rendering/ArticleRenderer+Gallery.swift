@@ -17,8 +17,10 @@
 //    grid.
 //  - Pictures attached to the article (enclosures and Media RSS) are put
 //    into a grid here, by `attachedGalleryHTML`, when there are two or more
-//    to show after the article image. The page arrives with its grid, so
-//    nothing moves once it is shown.
+//    to show after the article image, or one when the article image is
+//    shown above (a second large picture, often the same photograph cropped
+//    differently, looked wrong; one tile is small). The page arrives with
+//    its grid, so nothing moves once it is shown.
 //
 //  Which classes a gallery of so many pictures has is one rule, written
 //  twice: `galleryClassName(pictureCount:)` here and `wlGalleryClassName`
@@ -52,14 +54,15 @@ import Articles
 
 extension ArticleRenderer {
 
-	/// This many attached pictures or more are shown as a gallery. One is shown as it always was.
+	/// This many attached pictures or more are shown as a gallery. One is too, when the article image is shown above it.
 	static let galleryMinimumAttachedPictureCount = 2
 	/// A gallery of this many pictures or more, when the number is odd, shows its first one at twice the width and height.
 	static let galleryMinimumPictureCountForLeadTile = 5
 
 	/// The gallery’s classes for this many pictures. main.js has the same rule (`wlGalleryClassName`).
 	///
-	/// - 1 (a gallery whose other pictures turned out to be repeats): the picture whole, at the gallery’s width.
+	/// - 1 (the one picture attached to an article that has its article image above, or a gallery whose other
+	///   pictures turned out to be repeats): one tile, half the width on an iPhone and a third on an iPad or a Mac.
 	/// - 2: one row of two. 3: one row of three.
 	/// - 4, 5 and 8: at most four columns. 7 and 10: at most five. Otherwise at most six.
 	/// - An odd number, five or more: the first tile is twice the size, which leaves no half-filled row in two columns.
@@ -117,8 +120,7 @@ extension ArticleRenderer {
 	#gallery.wl-gallery-max-5 { grid-template-columns: repeat(auto-fill, minmax(max(min(128px, calc(50% - 3px)), calc((100% - 24px) / 5)), 1fr)) !important; }
 	#gallery > .wl-gallery-tile { display: block !important; position: relative !important; float: none !important; box-sizing: border-box !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; border: 1px solid color-mix(in srgb, currentColor 14%, transparent) !important; border-radius: 10px !important; background: color-mix(in srgb, currentColor 6%, transparent) !important; }
 	#gallery > .wl-gallery-tile.wl-repeat { display: none !important; }
-	#gallery.wl-gallery-single { display: block !important; }
-	#gallery.wl-gallery-single .wl-gallery-tile img:not(.activityIndicator) { min-height: 0 !important; aspect-ratio: auto !important; object-fit: contain !important; }
+	#gallery.wl-gallery-single { grid-template-columns: repeat(auto-fill, minmax(max(min(128px, calc(50% - 3px)), calc((100% - 12px) / 3)), 1fr)) !important; }
 	#gallery.wl-gallery-lead > .wl-gallery-tile:first-child { grid-column: span 2 !important; grid-row: span 2 !important; }
 	#gallery .wl-gallery-tile :is(a, picture, .activityIndicatorWrap) { display: block !important; float: none !important; width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; text-decoration: none !important; }
 	#gallery .wl-gallery-tile img:not(.activityIndicator) { display: block !important; float: none !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; max-width: none !important; height: auto !important; min-height: 100% !important; max-height: none !important; aspect-ratio: 4 / 3 !important; object-fit: cover !important; object-position: center !important; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; transform: none !important; }

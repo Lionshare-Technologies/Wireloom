@@ -28,11 +28,13 @@ extension ArticleRenderer {
 	/// `posterURL` is the poster for video enclosures.
 	///
 	/// Wireloom: two or more pictures are shown as one photo gallery (`attachedGalleryHTML`), where the first
-	/// of them was. Players and a single picture are shown as they always were, in the feed’s order.
-	static func enclosuresHTML(attachments: [Attachment]?, body: String, bodyImageIdentities: Set<String>, posterURL: String?) -> String {
+	/// of them was. So is a single picture when `hasArticleImage` (the article image is shown above the text):
+	/// it is then one small tile, not a second large picture. Players, and a single picture with no article
+	/// image above it, are shown as they always were, in the feed’s order.
+	static func enclosuresHTML(attachments: [Attachment]?, body: String, bodyImageIdentities: Set<String>, posterURL: String?, hasArticleImage: Bool = false) -> String {
 		let shownAttachments = (attachments ?? []).filter { !bodyContains($0.url, body: body, bodyImageIdentities: bodyImageIdentities) }
 		let pictures = shownAttachments.filter { isPicture($0) }
-		let showsGallery = pictures.count >= galleryMinimumAttachedPictureCount
+		let showsGallery = pictures.count >= galleryMinimumAttachedPictureCount || (hasArticleImage && !pictures.isEmpty)
 
 		var enclosures = [String]()
 		var hasGallery = false

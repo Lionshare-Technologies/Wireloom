@@ -324,7 +324,9 @@ private extension ArticleRenderer {
 		attachments = Self.removingRepeatedImages(attachments, shownURLs: primaryMediaURLs)
 
 		// Templates without [[enclosures]] get them at the end of the body.
-		var enclosures = Self.enclosuresHTML(attachments: attachments, body: body, bodyImageIdentities: bodyImageIdentities, posterURL: imageLink ?? thumbnailLink)
+		// Wireloom: with the article image above the text, one attached picture is a small tile, as several are a grid.
+		let hasArticleImage = primaryMediaHTML.contains("nnw-primary-image")
+		var enclosures = Self.enclosuresHTML(attachments: attachments, body: body, bodyImageIdentities: bodyImageIdentities, posterURL: imageLink ?? thumbnailLink, hasArticleImage: hasArticleImage)
 		var body = Self.addingHighResolutionSource(body, imageURL: imageLink, baseURL: baseURL)
 		if routesThumbnailImages, let thumbnailMode = AppDefaults.timelineThumbnailsDisplay.thumbnailMode, let thumbnailURL = ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode) {
 			body = Self.routingThumbnailImages(body, thumbnailURL: thumbnailURL, baseURL: baseURL)

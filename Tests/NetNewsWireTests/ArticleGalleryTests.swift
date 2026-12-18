@@ -121,6 +121,15 @@ import Articles
 		#expect(html == "<div class=\"nnw-enclosures\">\n<div class=\"nnw-enclosure nnw-enclosure-image\"><img src=\"https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Fa.jpg?w%3D1024\" alt=\"\" width=\"1024\" height=\"683\"><div class=\"nnw-enclosure-caption\">The harbor at dawn</div></div>\n</div>")
 	}
 
+	// With the article image above the text, one attached picture is one small tile.
+	@Test func oneAttachedPictureUnderAnArticleImageIsATile() throws {
+		let body = "One sentence."
+		let attachedPicture = try picture("a")
+		let html = ArticleRenderer.enclosuresHTML(attachments: [attachedPicture], body: body, bodyImageIdentities: ArticleRenderer.bodyImageIdentities(body, baseURL: nil), posterURL: nil, hasArticleImage: true)
+
+		#expect(html == "<div class=\"nnw-enclosures\">\n<div class=\"wl-gallery wl-gallery-single\">\(tile("a"))</div>\n</div>")
+	}
+
 	// The gallery goes where the first picture was, and the players keep their places around it.
 	@Test func playersKeepTheirPlacesAroundTheGallery() throws {
 		let firstAudio = try #require(Attachment(url: "https://example.com/audio/one.mp3", mimeType: "audio/mpeg", title: "One", sizeInBytes: nil, durationInSeconds: nil, width: nil, height: nil, medium: nil))

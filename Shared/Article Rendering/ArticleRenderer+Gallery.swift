@@ -41,6 +41,17 @@
 //  - On iPad the article's pictures are no taller than 40% of the window
 //    (ArticleRenderer+FullWidth.swift). A tile's picture is not held to that.
 //
+//  Loading: a tile whose picture hasn't arrived yet has the class
+//  `wl-gallery-loading` (main.js, `wlMarkLoadingGalleryTiles`). It shows the
+//  tile's grey placeholder with the system's activity indicator, eight
+//  spokes turning in steps, from half a second on, so a picture that is
+//  already on the device shows no indicator. The picture fades in when it
+//  arrives, or at once with Reduce Motion on. A tile whose picture failed, or
+//  took longer than main.js's timeout, has `wl-gallery-failed` and shows the
+//  failure symbol, a picture with an exclamation mark. A loading or failed
+//  tile can't be tapped: its picture and any link around it ignore taps, so
+//  neither the image viewer nor the Mac's enlarging opens.
+//
 //  Columns: as many 128 px tiles as fit, at most six, never fewer than two.
 //  That is two on an iPhone held upright, four or five in the Mac's column,
 //  and six on an iPad. Two pictures are always one row of two and three one
@@ -105,6 +116,13 @@ extension ArticleRenderer {
 		return "<div class=\"\(galleryClassName(pictureCount: pictures.count))\">\(tiles.joined())</div>"
 	}
 
+	/// The activity indicator's eight spokes, as a mask: the top one solid, each one after it anticlockwise fainter.
+	/// It is drawn in the theme's text colour, so it suits any background.
+	static let galleryLoadingIndicatorURL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='1' transform='rotate(0 10 10)'/%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='0.85' transform='rotate(-45 10 10)'/%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='0.7' transform='rotate(-90 10 10)'/%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='0.6' transform='rotate(-135 10 10)'/%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='0.5' transform='rotate(-180 10 10)'/%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='0.4' transform='rotate(-225 10 10)'/%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='0.35' transform='rotate(-270 10 10)'/%3E%3Crect x='9' y='1' width='2' height='5.5' rx='1' fill='white' fill-opacity='0.3' transform='rotate(-315 10 10)'/%3E%3C/svg%3E"
+
+	/// The failure symbol, as a mask: a picture's outline with an exclamation mark in a badge at its corner.
+	static let galleryFailedIndicatorURL = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cmask id='f'%3E%3Crect width='24' height='24' fill='white'/%3E%3Ccircle cx='18' cy='17.5' r='6.6' fill='black'/%3E%3C/mask%3E%3Cmask id='b'%3E%3Ccircle cx='18' cy='17.5' r='5' fill='white'/%3E%3Cpath d='M18 14.6v3.3' stroke='black' stroke-width='1.7' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='20.2' r='1' fill='black'/%3E%3C/mask%3E%3Cg mask='url(%23f)' fill='none' stroke='white' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'%3E%3Crect x='1.8' y='3.8' width='18.4' height='14.4' rx='2.6'/%3E%3Cpath d='M2.6 16l5-5 4.2 4.2 2.6-2.6 5.3 5.3'/%3E%3Ccircle cx='14.6' cy='8.6' r='1.5'/%3E%3C/g%3E%3Crect width='24' height='24' fill='white' mask='url(%23b)'/%3E%3C/svg%3E"
+
 	/// What every gallery rule starts with. The ID is there for its weight alone.
 	static let gallerySelector = ":is(html, #wl-gallery-rule) body .wl-gallery"
 
@@ -128,6 +146,15 @@ extension ArticleRenderer {
 	#gallery .wl-gallery-tile :is(figcaption, br) { display: none !important; }
 	#gallery > .wl-gallery-tile.wl-gallery-open, #gallery.wl-gallery-lead > .wl-gallery-tile.wl-gallery-open:first-child { grid-column: 1 / -1 !important; grid-row: auto !important; }
 	#gallery .wl-gallery-tile.wl-gallery-open img:not(.activityIndicator) { width: auto !important; max-width: 100% !important; min-height: 0 !important; max-height: 85vh !important; aspect-ratio: auto !important; object-fit: contain !important; margin: 0 auto !important; }
+	#gallery .wl-gallery-tile img:not(.activityIndicator) { opacity: 1; transition: opacity 0.25s ease-out; }
+	#gallery .wl-gallery-tile:is(.wl-gallery-loading, .wl-gallery-failed) img:not(.activityIndicator) { opacity: 0 !important; }
+	#gallery .wl-gallery-tile:is(.wl-gallery-loading, .wl-gallery-failed) * { pointer-events: none !important; }
+	#gallery > .wl-gallery-tile:is(.wl-gallery-loading, .wl-gallery-failed)::after { content: "" !important; display: block !important; position: absolute !important; top: 50% !important; left: 50% !important; width: 20px !important; height: 20px !important; margin: -10px 0 0 -10px !important; padding: 0 !important; border: 0 !important; background: color-mix(in srgb, currentColor 55%, transparent) !important; pointer-events: none !important; }
+	#gallery > .wl-gallery-tile.wl-gallery-loading::after { -webkit-mask: url("\(galleryLoadingIndicatorURL)") center / contain no-repeat !important; mask: url("\(galleryLoadingIndicatorURL)") center / contain no-repeat !important; animation: wl-gallery-loading-spin 0.8s steps(8) infinite, wl-gallery-loading-appear 0.2s ease-out 0.5s both !important; }
+	#gallery > .wl-gallery-tile.wl-gallery-failed::after { width: 26px !important; height: 26px !important; margin: -13px 0 0 -13px !important; -webkit-mask: url("\(galleryFailedIndicatorURL)") center / contain no-repeat !important; mask: url("\(galleryFailedIndicatorURL)") center / contain no-repeat !important; }
+	@keyframes wl-gallery-loading-spin { to { transform: rotate(360deg); } }
+	@keyframes wl-gallery-loading-appear { from { opacity: 0; } to { opacity: 1; } }
+	@media (prefers-reduced-motion: reduce) { #gallery .wl-gallery-tile img:not(.activityIndicator) { transition: none; } }
 	@media (min-resolution: 2dppx) { #gallery > .wl-gallery-tile { border-width: 0.5px !important; } }
 	@supports not (-webkit-touch-callout: none) { #gallery .wl-gallery-tile img { cursor: zoom-in; } #gallery .wl-gallery-tile.wl-gallery-open img { cursor: zoom-out; } #gallery .wl-gallery-tile a img { cursor: pointer; } }
 	"""

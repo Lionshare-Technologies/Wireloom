@@ -870,6 +870,66 @@ function wlMarkSmallGalleryImage(img) {
 	}
 }
 
+// A tile whose picture hasn't arrived yet shows the activity indicator, and one whose picture failed, or
+// hasn't arrived within wlGalleryLoadingTimeout of the tile first being on screen, shows the failure symbol
+// (ArticleRenderer+Gallery.swift). Either way the tile can't be tapped to open its picture. A picture already
+// on the device is complete by now and shows neither. A picture that arrives after the timeout is shown.
+const wlGalleryLoadingClass = "wl-gallery-loading";
+const wlGalleryFailedClass = "wl-gallery-failed";
+const wlGalleryLoadingTimeout = 15000;
+const wlGalleryTimedOutTiles = new WeakSet();
+let wlGalleryTimeoutObserver = null;
+
+function wlMarkLoadingGalleryTiles() {
+	for (const img of document.querySelectorAll(".wl-gallery-tile img:not(.activityIndicator)")) {
+		wlUpdateGalleryTileLoading(img);
+	}
+}
+
+// A picture that fails and falls back to its original URL (the error listener at the top) is loading again,
+// so it isn't complete, and its tile keeps the indicator.
+function wlUpdateGalleryTileLoading(img) {
+	const tile = img.closest(".wl-gallery-tile");
+	if (!tile) {
+		return;
+	}
+	if (img.complete) {
+		tile.classList.remove(wlGalleryLoadingClass);
+		tile.classList.toggle(wlGalleryFailedClass, wlHasFailedToLoad(img));
+		wlGalleryTimeoutObserver?.unobserve(tile);
+	} else if (!wlGalleryTimedOutTiles.has(tile)) {
+		tile.classList.add(wlGalleryLoadingClass);
+		tile.classList.remove(wlGalleryFailedClass);
+		wlWatchGalleryTileTimeout(tile);
+	}
+}
+
+// The timeout starts when the tile is first on screen, so a gallery further down isn't timed out before it's seen.
+function wlWatchGalleryTileTimeout(tile) {
+	if (typeof IntersectionObserver !== "function") {
+		return;
+	}
+	if (!wlGalleryTimeoutObserver) {
+		wlGalleryTimeoutObserver = new IntersectionObserver(entries => {
+			for (const entry of entries) {
+				if (!entry.isIntersecting) {
+					continue;
+				}
+				const tile = entry.target;
+				wlGalleryTimeoutObserver.unobserve(tile);
+				setTimeout(() => {
+					if (tile.classList.contains(wlGalleryLoadingClass)) {
+						wlGalleryTimedOutTiles.add(tile);
+						tile.classList.remove(wlGalleryLoadingClass);
+						tile.classList.add(wlGalleryFailedClass);
+					}
+				}, wlGalleryLoadingTimeout);
+			}
+		});
+	}
+	wlGalleryTimeoutObserver.observe(tile);
+}
+
 function wlBuildGalleries() {
 	const container = document.querySelector(wlArticleBodySelector);
 	if (!container) {
@@ -884,6 +944,13 @@ document.addEventListener("load", event => {
 	if (event.target instanceof HTMLImageElement) {
 		wlShowRepeatsOfDecoration(event.target);
 		wlMarkSmallGalleryImage(event.target);
+		wlUpdateGalleryTileLoading(event.target);
+	}
+}, true);
+
+document.addEventListener("error", event => {
+	if (event.target instanceof HTMLImageElement) {
+		wlUpdateGalleryTileLoading(event.target);
 	}
 }, true);
 
@@ -1122,6 +1189,7 @@ function processPage() {
 	removeInstapaperIgnoreElements();
 	wlRunSafely(wlHideRepeatedImages);
 	wlRunSafely(wlBuildGalleries);
+	wlRunSafely(wlMarkLoadingGalleryTiles);
 	postRenderProcessing();
 }
 

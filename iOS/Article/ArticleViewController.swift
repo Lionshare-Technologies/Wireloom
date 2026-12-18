@@ -102,6 +102,7 @@ final class ArticleViewController: UIViewController {
 						} else {
 							self.pageViewController.setViewControllers([controller], direction: .forward, animated: false, completion: nil)
 							self.syncArticleExtractorButtonState()
+							self.updateEdgeEffectScrollView()
 						}
 					}
 				}
@@ -193,6 +194,7 @@ final class ArticleViewController: UIViewController {
 		articleExtractorButton.buttonState = controller.articleExtractorButtonState
 
 		self.pageViewController.setViewControllers([controller], direction: .forward, animated: false, completion: nil)
+		updateEdgeEffectScrollView()
 
 		NotificationCenter.default.addObserver(self, selector: #selector(handleFindInArticle(_:)), name: .FindInArticle, object: nil)
 
@@ -223,19 +225,23 @@ final class ArticleViewController: UIViewController {
 
 	override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
 		super.viewWillTransition(to: size, with: coordinator)
-		// Wireloom: once the article has its new size, the fade under the top bar is laid out for it. It
-		// follows the article’s scroll view, which is named to the bar for a moment so the bar measures it
-		// again, and then left to the system as before (so the next article’s scroll view is found when paging).
+		// Wireloom: once the article has its new size, the bars' fades are measured against it again.
 		coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-			guard let self, let webViewController = self.currentWebViewController else {
-				return
-			}
-			self.setContentScrollView(webViewController.articleScrollView)
-			webViewController.refreshTopEdgeEffect()
-			self.navigationController?.navigationBar.setNeedsLayout()
-			DispatchQueue.main.async { [weak self] in
-				self?.setContentScrollView(nil)
-			}
+			self?.updateEdgeEffectScrollView()
+		}
+	}
+
+	/// Wireloom: the fades under the top and bottom bars (the iOS 26 scroll edge effects) follow the current
+	/// article's scroll view. Left to the system, the bars could follow the page view controller's own
+	/// horizontal scroll view, whose fades kept the width they had when the article opened, through every
+	/// rotation; so that scroll view draws none. Called whenever the article on screen, or its size, changes.
+	func updateEdgeEffectScrollView() {
+		let articleScrollView = currentWebViewController?.articleScrollView
+		setContentScrollView(articleScrollView, for: .top)
+		setContentScrollView(articleScrollView, for: .bottom)
+		if #available(iOS 26, *), let pagingScrollView = pageViewController?.view.subviews.lazy.compactMap({ $0 as? UIScrollView }).first {
+			pagingScrollView.topEdgeEffect.isHidden = true
+			pagingScrollView.bottomEdgeEffect.isHidden = true
 		}
 	}
 
@@ -559,6 +565,7 @@ extension ArticleViewController: UIPageViewControllerDelegate {
 				} else {
 					self.pageViewController.setViewControllers([pending], direction: .forward, animated: false, completion: nil)
 					self.syncArticleExtractorButtonState()
+					self.updateEdgeEffectScrollView()
 				}
 			}
 		}
@@ -566,6 +573,7 @@ extension ArticleViewController: UIPageViewControllerDelegate {
 		syncArticleExtractorButtonState()
 
 		guard finished, completed else { return }
+		updateEdgeEffectScrollView()
 		guard let article = currentWebViewController?.article else { return }
 
 		coordinator.selectArticle(article, animations: [.select, .scroll, .navigation])

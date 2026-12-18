@@ -48,11 +48,6 @@ struct SettingsView: View {
 				Section(SettingsSection.feeds.title) {
 					importSubscriptionsRow
 					exportSubscriptionsRow
-					if model.showAddNetNewsWireNewsFeed {
-						actionRow(.addNetNewsWireNewsFeed) {
-							addNetNewsWireNewsFeed()
-						}
-					}
 				}
 				Section {
 					navigationRow(.stories, destination: .stories) // Wireloom
@@ -356,15 +351,6 @@ private extension SettingsView {
 		}
 	}
 
-	func addNetNewsWireNewsFeed() {
-		presentingParentController?.dismiss(animated: true)
-
-		let addFeedView = AddFeedView(initialFeed: AccountManager.netNewsWireNewsURL, initialFeedName: NSLocalizedString("NetNewsWire News", comment: "NetNewsWire News"))
-		let hostingController = TallSheet.hostingController(rootView: addFeedView, presenter: presentingParentController, phoneContentSize: UIViewController.formSheetSize)
-
-		presentingParentController?.present(hostingController, animated: true)
-	}
-
 	func importSubscriptions(into account: Account) {
 		opmlAccount = account
 		isShowingOPMLImporter = true
@@ -428,7 +414,6 @@ private extension SettingsView {
 
 	private(set) var accounts = [Account]()
 	private(set) var activeAccounts = [Account]()
-	private(set) var showAddNetNewsWireNewsFeed = false
 	private(set) var showCloudKitStats = false
 
 	init() {
@@ -462,7 +447,6 @@ private extension SettingsModel {
 	func update() {
 		accounts = AccountManager.shared.sortedAccounts
 		activeAccounts = AccountManager.shared.sortedActiveAccounts
-		showAddNetNewsWireNewsFeed = !AccountManager.shared.activeAccounts.isEmpty && !AccountManager.shared.anyAccountHasNetNewsWireNewsSubscription()
 		showCloudKitStats = AccountManager.shared.hasiCloudAccount
 	}
 }
@@ -498,7 +482,6 @@ private enum SettingsSection {
 	case addAccount
 	case importSubscriptions
 	case exportSubscriptions
-	case addNetNewsWireNewsFeed
 	case stories // Wireloom
 	case general
 	case sidebar
@@ -528,8 +511,6 @@ private enum SettingsSection {
 			NSLocalizedString("Import Subscriptions", comment: "Import Subscriptions")
 		case .exportSubscriptions:
 			NSLocalizedString("Export Subscriptions", comment: "Export Subscriptions")
-		case .addNetNewsWireNewsFeed:
-			NSLocalizedString("Add NetNewsWire News Feed", comment: "Add NetNewsWire News Feed")
 		case .stories:
 			NSLocalizedString("Stories", comment: "Stories smart feed title")
 		case .general:
@@ -577,8 +558,6 @@ private enum SettingsSection {
 			Assets.Images.settingsImportSubscriptions
 		case .exportSubscriptions:
 			Assets.Images.settingsExportSubscriptions
-		case .addNetNewsWireNewsFeed:
-			Assets.Images.settingsNetNewsWireNewsFeed
 		case .stories:
 			UIImage(systemName: "square.stack.3d.up") ?? UIImage()
 		case .general:

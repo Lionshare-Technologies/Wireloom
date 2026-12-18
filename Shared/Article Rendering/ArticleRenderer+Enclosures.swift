@@ -167,30 +167,6 @@ extension ArticleRenderer {
 		resolvedImageIdentity(urlString, unwrappingDepth: maximumUnwrappingDepth)
 	}
 
-	/// Attachments without the pictures a publisher names as crops (`crop-42679305.jpg`, `harbor-cropped.jpg`,
-	/// `harbor_crop.jpg`), when the article has another attached picture too. Such a crop is cut from one of the
-	/// article’s other pictures (the New York Post’s feed gives a crop as the enclosure and the whole picture
-	/// as `media:content`), and showing both shows the picture twice. The whole picture is the one kept.
-	/// When every attached picture is named as a crop, nothing is left out.
-	static func removingCropsOfOtherPictures(_ attachments: [Attachment]) -> [Attachment] {
-		let pictures = attachments.filter { $0.displayMedium == .image }
-		let cropURLs = Set(pictures.filter { isNamedAsCrop($0.url) }.map { $0.url })
-		guard !cropURLs.isEmpty, cropURLs.count < pictures.count else {
-			return attachments
-		}
-		return attachments.filter { !cropURLs.contains($0.url) }
-	}
-
-	/// True when a word of the picture’s file name is `crop` or `cropped`.
-	static func isNamedAsCrop(_ urlString: String) -> Bool {
-		guard let identity = imageIdentity(urlString), let fileName = identity.split(separator: "/").last else {
-			return false
-		}
-		let name = fileName.split(separator: ".").first ?? fileName
-		let words = name.split { $0 == "-" || $0 == "_" }
-		return words.contains { $0 == "crop" || $0 == "cropped" }
-	}
-
 	/// Image attachments, without the second and later copies of the same picture, and without copies of the pictures
 	/// at `shownURLs`. Feeds often list one picture at two or three sizes (an enclosure, `media:content` and `media:thumbnail`).
 	/// Attachments that aren’t images are all kept.

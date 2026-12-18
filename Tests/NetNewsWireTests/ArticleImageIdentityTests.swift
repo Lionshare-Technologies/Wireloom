@@ -120,20 +120,4 @@ import Articles
 		}
 		#expect(ArticleRenderer.imageIdentity("https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Ffred-warner-54-san-francisco-152530399.jpg?w%3D1024") == "12/fred-warner-54-san-francisco-152530399.jpg")
 	}
-
-	// The New York Post's feed: the enclosure is a crop of the picture that media:content gives whole.
-	@Test func aCropOfAnotherAttachedPictureIsLeftOut() throws {
-		let crop = try #require(Attachment(url: "https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Fcrop-42679305.jpg?quality%3D90%26strip%3Dall", mimeType: "image/jpeg", title: nil, sizeInBytes: nil, durationInSeconds: nil, width: nil, height: nil, medium: nil))
-		let whole = try #require(Attachment(url: "https://example.com/wp-content%2Fuploads%2Fsites%2F2%2F2026%2F12%2Fmayor-made-education-152358905.jpg?quality%3D90%26strip%3Dall", mimeType: nil, title: nil, sizeInBytes: nil, durationInSeconds: nil, width: nil, height: nil, medium: .image))
-		let audio = try #require(Attachment(url: "https://example.com/audio/crop-report.mp3", mimeType: "audio/mpeg", title: nil, sizeInBytes: nil, durationInSeconds: nil, width: nil, height: nil, medium: nil))
-
-		#expect(ArticleRenderer.removingCropsOfOtherPictures([crop, whole, audio]) == [whole, audio])
-		// With no other picture, the crop is the picture.
-		#expect(ArticleRenderer.removingCropsOfOtherPictures([crop, audio]) == [crop, audio])
-
-		#expect(ArticleRenderer.isNamedAsCrop("https://example.com/uploads/harbor-cropped.jpg"))
-		#expect(ArticleRenderer.isNamedAsCrop("https://example.com/uploads/harbor_crop.jpg?w=800"))
-		#expect(!ArticleRenderer.isNamedAsCrop("https://example.com/uploads/crops-fail-in-drought.jpg"))
-		#expect(!ArticleRenderer.isNamedAsCrop("https://example.com/uploads/harbor.jpg"))
-	}
 }

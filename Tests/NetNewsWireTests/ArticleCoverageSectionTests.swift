@@ -323,6 +323,15 @@ import Testing
 		#expect(!css.contains("[["))
 	}
 
+	@Test func cssWrapsAnOutletNameOnlyAtSpaces() {
+		let css = ArticleCoverageSection.css
+
+		// Two lines at most, never split inside a word; a word too long for its chip ends in an ellipsis.
+		#expect(css.contains("#wireloomCoverage .wl-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0;"))
+		#expect(css.contains("overflow: hidden; text-overflow: ellipsis; word-break: normal; overflow-wrap: normal; -webkit-hyphens: none; hyphens: none; }"))
+		#expect(!css.contains("overflow-wrap: anywhere"))
+	}
+
 	@Test func cssFiltersBySideAndHasTheWideLayout() {
 		let css = ArticleCoverageSection.css
 

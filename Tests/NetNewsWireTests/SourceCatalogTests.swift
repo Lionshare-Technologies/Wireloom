@@ -282,10 +282,10 @@ import StoryKit
 	}
 
 	@Test func filterNames() {
-		#expect(SourceSideFilter.allCases.map(\.name) == ["All Sides", "Left", "Center", "Right", "Unlabelled"])
+		#expect(SourceSideFilter.allCases.map(\.name) == ["All Leans", "Left", "Center", "Right", "Unlabelled"])
 		#expect(SourceTextLevelFilter.allCases.map(\.name) == ["Any Length", "Full text", "Partial text", "Short excerpts"])
-		#expect(SourceCatalogStrings.sideFilterButtonTitle(.left) == "Side: Left")
-		#expect(SourceCatalogStrings.sideFilterButtonTitle(.all) == "Side: All Sides")
+		#expect(SourceCatalogStrings.sideFilterButtonTitle(.left) == "Lean: Left")
+		#expect(SourceCatalogStrings.sideFilterButtonTitle(.all) == "Lean: All Leans")
 		#expect(SourceCatalogStrings.textLevelFilterButtonTitle(.full) == "Feed Text: Full text")
 		#expect(SourceCatalogStrings.textLevelFilterButtonTitle(.any) == "Feed Text: Any Length")
 	}

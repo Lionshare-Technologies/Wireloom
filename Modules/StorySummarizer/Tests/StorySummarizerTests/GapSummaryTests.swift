@@ -57,7 +57,7 @@ import StoryKit
 	// MARK: - Prompt
 
 	@Test func addendumNamesTheGapSideAndCounts() {
-		let expected = "Among the reader's sources, the Center side covered this story less than the others: 0 of 3 Center sources; 5 of 6 Left; 4 of 5 Right. Add one line GAP: one sentence on what the available coverage emphasises, comparing the sides that have articles. Do not guess why any source did not cover the story, and do not describe any source as biased."
+		let expected = "Among the reader's sources, the Center lean covered this story less than the others: 0 of 3 Center sources; 5 of 6 Left; 4 of 5 Right. Add one line GAP: one sentence on what the available coverage emphasises, comparing the leans that have articles. Do not guess why any source did not cover the story, and do not describe any source as biased."
 		#expect(centerGap.instructionsAddendum == expected)
 	}
 
@@ -67,7 +67,7 @@ import StoryKit
 			SummaryGapContext.SideCount(side: .center, coveringSourceCount: 0, activeSourceCount: 3),
 			SummaryGapContext.SideCount(side: .right, coveringSourceCount: 0, activeSourceCount: 5)
 		])
-		#expect(gap.instructionsAddendum.hasPrefix("Among the reader's sources, the Right and Center sides covered this story less than the others: 0 of 5 Right sources; 0 of 3 Center sources; 5 of 6 Left."))
+		#expect(gap.instructionsAddendum.hasPrefix("Among the reader's sources, the Right and Center leans covered this story less than the others: 0 of 5 Right sources; 0 of 3 Center sources; 5 of 6 Left."))
 	}
 
 	@Test func storyInstructionsCarryTheGapOnlyWhenThereIsOne() {
@@ -90,8 +90,8 @@ import StoryKit
 	}
 
 	@Test func noDifferenceRuleIsGeneralised() {
-		let rule = "Write NODIFF: only if fewer than two sides have articles, or they do not differ in a meaningful way"
-		#expect(SummaryPrompt.storyInstructions.contains("Write LEFT, CENTER or RIGHT lines for the sides that have articles and compare them"))
+		let rule = "Write NODIFF: only if fewer than two leans have articles, or they do not differ in a meaningful way"
+		#expect(SummaryPrompt.storyInstructions.contains("Write LEFT, CENTER or RIGHT lines for the leans that have articles and compare them"))
 		#expect(SummaryPrompt.storyInstructions.contains(rule))
 		#expect(SummaryPrompt.onDeviceStoryInstructions.contains(rule))
 		#expect(!SummaryPrompt.storyInstructions.contains("If only one side has articles"))

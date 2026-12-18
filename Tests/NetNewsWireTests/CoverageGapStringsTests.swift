@@ -82,7 +82,7 @@ import StoryKit
 		#expect(CoverageGapStrings.sideNotTestableSentence(side: .right) == "So Wireloom can’t tell whether the Right covered this story less than your other sources.")
 		#expect(CoverageGapStrings.tooEarlySentence(holdHours: 12, ageHours: 5) == "Wireloom waits 12 hours after the first report before calling a gap. This story is 5 hours old.")
 		#expect(CoverageGapStrings.statusCapsule(strength: .strong, hasSecondarySide: false) == "Strong Gap")
-		#expect(CoverageGapStrings.statusCapsule(strength: .strong, hasSecondarySide: true) == "Strong Gap · 2 sides")
+		#expect(CoverageGapStrings.statusCapsule(strength: .strong, hasSecondarySide: true) == "Strong Gap · 2 leans")
 		#expect(CoverageGapStrings.sourcesThatHaventTitle(side: .center) == "Your Center Sources That Haven’t")
 		#expect(CoverageGapStrings.expectedCaption(2) == "about 2 expected if coverage matched your mix of sources")
 		#expect(CoverageGapStrings.unlabelledNote(3) == "+ 3 sources with no lean label")
@@ -112,7 +112,7 @@ import StoryKit
 		#expect(CoverageGapStrings.feedsBySideSentence(for: mix) == "You follow 6 Left, 2 Center and 5 Right sources with labels, and 3 without.")
 		let leftOnly = CoverageGapFeedMix(countsBySide: [.left: 5], unlabelledCount: 0)
 		#expect(CoverageGapStrings.feedsChartAccessibility(for: leftOnly) == "Your feeds. Left: 5. Center: none; 2 needed to compare. Right: none; 2 needed. No label: 0.")
-		#expect(CoverageGapStrings.lockedTitle == "Coverage Gaps Needs Two Sides to Compare")
+		#expect(CoverageGapStrings.lockedTitle == "Coverage Gaps Needs Two Leans to Compare")
 	}
 
 	// MARK: - Language
@@ -126,7 +126,7 @@ import StoryKit
 	// MARK: - Settings
 
 	@Test func sensitivityExplanations() {
-		#expect(CoverageGapSensitivity.low.explanation == "Lists strong gaps only: stories your sources on one side covered far less than your other sources did.")
+		#expect(CoverageGapSensitivity.low.explanation == "Lists strong gaps only: stories your sources from one lean covered far less than your other sources did.")
 		#expect(CoverageGapSensitivity.standard.explanation == "Lists clear and strong gaps.")
 		#expect(CoverageGapSensitivity.high.explanation == "Also lists slight gaps, some of which can be chance.")
 		#expect(CoverageGapSensitivity.standard.minimumListedStrength == .clear)

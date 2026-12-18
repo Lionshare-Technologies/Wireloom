@@ -23,8 +23,7 @@ import SwiftUI
 		switch mode {
 		case .addFeed:
 			let addFeedView = AddFeedView(initialFeed: nil, initialFeedName: nil, initialMode: .browseSources)
-			let hostingController = UIHostingController(rootView: addFeedView)
-			hostingController.modalPresentationStyle = .formSheet
+			let hostingController = TallSheet.hostingController(rootView: addFeedView, presenter: viewController, phoneContentSize: nil)
 			viewController.present(hostingController, animated: true)
 		case .onboarding:
 			StoryIntroductionPresenter.present(from: viewController, pages: [.sources])

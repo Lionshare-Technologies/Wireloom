@@ -1,0 +1,98 @@
+name: Bug report
+description: Something in Wireloom isn't working the way it should.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please report Wireloom problems here, not to the NetNewsWire project.
+
+        Please don't include anything private, such as API keys or the contents of your feeds list.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem in a sentence or two.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you do just before it happened? Number the steps if you can.
+      placeholder: |
+        1. Open the Stories tab
+        2. Open a story with several sources
+        3. Tap …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options:
+        - iPhone
+        - iPad
+        - Mac
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: iOS, iPadOS or macOS version
+      placeholder: "For example: iOS 27.2"
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Wireloom version and build
+      description: "On iPhone and iPad: Settings › About Wireloom. On Mac: Wireloom › About Wireloom."
+      placeholder: "For example: 1.0.1 (build 24)"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in the app?
+      options:
+        - Stories
+        - Coverage section
+        - Coverage Gaps
+        - AI summaries
+        - Feeds and subscriptions
+        - Adding sources or the introduction
+        - Reading an article
+        - Sync (iCloud or another service)
+        - Settings
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Only once so far
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or screen recording
+      description: Drag images or a video here if they help show the problem. For a crash, attach the crash report if you have one.
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else?
+      description: For a story grouped wrongly or a Coverage Gap that looks wrong, the outlets and headlines involved are helpful.

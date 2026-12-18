@@ -221,11 +221,33 @@ final class ArticleViewController: UIViewController {
 		view.layoutIfNeeded()
 	}
 
+	override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+		super.viewWillTransition(to: size, with: coordinator)
+		// Wireloom: once the article has its new size, the fade under the top bar is laid out for it. It
+		// follows the article’s scroll view, which is named to the bar for a moment so the bar measures it
+		// again, and then left to the system as before (so the next article’s scroll view is found when paging).
+		coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+			guard let self, let webViewController = self.currentWebViewController else {
+				return
+			}
+			self.setContentScrollView(webViewController.articleScrollView)
+			webViewController.refreshTopEdgeEffect()
+			self.navigationController?.navigationBar.setNeedsLayout()
+			DispatchQueue.main.async { [weak self] in
+				self?.setContentScrollView(nil)
+			}
+		}
+	}
+
 	override func viewDidLayoutSubviews() {
 		super.viewDidLayoutSubviews()
 		// Wireloom: the bottom bar's row of buttons spreads across the width the article now has.
 		updateToolbarButtonRowWidth()
 		updateSourceMenuWidth()
+		// Wireloom: a panel's popover stays inside the window when it rotates or is resized.
+		let windowHeight = view.window?.bounds.height
+		summaryPanelPresenter.updatePopoverHeight(forWindowHeight: windowHeight)
+		coverageGapPanelPresenter.updatePopoverHeight(forWindowHeight: windowHeight)
 	}
 
 	func updateUI() {

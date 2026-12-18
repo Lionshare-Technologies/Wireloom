@@ -19,7 +19,11 @@
 //  Sizes are in `em`, so the section follows the article text size, with
 //  pixel floors and ceilings where a part must stay readable or must fit.
 //  The wide layout (name chips in the plot, rows in three columns) starts
-//  when the section itself is 33em wide: the article column is at most 36em.
+//  when the section itself is 33em wide. On the Mac and on iPhone the article
+//  column is at most the theme's line length (36em in the default theme); on
+//  iPad the article fills the window (ArticleRenderer+FullWidth.swift), so
+//  the section is in its wide layout at up to about 1340 px: the plot and the
+//  three columns of rows span the width, and the filter keeps its 26em.
 //
 
 import Foundation
@@ -192,7 +196,7 @@ extension ArticleCoverageSection {
 	#coverage .wl-col { padding-inline: 3px; }
 	#coverage .wl-tile { display: flex; align-items: center; gap: 0.35em; max-width: 100%; padding-block: 3px; padding-inline: 3px 0.5em; border-radius: 0.75em; background-color: $raised; }
 	#coverage .wl-col .wl-ic { font-size: 1.25em; }
-	#coverage .wl-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; font-size: max(11px, 0.7em); line-height: 1.15; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; }
+	#coverage .wl-tile-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-width: 0; font-size: max(11px, 0.7em); line-height: 1.15; font-weight: 600; overflow: hidden; text-overflow: ellipsis; word-break: normal; overflow-wrap: normal; -webkit-hyphens: none; hyphens: none; }
 	#coverage .wl-col .wl-ring { background-color: transparent; box-shadow: inset 0 0 0 1px $tertiary; }
 	#coverage .wl-ring .wl-tile-name { color: $secondary; }
 	#coverage .wl-tile-more { width: auto; height: auto; padding-inline: 0.7em; font-size: 1em; }

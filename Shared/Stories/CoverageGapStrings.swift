@@ -285,7 +285,7 @@ enum CoverageGapStrings {
 		guard hasSecondarySide else {
 			return title
 		}
-		return title + CoverageSummary.separator + NSLocalizedString("2 sides", comment: "Coverage Gap panel: status capsule suffix when two sides are thin, as in “Strong Gap · 2 sides”")
+		return title + CoverageSummary.separator + NSLocalizedString("2 leans", comment: "Coverage Gap panel: status capsule suffix when two leans are thin, as in “Strong Gap · 2 leans”")
 	}
 
 	/// Status sentence, gap with none on the side: "9 of your 11 Left and
@@ -410,11 +410,11 @@ enum CoverageGapStrings {
 	}
 
 	static var whenEachSideReportedTitle: String {
-		NSLocalizedString("When Each Side Reported", comment: "Coverage Gap panel: section header of the timeline chart")
+		NSLocalizedString("When Each Lean Reported", comment: "Coverage Gap panel: section header of the timeline chart")
 	}
 
 	static var headlinesBySideTitle: String {
-		NSLocalizedString("Headlines by Side", comment: "Coverage Gap panel: section header")
+		NSLocalizedString("Headlines by Lean", comment: "Coverage Gap panel: section header")
 	}
 
 	static var wordsAndNamesTitle: String {
@@ -442,11 +442,11 @@ enum CoverageGapStrings {
 	}
 
 	static var yourFeedsBySideLinkTitle: String {
-		NSLocalizedString("Your Feeds by Side…", comment: "Link and sidebar menu item that open Your Feeds by Side")
+		NSLocalizedString("Your Feeds by Lean…", comment: "Link and sidebar menu item that open Your Feeds by Lean")
 	}
 
 	static var yourFeedsBySideMenuTitle: String {
-		NSLocalizedString("Your Feeds by Side", comment: "Coverage Gap panel’s More menu item that opens Your Feeds by Side")
+		NSLocalizedString("Your Feeds by Lean", comment: "Coverage Gap panel’s More menu item that opens Your Feeds by Lean")
 	}
 
 	static var copyTitle: String {
@@ -577,7 +577,7 @@ enum CoverageGapStrings {
 	/// hours after the first report. Center: no reports. Right: 1 report, 31
 	/// hours after the first report."
 	static func timelineAccessibility(rows: [(side: CoverageGapSide, firstHours: Int?, lastHours: Int?, count: Int)]) -> String {
-		var parts = [NSLocalizedString("When each side reported.", comment: "VoiceOver: start of the When Each Side Reported chart’s description")]
+		var parts = [NSLocalizedString("When each lean reported.", comment: "VoiceOver: start of the When Each Lean Reported chart’s description")]
 		for row in rows {
 			let name = sideName(row.side)
 			guard row.count > 0, let firstHours = row.firstHours else {
@@ -618,15 +618,15 @@ enum CoverageGapStrings {
 	// MARK: - Locked screen and Your Feeds by Side (4.3–4.5, 10.5)
 
 	static var lockedTitle: String {
-		NSLocalizedString("Coverage Gaps Needs Two Sides to Compare", comment: "Coverage Gaps locked screen: title")
+		NSLocalizedString("Coverage Gaps Needs Two Leans to Compare", comment: "Coverage Gaps locked screen: title")
 	}
 
 	static var lockedBodyFirstParagraph: String {
-		NSLocalizedString("Coverage Gaps shows where your news feed is thin: the sides you follow few sources from, and stories one side of your sources covered while another didn’t.", comment: "Coverage Gaps locked screen: first paragraph")
+		NSLocalizedString("Coverage Gaps shows where your news feed is thin: the leans you follow few sources from, and stories your sources from one lean covered while those from another didn’t.", comment: "Coverage Gaps locked screen: first paragraph")
 	}
 
 	static var lockedBodySecondParagraph: String {
-		NSLocalizedString("To compare, it needs 2 labelled feeds on each of at least 2 sides: Left, Center or Right. You don’t need all three, and this isn’t asking you to follow anything. With every feed on one side, there is nothing to compare.", comment: "Coverage Gaps locked screen: second paragraph")
+		NSLocalizedString("To compare, it needs 2 labelled feeds in each of at least 2 leans: Left, Center or Right. You don’t need all three, and this isn’t asking you to follow anything. With every feed in one lean, there is nothing to compare.", comment: "Coverage Gaps locked screen: second paragraph")
 	}
 
 	static var yourFeedsChartTitle: String {
@@ -634,7 +634,7 @@ enum CoverageGapStrings {
 	}
 
 	static var dashedCirclesCaption: String {
-		NSLocalizedString("Dashed circles: the 2 labelled feeds a side needs before it can be compared.", comment: "Your Feeds chart: caption")
+		NSLocalizedString("Dashed circles: the 2 labelled feeds a lean needs before it can be compared.", comment: "Your Feeds chart: caption")
 	}
 
 	static var noLabelRowTitle: String {
@@ -699,7 +699,7 @@ enum CoverageGapStrings {
 	}
 
 	static var yourFeedsBySideTitle: String {
-		NSLocalizedString("Your Feeds by Side", comment: "Title of the Your Feeds by Side view")
+		NSLocalizedString("Your Feeds by Lean", comment: "Title of the Your Feeds by Lean view")
 	}
 
 	/// "You follow 6 Left, 2 Center and 5 Right sources with labels, and 3 without."
@@ -766,7 +766,7 @@ enum CoverageGapStrings {
 	}
 
 	static var tipMessage: String {
-		NSLocalizedString("Each row shows how many of your sources on one side covered the story. Center 0 of 3 means none of the 3 Center sources you follow did, while your other sources did.", comment: "Coverage Gaps list tip: message")
+		NSLocalizedString("Each row shows how many of your sources from one lean covered the story. Center 0 of 3 means none of the 3 Center sources you follow did, while your other sources did.", comment: "Coverage Gaps list tip: message")
 	}
 
 	/// The tip's close button, for VoiceOver.
@@ -779,7 +779,7 @@ enum CoverageGapStrings {
 	}
 
 	static var emptyMessage: String {
-		NSLocalizedString("No recent story was covered much less by one side of your sources than by the rest.", comment: "Coverage Gaps list: empty state message")
+		NSLocalizedString("No recent story was covered much less by your sources from one lean than by the rest.", comment: "Coverage Gaps list: empty state message")
 	}
 
 	// MARK: - Coverage section (10.4)
@@ -835,7 +835,7 @@ enum CoverageGapStrings {
 	}
 
 	static var tooFewArticlesText: String {
-		NSLocalizedString("Too few articles on each side to compare wording. Read the headlines above side by side.", comment: "Words and Names: not enough articles to compare")
+		NSLocalizedString("Too few articles from each lean to compare wording. Compare the headlines above.", comment: "Words and Names: not enough articles to compare")
 	}
 
 	// MARK: - Settings (11)
@@ -843,7 +843,7 @@ enum CoverageGapStrings {
 	static func sensitivityExplanation(for sensitivity: CoverageGapSensitivity) -> String {
 		switch sensitivity {
 		case .low:
-			NSLocalizedString("Lists strong gaps only: stories your sources on one side covered far less than your other sources did.", comment: "Explains the Low coverage gap sensitivity")
+			NSLocalizedString("Lists strong gaps only: stories your sources from one lean covered far less than your other sources did.", comment: "Explains the Low coverage gap sensitivity")
 		case .standard:
 			NSLocalizedString("Lists clear and strong gaps.", comment: "Explains the Standard coverage gap sensitivity")
 		case .high:
@@ -855,8 +855,8 @@ enum CoverageGapStrings {
 		NSLocalizedString("Include Closed Gaps", comment: "Stories settings: switch that keeps gaps that have closed in Coverage Gaps for a day")
 	}
 
-	/// Under the switch: "Closed gaps stay for a day after the missing side covers the story, marked as later."
+	/// Under the switch: "Closed gaps stay for a day after sources from the missing lean cover the story, marked as later."
 	static var includeClosedGapsExplanation: String {
-		NSLocalizedString("Closed gaps stay for a day after the missing side covers the story, marked as later.", comment: "Stories settings: explains Include Closed Gaps")
+		NSLocalizedString("Closed gaps stay for a day after sources from the missing lean cover the story, marked as later.", comment: "Stories settings: explains Include Closed Gaps")
 	}
 }

@@ -190,15 +190,10 @@ import Images
 		return Rendering(style: renderer.articleCSS, html: renderer.noContentHTML, title: renderer.title, baseURL: renderer.baseURL?.absoluteString ?? "")
 	}
 
-	/// Full page HTML for a rendering, ready to load into a web view.
-	static func pageHTML(_ rendering: Rendering, windowScrollY: Int) -> String {
-		let substitutions = [
-			"title": rendering.title,
-			"baseURL": rendering.baseURL,
-			"style": rendering.style,
-			"body": rendering.html,
-			"windowScrollY": String(windowScrollY)
-		]
+	/// Full page HTML for a rendering, ready to load into a web view. Used on iOS; the Mac assembles its page in `DetailWebViewController`.
+	/// Wireloom: with `fillsWidth` (iPad) the page’s `<html>` has `fullWidthHTMLClass` and `fullWidthCSS` follows every other style.
+	static func pageHTML(_ rendering: Rendering, windowScrollY: Int, fillsWidth: Bool = ArticleRenderer.fillsWidthOnThisDevice) -> String {
+		let substitutions = pageSubstitutions(rendering, windowScrollY: windowScrollY, fillsWidth: fillsWidth)
 
 		let html = try! MacroProcessor.renderedText(withTemplate: page.html, substitutions: substitutions)
 		return ArticleRenderingSpecialCases.filterHTMLIfNeeded(baseURL: rendering.baseURL, html: html)
@@ -245,6 +240,7 @@ private extension ArticleRenderer {
 
 	private var articleCSS: String {
 		var css = try! MacroProcessor.renderedText(withTemplate: styleString(), substitutions: styleSubstitutions())
+		css += Self.galleryCSS // Wireloom
 		if includesCoverage {
 			css += ArticleCoverageSection.css
 		}
@@ -324,9 +320,13 @@ private extension ArticleRenderer {
 		if !showsPrimaryImage, let primaryImage = Self.primaryImage(imageLink: imageLink, thumbnailLink: nil, attachments: attachments, body: body, bodyImageIdentities: bodyImageIdentities), !primaryMediaURLs.contains(primaryImage.url), !attachments.contains(primaryImage) {
 			attachments.insert(primaryImage, at: 0)
 		}
+		// Wireloom: a picture the feed lists at more than one size is shown once.
+		attachments = Self.removingRepeatedImages(attachments, shownURLs: primaryMediaURLs)
 
 		// Templates without [[enclosures]] get them at the end of the body.
-		var enclosures = Self.enclosuresHTML(attachments: attachments, body: body, bodyImageIdentities: bodyImageIdentities, posterURL: imageLink ?? thumbnailLink)
+		// Wireloom: with the article image above the text, one attached picture is a small tile, as several are a grid.
+		let hasArticleImage = primaryMediaHTML.contains("nnw-primary-image")
+		var enclosures = Self.enclosuresHTML(attachments: attachments, body: body, bodyImageIdentities: bodyImageIdentities, posterURL: imageLink ?? thumbnailLink, hasArticleImage: hasArticleImage)
 		var body = Self.addingHighResolutionSource(body, imageURL: imageLink, baseURL: baseURL)
 		if routesThumbnailImages, let thumbnailMode = AppDefaults.timelineThumbnailsDisplay.thumbnailMode, let thumbnailURL = ArticleThumbnailFinder.shared.thumbnailURL(for: article, mode: thumbnailMode) {
 			body = Self.routingThumbnailImages(body, thumbnailURL: thumbnailURL, baseURL: baseURL)

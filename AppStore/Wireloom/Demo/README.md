@@ -27,7 +27,9 @@ The labels come in with the OPML file. To check or change one by hand: Settings 
 3. **Coverage Gaps.** The Coverage Gaps tab lists three stories. Use "Port Halvery overnight buses": a Strong coverage gap on the Right, seven sources, none on the Right where about 2 were expected. Open it to show the gap at the top of the Coverage section.
 4. **AI summary.** Open an article in the rail story, tap Summarize, then Summarize Story. It needs Apple Intelligence available in the simulator, or your own Anthropic API key under Settings › Stories with Claude chosen.
 5. **Feeds tab.** The Feeds tab, then its filter button › Healthy: all twelve outlets in rows with Full text and their lean dot.
-6. **Source picker.** Settings › Stories › How Stories Work, then Continue to Choose Your Sources. (Also on the Feeds tab: the + menu › Browse Sources.) It shows the real source catalogue.
+6. **Dark mode.** Switch the simulator to dark (Shift-Command-A), open the rail story's article from the Kestrel Bulletin, and capture its headline and picture. Switch back afterwards.
+
+The source picker (Settings › Stories › How Stories Work, then Continue to Choose Your Sources) is left out for now: it shows real outlets with their suggested leans, and will come back once lean assignments come from a third-party source.
 
 ## The Mac
 

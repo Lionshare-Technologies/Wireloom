@@ -22,7 +22,7 @@ import Articles
 
 		#expect(!lines.isEmpty)
 		for line in lines {
-			let isScoped = line.hasPrefix(ArticleRenderer.gallerySelector) || line.hasPrefix("@media (min-resolution: 2dppx) { \(ArticleRenderer.gallerySelector)") || line.hasPrefix("@supports not (-webkit-touch-callout: none) { \(ArticleRenderer.gallerySelector)")
+			let isScoped = line.hasPrefix(ArticleRenderer.gallerySelector) || line.hasPrefix("@media (min-resolution: 2dppx) { \(ArticleRenderer.gallerySelector)") || line.hasPrefix("@supports not (-webkit-touch-callout: none) { \(ArticleRenderer.gallerySelector)") || line.hasPrefix("@media (prefers-reduced-motion: reduce) { \(ArticleRenderer.gallerySelector)") || line.hasPrefix("@keyframes wl-gallery-")
 			#expect(isScoped, "Not scoped: \(line)")
 			#expect(line.hasSuffix("}"), "Not one rule to a line: \(line)")
 		}
@@ -48,6 +48,27 @@ import Articles
 		#expect(css.contains(".wl-gallery-lead > .wl-gallery-tile:first-child { grid-column: span 2 !important; grid-row: span 2 !important; }"))
 		// An opened lead tile spans the grid like any other: its rule names the lead tile, to outrank the rule above.
 		#expect(css.contains(".wl-gallery-lead > .wl-gallery-tile.wl-gallery-open:first-child { grid-column: 1 / -1 !important; grid-row: auto !important; }"))
+	}
+
+	// A tile waiting for its picture (main.js adds wl-gallery-loading) hides the picture and shows the activity indicator.
+	// One whose picture failed or timed out (wl-gallery-failed) shows the failure symbol. Neither can be tapped.
+	@Test func aLoadingOrFailedTileShowsItsIndicatorAndCantBeTapped() {
+		let css = ArticleRenderer.galleryCSS
+
+		#expect(css.contains(".wl-gallery-tile:is(.wl-gallery-loading, .wl-gallery-failed) img:not(.activityIndicator) { opacity: 0 !important; }"))
+		#expect(css.contains(".wl-gallery-tile:is(.wl-gallery-loading, .wl-gallery-failed) * { pointer-events: none !important; }"))
+		#expect(css.contains(".wl-gallery-tile:is(.wl-gallery-loading, .wl-gallery-failed)::after { content: \"\" !important;"))
+		#expect(css.contains(".wl-gallery-tile.wl-gallery-loading::after { -webkit-mask: url(\"\(ArticleRenderer.galleryLoadingIndicatorURL)\") center / contain no-repeat !important;"))
+		#expect(css.contains("animation: wl-gallery-loading-spin 0.8s steps(8) infinite, wl-gallery-loading-appear 0.2s ease-out 0.5s both !important;"))
+		#expect(css.contains(".wl-gallery-tile.wl-gallery-failed::after { width: 26px !important;"))
+		#expect(css.contains("mask: url(\"\(ArticleRenderer.galleryFailedIndicatorURL)\") center / contain no-repeat !important;"))
+		#expect(css.contains("@keyframes wl-gallery-loading-spin {"))
+		#expect(css.contains("@keyframes wl-gallery-loading-appear {"))
+		// The masks' quotes are single, so they can sit inside url("…"), and their # is encoded.
+		for url in [ArticleRenderer.galleryLoadingIndicatorURL, ArticleRenderer.galleryFailedIndicatorURL] {
+			#expect(!url.contains("\""))
+			#expect(!url.contains("#"))
+		}
 	}
 
 	// MARK: - Attached pictures

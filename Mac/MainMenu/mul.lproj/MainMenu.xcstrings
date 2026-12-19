@@ -595,24 +595,6 @@
         }
       }
     },
-    "cmP-uH-mS8.title" : {
-      "comment" : "Class = \"NSMenuItem\"; title = \"Add NetNewsWire News Feed\"; ObjectID = \"cmP-uH-mS8\";",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Add NetNewsWire News Feed"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir fuente de noticias de NetNewsWire"
-          }
-        }
-      }
-    },
     "cwL-P1-jid.title" : {
       "comment" : "Class = \"NSMenuItem\"; title = \"Smart Links\"; ObjectID = \"cwL-P1-jid\";",
       "extractionState" : "extracted_with_value",

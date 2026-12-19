@@ -367,7 +367,6 @@ extension StorySummaryController {
 		unavailableFailure(for: .article) != nil
 	}
 
-
 	/// What the Coverage Gap panel's What the Coverage Emphasises section
 	/// shows for the article's story (Technotes/CoverageGapsDesign.md 9.5).
 	/// Reads only the local database; never starts a request.

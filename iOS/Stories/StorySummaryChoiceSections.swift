@@ -8,7 +8,7 @@
 //  5.2); the switch that makes the Summarize button start at once; for
 //  Claude the API key and the two models; and for the cloud providers the
 //  Reading Limits. Used by the
-//  Stories settings and, with the choices and the API key only, by the
+//  AI Summaries settings and, with the choices and the API key only, by the
 //  summary screen of the introduction (design 10.6).
 //
 //  The choices are rows with a checkmark, as in the system's own settings,

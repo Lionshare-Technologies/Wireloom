@@ -37,6 +37,10 @@ extension DetailWebViewController {
 			}
 			return true
 		}
+		if ArticleTopicsSection.isTopicLink(url) {
+			// A topic under the article. The Mac has no Topics screen yet, so nothing opens.
+			return true
+		}
 		guard let linkedArticle = ArticleCoverageSection.article(forLink: url),
 			  let mainWindowController = view.window?.windowController as? MainWindowController else {
 			return true

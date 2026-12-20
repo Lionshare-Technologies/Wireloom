@@ -55,14 +55,13 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	/// The article whose row was just swiped to change its status.
 	private var swipedArticleID: String?
 	private lazy var feedTapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(showFeedInspector(_:)))
-	private lazy var filterButton = UIBarButtonItem(image: Assets.Images.filter, style: .plain, target: self, action: #selector(toggleFilter(_:)))
-	/// Wireloom: Your Feeds by Side, leading in the Coverage Gaps tab’s navigation bar (design 5.3).
-	private lazy var feedsBySideButton: UIBarButtonItem = {
-		let image = UIImage(systemName: CoverageGapStrings.badgeSymbolName)
-		let button = UIBarButtonItem(image: image, style: .plain, target: self, action: #selector(showFeedsBySide(_:)))
-		// The title is not drawn beside the image; it names the button in the large content viewer.
-		button.title = CoverageGapStrings.yourFeedsBySideMenuTitle
-		button.accessibilityLabel = CoverageGapStrings.yourFeedsBySideMenuTitle
+	/// Wireloom: toggles the read filter, except in Stories and Coverage Gaps, where it opens the filter menu
+	/// (MainTimelineViewController+StoryListHeader.swift).
+	lazy var filterButton = UIBarButtonItem(image: Assets.Images.filter, style: .plain, target: self, action: #selector(toggleFilter(_:)))
+	/// Wireloom: Settings, leading on the first screen of the Stories, Coverage Gaps and Search tabs, as on the feeds list.
+	private lazy var settingsButton: UIBarButtonItem = {
+		let button = UIBarButtonItem(image: UIImage(systemName: "gearshape"), style: .plain, target: self, action: #selector(showSettings(_:)))
+		button.accessibilityLabel = NSLocalizedString("Settings", comment: "Settings")
 		return button
 	}()
 	private var dataSource: UICollectionViewDiffableDataSource<Int, Article>?
@@ -95,11 +94,6 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 	private var timelineDefaultReadFilterType: ReadFilterType {
 		return timelineFeed?.defaultReadFilterType ?? .none
-	}
-
-	private var isReadArticlesFiltered: Bool {
-		assert(coordinator != nil)
-		return coordinator?.isReadArticlesFiltered ?? false
 	}
 
 	private var isTimelineUnreadAvailable: Bool {
@@ -190,6 +184,9 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 
 	/// The screen now shown in place of the rows; nil until one has been worked out (`updateCoverageGapsScreen`).
 	var installedListPlaceholder: ListPlaceholder?
+	/// Wireloom: what the header above the rows shows now; empty while the list has no header
+	/// (MainTimelineViewController+StoryListHeader.swift).
+	var installedStoryListHeader = StoryListHeaderState()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -260,6 +257,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		super.viewWillAppear(animated)
 		// Wireloom: the toolbar’s controls are in the navigation bar.
 		updateNavigationBarTrailingItems()
+		updateFilterButton()
 
 		// Re-assert small title in case the shared iPhone nav bar was left in large mode.
 		// <https://github.com/Ranchero-Software/NetNewsWire/issues/5141>
@@ -610,9 +608,9 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		coordinator?.toggleReadArticlesFilter()
 	}
 
-	/// Wireloom: the Coverage Gaps tab’s leading bar button.
-	@objc func showFeedsBySide(_ sender: Any?) {
-		coordinator?.showFeedsBySide()
+	/// Wireloom: the leading bar button of a tab’s first screen.
+	@objc func showSettings(_ sender: Any?) {
+		coordinator?.showSettings()
 	}
 
 	@IBAction func markAllAsRead(_ sender: Any?) {
@@ -855,6 +853,8 @@ private extension MainTimelineViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleAppDidGoToBackground(_:)), name: .appDidGoToBackground, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleCoverageGapsDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterDidChange(_:)), name: .StoriesListFilterDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleFollowedTopicsDidChange(_:)), name: .TopicsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate(_:)), name: UIScene.didActivateNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(sceneWillDeactivate(_:)), name: UIScene.willDeactivateNotification, object: nil)
 	}
@@ -1038,8 +1038,14 @@ private extension MainTimelineViewController {
 		collectionView?.refreshControl?.addTarget(self, action: #selector(refreshAccounts(_:)), for: .valueChanged)
 		collectionView?.contentInsetAdjustmentBehavior = .automatic
 
-		let layout = UICollectionViewCompositionalLayout { _, layoutEnvironment in
-			let listConfig = config
+		let layout = UICollectionViewCompositionalLayout { [weak self] _, layoutEnvironment in
+			var listConfig = config
+			// Wireloom: the Your Feeds by Lean card and the Filtered-by line are the section’s header, only
+			// while there is one to show. Its view comes from the data source’s supplementary view provider.
+			if self?.showsStoryListHeader ?? false {
+				listConfig.headerMode = .supplementary
+				listConfig.headerTopPadding = 0
+			}
 
 			let section = NSCollectionLayoutSection.list(using: listConfig, layoutEnvironment: layoutEnvironment)
 
@@ -1057,9 +1063,10 @@ private extension MainTimelineViewController {
 			)
 
 			for boundarySupplementaryItem in section.boundarySupplementaryItems {
-				// Plain lists pin footers to the visible area. The footer belongs after the last row.
+				// Plain lists pin headers and footers to the visible area. The footer belongs after the last row,
+				// and the header scrolls away with the rows.
 				boundarySupplementaryItem.pinToVisibleBounds = false
-				// The section’s inset doesn’t apply to the footer, so it gets its own, to keep it out from under the sidebar.
+				// The section’s inset doesn’t apply to the header or the footer, so each gets its own, to keep it out from under the sidebar.
 				boundarySupplementaryItem.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: leadingInset, bottom: 0, trailing: 0)
 			}
 
@@ -1090,8 +1097,15 @@ private extension MainTimelineViewController {
 		let nextUnreadFooterRegistration = UICollectionView.SupplementaryRegistration<MainTimelineNextUnreadFooterView>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] footerView, _, _ in
 			self?.configureNextUnreadFooter(footerView)
 		}
-		dataSource.supplementaryViewProvider = { collectionView, _, indexPath in
-			collectionView.dequeueConfiguredReusableSupplementary(using: nextUnreadFooterRegistration, for: indexPath)
+		// Wireloom: the header above a story list’s rows (MainTimelineViewController+StoryListHeader.swift).
+		let storyListHeaderRegistration = UICollectionView.SupplementaryRegistration<UICollectionViewCell>(elementKind: UICollectionView.elementKindSectionHeader) { [weak self] headerView, _, _ in
+			self?.configureStoryListHeader(headerView)
+		}
+		dataSource.supplementaryViewProvider = { collectionView, elementKind, indexPath in
+			if elementKind == UICollectionView.elementKindSectionHeader {
+				return collectionView.dequeueConfiguredReusableSupplementary(using: storyListHeaderRegistration, for: indexPath)
+			}
+			return collectionView.dequeueConfiguredReusableSupplementary(using: nextUnreadFooterRegistration, for: indexPath)
 		}
 
 		return dataSource
@@ -1154,39 +1168,31 @@ private extension MainTimelineViewController {
 	}
 
 	/// Mark All as Read at the trailing end, with the filter to its left when the timeline can filter.
+	/// Stories and Coverage Gaps always can: their filter is the menu.
 	private func updateNavigationBarTrailingItems() {
 		updateNavigationBarLeadingItem()
-		let shouldShowFilterButton = coordinator?.shouldShowFilterButton() ?? false
+		let shouldShowFilterButton = usesStoryListFilterMenu || (coordinator?.shouldShowFilterButton() ?? false)
 		let trailingItems: [UIBarButtonItem?] = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
 		navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
 	}
 
-	/// Wireloom: the Coverage Gaps tab’s list has Your Feeds by Side as its one leading item,
-	/// in every state of the list. Kept up wherever the trailing items are. No other list has a leading item.
+	/// Wireloom: the Stories, Coverage Gaps and Search lists are their tab’s first screen, and have Settings as
+	/// their one leading item, in every state of the list. Kept up wherever the trailing items are. A list
+	/// pushed in the Feeds tab keeps its Back button and has no leading item.
 	private func updateNavigationBarLeadingItem() {
-		guard let coordinator else {
+		guard let coordinator, !coordinator.role.isFeeds else {
 			return
 		}
-		guard SmartFeedsController.shared.isCoverageGapsFeed(coordinator.role.pinnedSmartFeed) else {
-			return
-		}
-		if navigationItem.leftBarButtonItem !== feedsBySideButton {
-			navigationItem.leftBarButtonItem = feedsBySideButton
+		if navigationItem.leftBarButtonItem !== settingsButton {
+			navigationItem.leftBarButtonItem = settingsButton
 		}
 	}
 
 	func resetUI(resetScroll: Bool) {
 		updateNavigationBarTrailingItems()
 
-		if isReadArticlesFiltered {
-			filterButton.accLabelText = NSLocalizedString("Selected - Filter Read Articles", comment: "Selected - Filter Read Articles")
-		} else {
-			filterButton.accLabelText = NSLocalizedString("Filter Read Articles", comment: "Filter Read Articles")
-		}
-		// Wireloom: a standard bar button item, as Mark All as Read beside it is. On is the filled symbol
-		// in the accent colour, as the Feeds tab’s filter is, so the colour is not the only sign.
-		filterButton.image = isReadArticlesFiltered ? Assets.Images.filterActive : Assets.Images.filter
-		filterButton.tintColor = isReadArticlesFiltered ? Assets.Colors.primaryAccent : nil
+		// Wireloom: a standard bar button item, as Mark All as Read beside it is; a menu in Stories and Coverage Gaps.
+		updateFilterButton()
 
 		collectionView?.selectItem(at: nil, animated: false, scrollPosition: .top)
 

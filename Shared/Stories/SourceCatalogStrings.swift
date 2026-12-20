@@ -38,6 +38,18 @@ enum SourceCatalogStrings {
 		return String.localizedStringWithFormat(format, count)
 	}
 
+	/// "Add 1 Source", "Add 4 Sources": the introduction's button on iPhone and iPad.
+	static func addSourcesButtonTitle(count: Int) -> String {
+		if count == 1 {
+			return NSLocalizedString("Add 1 Source", comment: "Introduction, Choose Your Sources: the button when one source is selected")
+		}
+		let format = NSLocalizedString("Add %d Sources", comment: "Introduction, Choose Your Sources: the button; %d is the number of selected sources")
+		return String.localizedStringWithFormat(format, count)
+	}
+
+	/// The introduction's button on iPhone and iPad while nothing is selected.
+	static let continueWithoutSourcesTitle = NSLocalizedString("Continue Without Sources", comment: "Introduction, Choose Your Sources: the button when no source is selected")
+
 	/// "Subscribing… 3 of 10".
 	static func progressText(completed: Int, total: Int) -> String {
 		let format = NSLocalizedString("Subscribing… %1$d of %2$d", comment: "Source picker: progress while subscribing; the numbers are feeds done and feeds selected")

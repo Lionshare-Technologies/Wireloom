@@ -7,9 +7,10 @@
 //  in order: Welcome, AI Summaries (StorySummaryIntroductionSheet.swift),
 //  iCloud (CloudIntroductionPage) and Choose Your Sources
 //  (SourcePickerSheet.swift). Each sheet begins only once the one before it
-//  has ended. At launch it shows the pages not shown yet, once; the Debug
-//  menu's Show Introduction shows them all. Each page is recorded as shown
-//  when its sheet begins.
+//  has ended. At launch it shows the pages not completed yet; the Debug
+//  menu's Show Introduction shows them all. Each page is recorded as
+//  completed when its sheet ends through its own button, so a page that was
+//  showing when the app quit is shown again at the next launch.
 //
 
 import AppKit
@@ -33,8 +34,12 @@ import RSCore
 					return
 				}
 				let sheetWindow = makeSheetWindow(for: page, on: window)
-				StoryIntroduction.markPageShown(page)
-				_ = await window.beginSheet(sheetWindow)
+				let response = await window.beginSheet(sheetWindow)
+				// Ended by the page's own button (`endSheet`); anything else ends the flow.
+				guard response == .OK else {
+					return
+				}
+				StoryIntroduction.markPageCompleted(page)
 			}
 		}
 		return true
@@ -65,6 +70,9 @@ private extension StoryIntroductionSheet {
 			return makeSheetWindow(rootView: CloudIntroductionPage(model: CloudIntroductionModel(), done: done).frame(width: cloudSheetSize.width, height: cloudSheetSize.height))
 		case .sources:
 			return SourcePickerSheet.makeSheetWindow(close: done)
+		case .topics:
+			// A placeholder, never shown while `StoryIntroduction.includesTopicsPage` is false.
+			return makeSheetWindow(rootView: StoryTopicsIntroductionPage(done: done).frame(width: welcomeSheetSize.width, height: welcomeSheetSize.height))
 		}
 	}
 

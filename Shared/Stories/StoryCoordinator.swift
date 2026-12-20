@@ -83,8 +83,8 @@ struct StoryCounts: Sendable, Hashable {
 	private var assessmentsRevision = -1
 	private var cachedFeedMix: CoverageGapFeedMix?
 	private var cachedActivityIndex: (snapshotVersion: Int, index: SourceActivityIndex)?
-	/// Goes up whenever the snapshot is replaced; the activity index follows it.
-	private var snapshotVersion = 0
+	/// Goes up whenever the snapshot is replaced; the activity index and topics follow it.
+	private(set) var snapshotVersion = 0
 	private var gapTransitionTask: Task<Void, Never>?
 	private var scheduledGapTransition: Date?
 	private var isStoriesDidChangePending = false
@@ -136,6 +136,7 @@ struct StoryCounts: Sendable, Hashable {
 		NotificationCenter.default.addObserver(self, selector: #selector(accountStateDidChange(_:)), name: .AccountStateDidChange, object: nil)
 
 		suggestions?.applySuggestedLabels(to: allFeeds())
+		TopicStore.shared.start()
 
 		isStarting = true
 		Task {

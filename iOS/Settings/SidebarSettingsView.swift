@@ -14,9 +14,6 @@ struct SidebarSettingsView: View {
 
 	var body: some View {
 		List {
-			Section {
-				Toggle(String(localized: "Show Feed Icons", comment: "Show Feed Icons"), isOn: Binding(get: { model.showFeedIcons }, set: { AppDefaults.sidebarShowsIcons = $0 }))
-			}
 			Section(String(localized: "Smart Feeds", comment: "Smart Feeds group title")) {
 				// Wireloom: in sidebar order.
 				Toggle(String(localized: "Show Stories", comment: "Setting that shows the Stories smart feed in the sidebar"), isOn: Binding(get: { model.showStories }, set: { StorySettings.showStoriesFeed = $0 }))
@@ -34,7 +31,6 @@ struct SidebarSettingsView: View {
 /// Tracks the Sidebar settings in AppDefaults, updating when they change.
 @MainActor @Observable final class SidebarSettingsModel {
 
-	private(set) var showFeedIcons = AppDefaults.sidebarShowsIcons
 	private(set) var showToday = AppDefaults.showTodayFeed
 	private(set) var showAllUnread = AppDefaults.showUnreadFeed
 	private(set) var showStarred = AppDefaults.showStarredFeed
@@ -42,12 +38,7 @@ struct SidebarSettingsView: View {
 	private(set) var showCoverageGaps = StorySettings.showCoverageGapsFeed // Wireloom
 
 	init() {
-		NotificationCenter.default.addObserver(self, selector: #selector(handleSidebarShowsIconsDidChange(_:)), name: .sidebarShowsIconsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSidebarSmartFeedsVisibilityDidChange(_:)), name: .sidebarSmartFeedsVisibilityDidChange, object: nil)
-	}
-
-	@objc func handleSidebarShowsIconsDidChange(_ notification: Notification) {
-		showFeedIcons = AppDefaults.sidebarShowsIcons
 	}
 
 	@objc func handleSidebarSmartFeedsVisibilityDidChange(_ notification: Notification) {

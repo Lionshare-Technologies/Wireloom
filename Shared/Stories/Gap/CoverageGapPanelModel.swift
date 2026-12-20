@@ -45,6 +45,8 @@ import UIKit
 
 	@ObservationIgnored var closeHandler: (() -> Void)?
 	@ObservationIgnored var openSettingsHandler: (() -> Void)?
+	/// Opens the AI summary settings where they have a screen of their own. Nil uses `openSettingsHandler`.
+	@ObservationIgnored var openSummarySettingsHandler: (() -> Void)?
 	@ObservationIgnored var openSourceHandler: ((ArticleKey) -> Void)?
 	@ObservationIgnored var openFeedHandler: ((Feed) -> Void)?
 	@ObservationIgnored var searchHandler: ((String) -> Void)?
@@ -237,6 +239,11 @@ import UIKit
 
 	func openSettings() {
 		perform(openSettingsHandler)
+	}
+
+	/// From the AI section: the settings for how summaries are written and the API key.
+	func openSummarySettings() {
+		perform(openSummarySettingsHandler ?? openSettingsHandler)
 	}
 
 	func close() {

@@ -93,6 +93,8 @@ final class WebViewController: UIViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StorySummaryDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .TopicsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoryTopicsDidChange, object: nil)
 
 		loadWebView()
 	}
@@ -113,27 +115,6 @@ final class WebViewController: UIViewController {
 			beginSizeChange(coordinator: transitionCoordinator)
 		}
 		lastLayoutWidth = width
-	}
-
-	/// The article’s scroll view, which the top bar’s fade (the scroll edge effect) follows.
-	var articleScrollView: UIScrollView? {
-		webView?.scrollView
-	}
-
-	/// Wireloom: makes the system draw the fade under the top bar again. After an article opened in portrait
-	/// was turned to landscape, the fade kept its portrait width until the article was closed.
-	func refreshTopEdgeEffect() {
-		guard let scrollView = articleScrollView else {
-			return
-		}
-		if #available(iOS 26, *) {
-			let wasHidden = scrollView.topEdgeEffect.isHidden
-			scrollView.topEdgeEffect.isHidden = true
-			DispatchQueue.main.async {
-				scrollView.topEdgeEffect.isHidden = wasHidden
-			}
-		}
-		scrollView.setNeedsLayout()
 	}
 
 	override func viewWillDisappear(_ animated: Bool) {
@@ -187,6 +168,10 @@ final class WebViewController: UIViewController {
 		}
 		if let coverageScript = ArticleCoverageSection.updateScript(for: article, isShownFromCoverageGaps: isShownFromCoverageGaps) {
 			pageWebView.evaluateJavaScript(coverageScript)
+		}
+		// The Topics block, just above it. After the Coverage section, which a new block is placed before.
+		if let topicsScript = ArticleTopicsSection.updateScript(for: article) {
+			pageWebView.evaluateJavaScript(topicsScript)
 		}
 	}
 

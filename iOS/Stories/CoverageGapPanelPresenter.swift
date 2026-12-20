@@ -153,7 +153,13 @@ private extension CoverageGapPanelPresenter {
 		}
 		panelModel.openSettingsHandler = { [weak self] in
 			self?.afterDismissing { coordinator in
-				coordinator.showStoriesSettings()
+				coordinator.showStoriesSettings(.coverageGaps)
+			}
+		}
+		// The AI section's links are about the summary choice and the API key.
+		panelModel.openSummarySettingsHandler = { [weak self] in
+			self?.afterDismissing { coordinator in
+				coordinator.showStoriesSettings(.aiSummaries)
 			}
 		}
 		panelModel.useReaderViewTextHandler = { [weak self] in

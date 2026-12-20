@@ -35,7 +35,6 @@ final class TimelineSettingsViewController: UICollectionViewController {
 		case sortOrder
 		case groupByFeed
 		case refreshClearsReadArticles
-		case confirmMarkAllAsRead
 		case showPreviewInContextMenu
 	}
 
@@ -101,7 +100,7 @@ final class TimelineSettingsViewController: UICollectionViewController {
 
 	override func viewDidLoad() {
 		super.viewDidLoad()
-		title = NSLocalizedString("Timeline", comment: "Timeline")
+		title = NSLocalizedString("Article Lists", comment: "Settings row and screen with the layout and behavior of the lists of articles")
 
 		NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineFeedIconsDisplayDidChange(_:)), name: .timelineFeedIconsDisplayDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineIconSizeDidChange(_:)), name: .timelineIconSizeDidChange, object: nil)
@@ -323,11 +322,6 @@ private extension TimelineSettingsViewController {
 			content.text = NSLocalizedString("Refresh to Clear Read Articles", comment: "Refresh to Clear Read Articles")
 			configureSwitch(cell, isOn: AppDefaults.refreshClearsReadArticles) { isOn in
 				AppDefaults.refreshClearsReadArticles = isOn
-			}
-		case .confirmMarkAllAsRead:
-			content.text = NSLocalizedString("Confirm Mark All as Read", comment: "Confirm Mark All as Read")
-			configureSwitch(cell, isOn: AppDefaults.confirmMarkAllAsRead) { isOn in
-				AppDefaults.confirmMarkAllAsRead = isOn
 			}
 		case .showPreviewInContextMenu:
 			content.text = NSLocalizedString("Show Previews in Context Menus", comment: "Show Previews in Context Menus")

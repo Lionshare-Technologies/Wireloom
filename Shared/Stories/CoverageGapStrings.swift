@@ -492,7 +492,11 @@ enum CoverageGapStrings {
 	}
 
 	static var storiesSettingsTitle: String {
-		NSLocalizedString("Stories Settings…", comment: "AI Summary panel’s More menu: opens the Stories settings")
+		#if os(macOS)
+		return NSLocalizedString("Stories Settings…", comment: "AI Summary panel’s More menu: opens the Stories settings")
+		#else
+		return NSLocalizedString("Coverage Gaps Settings…", comment: "Coverage Gap panel’s More menu on iOS: opens the Coverage Gaps settings")
+		#endif
 	}
 
 	static var noComparisonWrittenText: String {
@@ -504,7 +508,11 @@ enum CoverageGapStrings {
 	}
 
 	static var addAPIKeyText: String {
-		NSLocalizedString("Add an Anthropic API key in Settings › Stories to use Claude.", comment: "Coverage Gap panel: Claude is chosen but no key is stored")
+		#if os(macOS)
+		return NSLocalizedString("Add an Anthropic API key in Settings › Stories to use Claude.", comment: "Coverage Gap panel: Claude is chosen but no key is stored")
+		#else
+		return NSLocalizedString("Add an Anthropic API key in Settings › AI Summaries to use Claude.", comment: "Coverage Gap panel on iOS: Claude is chosen but no key is stored")
+		#endif
 	}
 
 	/// The line under Compare Coverage with AI: "Uses Claude Opus 5.5 with

@@ -9,17 +9,21 @@ import Foundation
 /// used by `StoryClusterer` to shortlist the stories worth scoring.
 ///
 /// Why skipping the other stories changes nothing: similarity is
-/// `w * cosine + (1 - w) * entityOverlap`.
+/// `w * cosine + (1 - w) * entityOverlap + b * rarity`, and a positive score
+/// is then multiplied by factors for time and digests, which keep 0 at 0.
 ///
 /// - The cosine of a sparse vector with any other vector is exactly 0 unless
 ///   the other is also sparse and the two share a term (`dotProduct` only
 ///   sums shared terms, and a sparse and a dense vector have product 0).
 ///   With no vector the cosine is 0.
-/// - The entity overlap is exactly 0 unless the two share an entity.
+/// - The entity overlap, and the rarity of the rarest shared entity, are
+///   exactly 0 unless the two share an entity.
 ///
 /// So, when the article being placed has no dense vector, every member of a
 /// story that shares no term and no entity with it scores exactly 0, and so
-/// does the story. With a join threshold above 0 such a story can never be
+/// does the story. A story only qualifies when its best score reaches the
+/// join threshold (and its average the minimum average, which only removes
+/// stories). With a join threshold above 0 such a story can never be
 /// chosen, and the best of the remaining stories, taken in the same order,
 /// is the best overall. The same holds for a pair of stories in the merge
 /// pass when no article in the engine has a dense vector: the pair's average

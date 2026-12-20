@@ -10,4 +10,4 @@ Screenshot captions, in order:
 3. Notice what you would miss.
 4. The short version, when you want it.
 5. You choose the outlets.
-6. Quick to set up.
+6. Easy reading, day or night.

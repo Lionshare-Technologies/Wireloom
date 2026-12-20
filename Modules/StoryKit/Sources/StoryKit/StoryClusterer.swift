@@ -39,13 +39,20 @@ public struct StoryMerge: Sendable, Hashable {
 /// - Only articles from different feeds, in compatible languages (equal, or
 ///   either unknown), whose dates are within `configuration.window` of each
 ///   other are compared.
-/// - Similarity is `w * cosine + (1 - w) * entityOverlap`, where cosine is
-///   over the embedder's comparable vectors of title plus lead text, entity
-///   overlap is an IDF-weighted Jaccard index, and `w` is
-///   `configuration.embeddingWeight`.
+/// - Before anything is computed, feed furniture is removed from the text
+///   (`StoryTextCleaner`), and acronyms and the initials of names are added
+///   to the entities (`StoryNames`).
+/// - Similarity is `w * cosine + (1 - w) * entityOverlap + b * rarity`,
+///   where cosine is over the embedder's comparable vectors of title plus
+///   lead text, entity overlap is an IDF-weighted Jaccard index, rarity is
+///   that of the rarest shared entity, `w` is `configuration.embeddingWeight`
+///   and `b` is `configuration.rareEntityBonus`. A positive score is then
+///   scaled down for articles far apart in time and for digest articles.
+///   See `Technotes/StoryLinking.md`.
 /// - `add` places each new article, oldest first, in the story holding its
-///   most similar member if that similarity reaches `joinThreshold`, and
-///   otherwise founds a new story.
+///   most similar member if that similarity reaches `joinThreshold` and its
+///   average similarity to the story's members reaches
+///   `minimumAverageJoinSimilarity`, and otherwise founds a new story.
 /// - `mergeConvergedStories` then merges stories whose average similarity
 ///   reaches `mergeThreshold`. It only considers stories changed since the
 ///   previous merge pass.
@@ -80,6 +87,8 @@ public struct StoryClusterer: Sendable {
 	private let entityExtractor: any EntityExtractor
 	private var featuresByArticle = [ArticleKey: MemberFeatures]()
 	private var entityDocumentFrequency = [String: Int]()
+	/// Articles whose title marks them as a digest of several events.
+	private var digestArticles = Set<ArticleKey>()
 	private var storyIDsToCheckForMerge = Set<String>()
 
 	public init(configuration: ClusteringConfiguration = .standard, embedder: any TextEmbedder = TFIDFEmbedder(), entityExtractor: any EntityExtractor = HeuristicEntityExtractor()) {
@@ -91,7 +100,7 @@ public struct StoryClusterer: Sendable {
 	/// Rebuilds the engine from stored stories, for example after relaunch.
 	///
 	/// `features` are reused for articles whose stored embedder identifier
-	/// matches `embedder.identifier`; everything else is recomputed from the
+	/// matches `featuresIdentifier`; everything else is recomputed from the
 	/// members' text. An article that appears in more than one story is kept
 	/// only in the first. Restored stories are ordered by start date, then ID,
 	/// and are not considered by the next merge pass unless they change.
@@ -116,10 +125,10 @@ public struct StoryClusterer: Sendable {
 			}
 			for member in story.members {
 				let storedFeatures = features[member.id]
-				if let storedFeatures, storedFeatures.embedderIdentifier == self.embedder.identifier {
-					register(storedFeatures, for: member.id)
+				if let storedFeatures, storedFeatures.embedderIdentifier == featuresIdentifier {
+					register(storedFeatures, for: member)
 				} else {
-					register(computeFeatures(for: member), for: member.id)
+					register(computeFeatures(for: member), for: member)
 				}
 			}
 			seenStoryIDs.insert(story.id)
@@ -149,7 +158,7 @@ public struct StoryClusterer: Sendable {
 		// The whole batch enters the corpus first, so every article in it is
 		// compared under the same weighting.
 		for member in newMembers {
-			register(computeFeatures(for: member), for: member.id)
+			register(computeFeatures(for: member), for: member)
 		}
 		let vectors = comparableVectors()
 		var candidateIndex: CandidateIndex?
@@ -280,6 +289,17 @@ public struct StoryClusterer: Sendable {
 
 	// MARK: - Lookup
 
+	/// Version of how StoryKit prepares text before the embedder and the
+	/// entity extractor see it. Part of `featuresIdentifier`, so stored
+	/// features are recomputed when it changes.
+	public static let featuresVersion = "linking-2"
+
+	/// Identifies how features are computed: the embedder and StoryKit's own
+	/// text preparation. Stored features are reused only when it matches.
+	public var featuresIdentifier: String {
+		"\(embedder.identifier)/\(Self.featuresVersion)"
+	}
+
 	public func story(containing articleKey: ArticleKey) -> Story? {
 		stories.first { $0.contains(articleKey) }
 	}
@@ -303,6 +323,42 @@ public struct StoryClusterer: Sendable {
 			}
 		}
 		return similarity(lhsMember, rhsMember, vectors: vectors)
+	}
+}
+
+// MARK: - Diagnostics
+
+extension StoryClusterer {
+
+	/// The raw parts of a pair's similarity, for tests that study the engine.
+	func pairSignals(between lhs: ArticleKey, and rhs: ArticleKey) -> [String: Double]? {
+		guard let lhsMember = member(for: lhs), let rhsMember = member(for: rhs), areComparable(lhsMember, rhsMember) else {
+			return nil
+		}
+		guard let lhsFeatures = featuresByArticle[lhs], let rhsFeatures = featuresByArticle[rhs] else {
+			return nil
+		}
+		var cosine = 0.0
+		if let lhsVector = lhsFeatures.vector, let rhsVector = rhsFeatures.vector {
+			cosine = embedder.comparableVector(for: lhsVector).cosineSimilarity(to: embedder.comparableVector(for: rhsVector))
+		}
+		let shared = Set(lhsFeatures.entities).intersection(rhsFeatures.entities)
+		let sharedWeight = shared.reduce(0.0) { $0 + entityWeight($1) }
+		let lhsWeight = lhsFeatures.entities.reduce(0.0) { $0 + entityWeight($1) }
+		let rhsWeight = rhsFeatures.entities.reduce(0.0) { $0 + entityWeight($1) }
+		let maxShared = shared.map { entityWeight($0) }.max() ?? 0
+		return [
+			"cosine": cosine,
+			"jaccard": weightedEntityOverlap(lhsFeatures.entities, rhsFeatures.entities).jaccard,
+			"sharedWeight": sharedWeight,
+			"overlapMin": min(lhsWeight, rhsWeight) > 0 ? sharedWeight / min(lhsWeight, rhsWeight) : 0,
+			"maxShared": maxShared,
+			"sharedCount": Double(shared.count),
+			"lhsEntities": Double(lhsFeatures.entities.count),
+			"rhsEntities": Double(rhsFeatures.entities.count),
+			"gapHours": abs(lhsMember.date.timeIntervalSince(rhsMember.date)) / 3600,
+			"documents": Double(featuresByArticle.count)
+		]
 	}
 }
 
@@ -348,13 +404,20 @@ private extension StoryClusterer {
 	}
 
 	func computeFeatures(for member: StoryMember) -> MemberFeatures {
-		let vector = embedder.vector(title: member.title, leadText: member.leadText, language: member.language)
-		let entities = entityExtractor.entities(title: member.title, leadText: member.leadText, language: member.language)
-		return MemberFeatures(embedderIdentifier: embedder.identifier, vector: vector, entities: Array(entities))
+		let title = StoryTextCleaner.cleanedTitle(member.title)
+		let leadText = StoryTextCleaner.cleanedLeadText(member.leadText)
+		let vector = embedder.vector(title: title, leadText: leadText, language: member.language)
+		var entities = entityExtractor.entities(title: title, leadText: leadText, language: member.language)
+		entities.formUnion(StoryNames.acronymsAndInitials(in: title))
+		entities.formUnion(StoryNames.acronymsAndInitials(in: leadText))
+		return MemberFeatures(embedderIdentifier: featuresIdentifier, vector: vector, entities: Array(entities))
 	}
 
-	mutating func register(_ features: MemberFeatures, for articleKey: ArticleKey) {
-		featuresByArticle[articleKey] = features
+	mutating func register(_ features: MemberFeatures, for member: StoryMember) {
+		featuresByArticle[member.id] = features
+		if StoryTextCleaner.isDigestTitle(member.title) {
+			digestArticles.insert(member.id)
+		}
 		if let vector = features.vector {
 			embedder.addToCorpus(vector)
 		}
@@ -367,6 +430,7 @@ private extension StoryClusterer {
 		guard let features = featuresByArticle.removeValue(forKey: articleKey) else {
 			return
 		}
+		digestArticles.remove(articleKey)
 		if let vector = features.vector {
 			embedder.removeFromCorpus(vector)
 		}
@@ -405,26 +469,50 @@ private extension StoryClusterer {
 		return true
 	}
 
+	/// `w * cosine + (1 - w) * entityOverlap + rareEntityBonus * rarity`,
+	/// scaled by the time factor and, when either article is a digest, by
+	/// `digestFactor`. When neither vector is dense, exactly 0 for two
+	/// articles that share no term and no entity (see `CandidateIndex`).
 	func similarity(_ lhs: StoryMember, _ rhs: StoryMember, vectors: [ArticleKey: TextVector]) -> Double {
 		var cosine = 0.0
 		if let lhsVector = vectors[lhs.id], let rhsVector = vectors[rhs.id] {
 			cosine = lhsVector.cosineSimilarity(to: rhsVector)
 		}
-		let lhsEntities = featuresByArticle[lhs.id]?.entities ?? []
-		let rhsEntities = featuresByArticle[rhs.id]?.entities ?? []
-		let entityOverlap = weightedEntityOverlap(lhsEntities, rhsEntities)
+		let lhsFeatures = featuresByArticle[lhs.id]
+		let rhsFeatures = featuresByArticle[rhs.id]
+		let overlap = weightedEntityOverlap(lhsFeatures?.entities ?? [], rhsFeatures?.entities ?? [])
 		let weight = configuration.clampedEmbeddingWeight
-		return weight * cosine + (1 - weight) * entityOverlap
+		var score = weight * cosine + (1 - weight) * overlap.jaccard + configuration.rareEntityBonus * overlap.rarestSharedRarity
+		// The factors below only ever lower a positive score. A score of 0
+		// or less (dense vectors can have a negative cosine) stays as it is.
+		guard score > 0 else {
+			return score
+		}
+		score *= configuration.timeFactor(for: lhs.date.timeIntervalSince(rhs.date))
+		if digestArticles.contains(lhs.id) || digestArticles.contains(rhs.id) {
+			score *= configuration.digestFactor
+		}
+		return score
+	}
+
+	struct EntityOverlap {
+		/// IDF-weighted Jaccard index.
+		var jaccard = 0.0
+		/// The IDF of the rarest shared entity over the highest IDF possible
+		/// in the current corpus: 1 for a name no other article has.
+		var rarestSharedRarity = 0.0
 	}
 
 	/// IDF-weighted Jaccard index of two sorted entity lists, so that rare
-	/// shared names count for more than common ones.
-	func weightedEntityOverlap(_ lhs: [String], _ rhs: [String]) -> Double {
+	/// shared names count for more than common ones, and the rarity of the
+	/// rarest shared name.
+	func weightedEntityOverlap(_ lhs: [String], _ rhs: [String]) -> EntityOverlap {
 		guard !lhs.isEmpty, !rhs.isEmpty else {
-			return 0
+			return EntityOverlap()
 		}
 		var intersection = 0.0
 		var union = 0.0
+		var rarestShared = 0.0
 		var lhsIndex = 0
 		var rhsIndex = 0
 		while lhsIndex < lhs.count || rhsIndex < rhs.count {
@@ -432,6 +520,7 @@ private extension StoryClusterer {
 				let weight = entityWeight(lhs[lhsIndex])
 				intersection += weight
 				union += weight
+				rarestShared = max(rarestShared, weight)
 				lhsIndex += 1
 				rhsIndex += 1
 			} else if rhsIndex >= rhs.count || (lhsIndex < lhs.count && lhs[lhsIndex] < rhs[rhsIndex]) {
@@ -443,9 +532,10 @@ private extension StoryClusterer {
 			}
 		}
 		guard union > 0 else {
-			return 0
+			return EntityOverlap()
 		}
-		return intersection / union
+		let highestWeight = log(1 + Double(featuresByArticle.count)) + 1
+		return EntityOverlap(jaccard: intersection / union, rarestSharedRarity: rarestShared / highestWeight)
 	}
 
 	func entityWeight(_ entity: String) -> Double {
@@ -464,17 +554,26 @@ private extension StoryClusterer {
 		for index in storyIndexes {
 			let story = stories[index]
 			var storyScore: Double?
+			var total = 0.0
+			var count = 0
 			for other in story.members where areComparable(member, other) {
 				let score = similarity(member, other, vectors: vectors)
 				storyScore = max(storyScore ?? score, score)
+				total += score
+				count += 1
 			}
-			if let storyScore, storyScore > bestScore {
+			guard let storyScore, storyScore >= configuration.joinThreshold else {
+				continue
+			}
+			// Only stories that also qualify on average compete, so a
+			// story the article matches through one member cannot win.
+			guard total / Double(count) >= configuration.minimumAverageJoinSimilarity else {
+				continue
+			}
+			if storyScore > bestScore {
 				bestIndex = index
 				bestScore = storyScore
 			}
-		}
-		guard let bestIndex, bestScore >= configuration.joinThreshold else {
-			return nil
 		}
 		return bestIndex
 	}

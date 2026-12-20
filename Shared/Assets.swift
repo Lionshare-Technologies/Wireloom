@@ -134,15 +134,7 @@ struct Assets {
 		static let settingsThemesGallery = RSImage(symbol: "paintpalette")!
 		static let settingsReleaseNotes = RSImage(symbol: "doc.text")!
 		static let settingsBugTracker = RSImage(symbol: "ant")!
-		static let settingsNetNewsWireNewsFeed: RSImage = {
-			let rect = CGRect(origin: .zero, size: settingsIconSize)
-			return UIGraphicsImageRenderer(size: settingsIconSize).image { _ in
-				UIBezierPath(roundedRect: rect, cornerRadius: settingsIconCornerRadius).addClip()
-				nnwFeedIcon.draw(in: rect)
-			}
-		}()
 		static let settingsIconSize = CGSize(width: 22, height: 22)
-		private static let settingsIconCornerRadius = 5.0
 		private static let settingsEmojiFontSize = 21.0
 
 		static let searchFeed = IconImage(RSImage(symbol: "magnifyingglass")!, isSymbol: true)

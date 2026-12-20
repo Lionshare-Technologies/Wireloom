@@ -121,6 +121,21 @@ iPad (the centred column, `iOSNavigation.md` "The iPad column"; not compiled or 
 - **Large text.** At the largest accessibility size the column is still about 700 pt wide and rows grow taller.
 - **Feeds list look.** The same grouped cards as on iPhone; a pressed or selected row is grey on both; a hardware keyboard's focus ring and the pointer behave as in Settings.
 
+## Wireloom 1.1: not started
+
+On `wireloom-alpha`. Written without a compiler for the app; the design is in `Wireloom11Design.md`. On iPhone and iPad:
+
+1. **Updating over 1.0.1.** No introduction, stories as they were, and Stories and Coverage Gaps unfiltered.
+2. **Introduction** (delete the app first): five pages in one frame, no swipe to close, Back and the edge swipe go back a page, quitting halfway resumes on the same page, Skip only on Choose Your Sources and Follow Topics.
+3. **Settings**: every row opens its screen and each setting still takes effect; the panels' settings links open AI Summaries and Coverage Gaps.
+4. **Bars**: Settings at the top left of Stories, Coverage Gaps, Feeds and Search; Your Feeds by Lean at the top of the Coverage Gaps list.
+5. **Filter** on Stories and Coverage Gaps: Today, Unread and Followed Topics in any combination, the Filtered by line and Clear, the two empty screens, the badge unchanged.
+6. **Topics**: follow and unfollow, make, edit, duplicate and delete a topic, the count of matching stories while editing.
+7. **Topics on an article**: the chips above Coverage, in light and dark, and a tap opens the topic.
+8. **Topic sync** on two devices with the iCloud account added: follows and your own topics appear on the other device; a deleted topic stays deleted.
+9. **Story grouping** over a few days of real feeds: fewer wrong groupings, and briefings no longer join unrelated stories.
+10. **Mac**: launches, the introduction and Settings as before, an article shows its Topics line.
+
 ## Decisions still open
 
 Design and behaviour:

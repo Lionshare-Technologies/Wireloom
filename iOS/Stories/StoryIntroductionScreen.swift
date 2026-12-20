@@ -272,7 +272,7 @@ private extension StoryIntroductionPresenter {
 		}
 		let pages = StoryIntroduction.pagesForLaunch()
 		guard !pages.isEmpty else {
-			// Completed meanwhile, in How Stories Work in another window.
+			// Completed meanwhile, in the Welcome Tour in another window.
 			introductionIsComplete()
 			return
 		}

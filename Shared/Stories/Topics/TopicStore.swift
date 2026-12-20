@@ -5,7 +5,8 @@
 //  Topics on the main actor: the built-in catalog, the reader's own topics,
 //  which topics the reader follows, and which topics each story and article
 //  has. Matching runs off the main actor; see Technotes/Topics.md. Follows
-//  and custom topics sync through iCloud key-value storage (TopicCloudStore).
+//  and custom topics sync through iCloud key-value storage (TopicCloudStore)
+//  while the iCloud account is added.
 //
 
 import Foundation
@@ -15,6 +16,7 @@ import RSCore
 import Articles
 import StoryKit
 import StoriesDatabase
+import Account
 
 extension Notification.Name {
 	/// Posted on the main actor when topic definitions or the followed set change.
@@ -86,8 +88,8 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 	@ObservationIgnored private var isStarted = false
 	/// The records behind `customTopics` and `followedTopicIDs`, as saved and synced.
 	@ObservationIgnored private var userData: TopicUserData
-	/// Nil in unit tests.
-	private let cloudStore: TopicCloudStore?
+	/// Set while topics sync: the app has an iCloud account and is not running unit tests.
+	@ObservationIgnored private var cloudStore: TopicCloudStore?
 
 	private static let logger = Logger(subsystem: Logger.nnwSubsystem, category: "TopicStore")
 	private static let catalogResourceName = "TopicCatalog"
@@ -105,13 +107,11 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		self.customTopics = customTopics
 		self.followedTopicIDs = Self.shownFollowedTopicIDs(in: userData.state, builtInTopics: builtInTopics, customTopics: customTopics)
 		self.userData = userData
-		self.cloudStore = Platform.isRunningUnitTests ? nil : TopicCloudStore()
 		self.matcher = TopicMatcher(topics: builtInTopics + customTopics)
 
 		if needsSave {
 			save()
 		}
-		startCloudSync()
 	}
 
 	/// Starts following stories. Called once the story pipeline has started.
@@ -122,6 +122,9 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		isStarted = true
 		NotificationCenter.default.addObserver(self, selector: #selector(storiesDidChange(_:)), name: .StoriesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(calendarDayDidChange(_:)), name: .NSCalendarDayChanged, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidAddAccount, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidDeleteAccount, object: nil)
+		updateCloudSync()
 		scheduleRefresh()
 	}
 
@@ -259,6 +262,11 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		scheduleRefresh()
 	}
 
+	/// Sync starts when the iCloud account is added and stops when it is deleted.
+	@objc func accountsDidChange(_ note: Notification) {
+		updateCloudSync()
+	}
+
 	// Posted on a background thread.
 	@objc nonisolated func cloudStoreDidChangeExternally(_ note: Notification) {
 		let reason = (note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? NSNumber)?.intValue
@@ -378,16 +386,14 @@ private extension TopicStore {
 	/// After a change made on this device: saves, updates, tells observers and sends it to iCloud.
 	func localDataDidChange() {
 		save()
-		applyUserData(publishes: true)
+		applyUserData()
 		cloudStore?.push(userData.pushableState)
 	}
 
 	/// Brings `customTopics` and `followedTopicIDs` in line with `userData`.
 	/// When topic definitions changed, rebuilds the matcher and rematches
-	/// every story in the background. Posts `TopicsDidChange` when anything
-	/// changed and `publishes` is true (not during init, when nobody can be
-	/// listening yet and `shared` is not set).
-	func applyUserData(publishes: Bool) {
+	/// every story in the background. Posts `TopicsDidChange` when anything changed.
+	func applyUserData() {
 		let updatedCustomTopics = Self.sortedCustomTopics(in: userData.state)
 		let definitionsChanged = updatedCustomTopics != customTopics
 		if definitionsChanged {
@@ -402,7 +408,7 @@ private extension TopicStore {
 		if followsChanged {
 			followedTopicIDs = updatedFollowedTopicIDs
 		}
-		if publishes && (definitionsChanged || followsChanged) {
+		if definitionsChanged || followsChanged {
 			NotificationCenter.default.post(name: .TopicsDidChange, object: self)
 		}
 	}
@@ -416,18 +422,45 @@ private extension TopicStore {
 
 	// MARK: - iCloud
 
-	/// Called once, from init: merges what iCloud has, sends what it lacks,
-	/// and listens for changes made on other devices.
-	func startCloudSync() {
-		guard let cloudStore else {
-			return
+	/// Topics sync only while the app has an iCloud account. Without one,
+	/// the key-value store is neither read nor written, and nothing listens to it.
+	var shouldSync: Bool {
+		!Platform.isRunningUnitTests && AccountManager.shared.hasiCloudAccount
+	}
+
+	/// Starts or stops sync to match `shouldSync`. Starting merges what
+	/// iCloud has, sends what it lacks, and listens for changes made on
+	/// other devices. Stopping keeps everything on this device.
+	func updateCloudSync() {
+		if shouldSync {
+			guard cloudStore == nil else {
+				return
+			}
+			let cloudStore = TopicCloudStore()
+			self.cloudStore = cloudStore
+			Self.logger.info("TopicStore: topic sync started")
+			NotificationCenter.default.addObserver(self, selector: #selector(cloudStoreDidChangeExternally(_:)), name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default)
+			cloudStore.synchronize()
+			mergeFromCloud()
+		} else {
+			guard cloudStore != nil else {
+				return
+			}
+			NotificationCenter.default.removeObserver(self, name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default)
+			cloudStore = nil
+			Self.logger.info("TopicStore: topic sync stopped")
+			// While stopped, the reader may sign in to another Apple Account;
+			// what this device got from the last one is not sent to the next.
+			userData.accountDidChange(now: Date())
+			save()
 		}
-		NotificationCenter.default.addObserver(self, selector: #selector(cloudStoreDidChangeExternally(_:)), name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default)
-		cloudStore.synchronize()
-		mergeFromCloud(publishes: false)
 	}
 
 	func cloudStoreDidChange(reason: Int) {
+		// A notification sent before sync stopped.
+		guard cloudStore != nil else {
+			return
+		}
 		switch reason {
 		case NSUbiquitousKeyValueStoreServerChange, NSUbiquitousKeyValueStoreInitialSyncChange:
 			if !userData.hasSyncedWithAccount {
@@ -446,12 +479,12 @@ private extension TopicStore {
 		default:
 			break
 		}
-		mergeFromCloud(publishes: true)
+		mergeFromCloud()
 	}
 
 	/// Merges the store's records into this device's, saves and shows any
 	/// change, then writes to the store what it lacks.
-	func mergeFromCloud(publishes: Bool) {
+	func mergeFromCloud() {
 		guard let cloudStore else {
 			return
 		}
@@ -459,7 +492,7 @@ private extension TopicStore {
 		if merged != userData.state {
 			userData.state = merged
 			save()
-			applyUserData(publishes: publishes)
+			applyUserData()
 		}
 		cloudStore.push(userData.pushableState)
 	}

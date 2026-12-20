@@ -176,8 +176,9 @@ struct HeadlineFixtures {
 		let lead: String
 	}
 
-	static func load() throws -> HeadlineFixtures {
-		guard let url = Bundle.module.url(forResource: "headlines", withExtension: "json", subdirectory: "Resources") else {
+	/// Loads `Resources/<name>.json`.
+	static func load(_ name: String = "headlines") throws -> HeadlineFixtures {
+		guard let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Resources") else {
 			throw LoadError.missingResource
 		}
 		let decoder = JSONDecoder()

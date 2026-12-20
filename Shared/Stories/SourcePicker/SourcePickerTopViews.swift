@@ -80,6 +80,7 @@ private struct SourcePickerHeader: View {
 					.font(SourcePickerMetrics.titleFont)
 					.fixedSize(horizontal: false, vertical: true)
 					.accessibilityAddTraits(.isHeader)
+					.storyIntroductionTitleFocus(once: $state.wasTitleFocused)
 				Spacer(minLength: 0.0)
 				helpButton
 					.popover(isPresented: $state.isShowingLeanExplanation) {

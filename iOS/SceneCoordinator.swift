@@ -2455,6 +2455,14 @@ private extension SceneCoordinator {
 	/// alerts can be presented over it. Waits for any presentation transition to finish.
 	func withFrontmostController(_ handler: @escaping @MainActor (UIViewController) -> Void) {
 		let controller = frontmostPresenter
+		// Wireloom: nothing is presented over the first-run introduction. What was asked for meanwhile (a link's
+		// sheet, Settings) waits until it has gone, and then looks for the frontmost controller again.
+		if StoryIntroductionPresenter.shared.isIntroduction(orOver: controller) {
+			StoryIntroductionPresenter.shared.performAfterIntroduction { [weak self] in
+				self?.withFrontmostController(handler)
+			}
+			return
+		}
 		if let transitionCoordinator = controller.transitionCoordinator {
 			transitionCoordinator.animate(alongsideTransition: nil) { _ in
 				handler(controller)

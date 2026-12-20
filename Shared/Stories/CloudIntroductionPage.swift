@@ -32,6 +32,10 @@ struct CloudIntroductionPage: View {
 		#if os(iOS)
 		.navigationBarTitleDisplayMode(.inline)
 		#endif
+		.onAppear {
+			// Back from a later page: the buttons go on again.
+			model.pageDidAppear()
+		}
 		.task {
 			await model.refreshAvailability()
 		}
@@ -166,6 +170,7 @@ private struct CloudIntroductionHeader: View {
 				.font(.largeTitle)
 				.bold()
 				.accessibilityAddTraits(.isHeader)
+				.storyIntroductionTitleFocus()
 			Text(verbatim: CloudIntroductionStrings.subtitle)
 				.font(.body)
 				.foregroundStyle(.secondary)

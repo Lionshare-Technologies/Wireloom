@@ -57,6 +57,7 @@ private extension StoryWelcomePage {
 				.font(.largeTitle)
 				.bold()
 				.accessibilityAddTraits(.isHeader)
+				.storyIntroductionTitleFocus()
 			Text(verbatim: StoryIntroduction.subtitle)
 				.font(.title3)
 				.foregroundStyle(.secondary)

@@ -42,13 +42,13 @@ enum AddFeedMode: Int, Hashable, Sendable, CaseIterable {
 
 /// The introduction's Choose Your Sources step. It was added after the
 /// introduction and the AI Summaries screen, and has its own flag: people
-/// who had already seen those are shown this step once, by itself.
+/// who had already completed those are shown this step by itself.
 @MainActor enum SourcePickerIntroduction {
 
 	private static let wasShownKey = "sourcePickerIntroductionWasShown"
 
-	/// True once the step has been shown, with the rest of the introduction
-	/// or by itself. It is shown only once.
+	/// True once the step has been completed, with the rest of the
+	/// introduction or by itself. (Set when it appeared, in 1.0.x.)
 	static var wasShown: Bool {
 		get {
 			UserDefaults.standard.bool(forKey: wasShownKey)
@@ -72,6 +72,8 @@ enum AddFeedMode: Int, Hashable, Sendable, CaseIterable {
 	var isListFocused = false
 	var isShowingFailures = false
 	var isShowingLeanExplanation = false
+	/// True once VoiceOver has been moved to the onboarding header's title.
+	var wasTitleFocused = false
 	/// The tallest the picker has been. The keyboard only makes it shorter,
 	/// so this is the room it has without the keyboard.
 	var tallestHeight: CGFloat = 0.0

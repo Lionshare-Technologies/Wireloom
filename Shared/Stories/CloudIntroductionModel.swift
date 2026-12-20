@@ -53,6 +53,11 @@ import RSCore
 	/// True once the page is done, by Use iCloud, Not Now or Continue. The page then moves on.
 	private(set) var didFinish = false
 
+	/// How long Use iCloud waits to learn whether iCloud can be used. A check
+	/// that takes longer counts as iCloud not being available, so the buttons
+	/// work again and the reader is never held on the page.
+	static let availabilityTimeout: Duration = .seconds(15)
+
 	init() {
 		let localAccount = AccountManager.shared.defaultAccount
 		localAccountName = localAccount.nameForDisplay
@@ -95,7 +100,7 @@ import RSCore
 			isWorking = false
 		}
 
-		guard await AccountManager.shared.isiCloudAvailable() else {
+		guard await Self.isiCloudAvailable(timeout: Self.availabilityTimeout) else {
 			let error = AddCloudKitAccountError.iCloudUnavailable
 			availability = .unavailable
 			errorMessage = error.recoverySuggestion ?? error.localizedDescription
@@ -122,6 +127,15 @@ import RSCore
 		finish()
 	}
 
+	/// The page is on screen again, after the reader went back to it from a
+	/// later page: its buttons work again, and finishing moves on again.
+	func pageDidAppear() {
+		guard didFinish, !isWorking else {
+			return
+		}
+		didFinish = false
+	}
+
 	func openSystemSettings() {
 		AddCloudKitAccountUtilities.openiCloudSettings()
 	}
@@ -143,5 +157,36 @@ private extension CloudIntroductionModel {
 	func finish() {
 		CloudIntroduction.wasShown = true
 		didFinish = true
+	}
+
+	/// `AccountManager.isiCloudAvailable()`, or false when it has not answered
+	/// within `timeout`. The check itself is left to finish on its own.
+	static func isiCloudAvailable(timeout: Duration) async -> Bool {
+		let answer = CloudAvailabilityAnswer()
+		return await withCheckedContinuation { continuation in
+			answer.continuation = continuation
+			Task { @MainActor in
+				let isAvailable = await AccountManager.shared.isiCloudAvailable()
+				answer.resume(returning: isAvailable)
+			}
+			Task { @MainActor in
+				try? await Task.sleep(for: timeout)
+				answer.resume(returning: false)
+			}
+		}
+	}
+}
+
+/// The first of two answers wins: the availability check or its timeout.
+@MainActor private final class CloudAvailabilityAnswer {
+
+	var continuation: CheckedContinuation<Bool, Never>?
+
+	func resume(returning isAvailable: Bool) {
+		guard let continuation else {
+			return
+		}
+		self.continuation = nil
+		continuation.resume(returning: isAvailable)
 	}
 }

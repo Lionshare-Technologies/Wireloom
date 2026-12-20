@@ -171,6 +171,55 @@ struct StoryIntroductionPlainButton: View {
 	}
 }
 
+// MARK: - VoiceOver
+
+/// On iOS, moves VoiceOver to a page's title once the page has come in, so
+/// each step of the flow starts at its title rather than at the bar. Nothing
+/// on Mac, where each page is a sheet of its own.
+/// A title that can leave the page and come back while the page stays (the
+/// source picker's header, hidden while searching) passes `wasFocused`, kept
+/// by the page, so VoiceOver is moved only the first time.
+struct StoryIntroductionTitleFocus: ViewModifier {
+
+	var wasFocused: Binding<Bool>?
+
+	#if os(iOS)
+	@AccessibilityFocusState private var isFocused: Bool
+	#endif
+
+	func body(content: Content) -> some View {
+		#if os(iOS)
+		content
+			.accessibilityFocused($isFocused)
+			.task {
+				// After the push, which moves VoiceOver to the new screen's first element.
+				do {
+					try await Task.sleep(for: .milliseconds(500))
+				} catch {
+					return
+				}
+				if let wasFocused {
+					guard !wasFocused.wrappedValue else {
+						return
+					}
+					wasFocused.wrappedValue = true
+				}
+				isFocused = true
+			}
+		#else
+		content
+		#endif
+	}
+}
+
+extension View {
+
+	/// Marks the title of a page of the introduction (`StoryIntroductionTitleFocus`).
+	func storyIntroductionTitleFocus(once wasFocused: Binding<Bool>? = nil) -> some View {
+		modifier(StoryIntroductionTitleFocus(wasFocused: wasFocused))
+	}
+}
+
 // MARK: - App icon
 
 /// The app's icon, as the About screens show it.

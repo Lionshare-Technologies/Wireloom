@@ -5,12 +5,15 @@
 //  The introduction shown at launch: four pages, in this order (design 6):
 //  Welcome (what stories, coverage gaps and feeds are), AI Summaries (see
 //  `StorySummaryIntroduction`), iCloud (see `CloudIntroductionModel`) and
-//  Choose Your Sources (the source picker). Each page has its own "was
-//  shown" flag, so someone who has seen some of them is shown only the
-//  others, in order, as one flow, once. The wording of the Welcome page and
-//  the row that shows one topic are here, for both apps. Each app presents
-//  the pages its own way: sheets on the main window on Mac, a form sheet on
-//  iOS.
+//  Choose Your Sources (the source picker). A fifth, Follow Topics, is
+//  planned and left out for now (`includesTopicsPage`). Each page has its
+//  own flag, recorded when the reader leaves the page forwards through its
+//  own button, so a page is never lost by quitting, and someone who has
+//  completed some pages is shown only the others, in order, as one flow.
+//  The wording of the Welcome page and the row that shows one topic are
+//  here, for both apps. Each app presents the pages its own way: sheets on
+//  the main window on Mac, a full-screen cover (iPhone) or a tall sheet
+//  that cannot be swiped away (iPad) on iOS (StoryIntroductionScreen.swift).
 //
 
 import SwiftUI
@@ -27,7 +30,8 @@ import SwiftUI
 
 	private static let wasShownKey = "storyIntroductionWasShown"
 
-	/// True once the Welcome page has been shown. It is shown only once.
+	/// True once the Welcome page has been completed. The key keeps its old
+	/// name: in 1.0.x it was set when the page appeared.
 	static var wasShown: Bool {
 		get {
 			UserDefaults.standard.bool(forKey: wasShownKey)
@@ -78,19 +82,57 @@ import SwiftUI
 extension StoryIntroduction {
 
 	/// One page of the introduction. `allCases` is the order they are shown in.
+	/// A new page goes at the end, with its own completed flag (see `topics`).
 	enum Page: CaseIterable, Hashable, Sendable {
 		case welcome
 		case summaries
 		case cloud
 		case sources
+		/// Follow Topics: planned, left out while `includesTopicsPage` is false.
+		case topics
+
+		/// True for pages the reader may skip without making a choice. Welcome
+		/// is not; the iCloud page has its own Not Now.
+		var isOptional: Bool {
+			switch self {
+			case .welcome, .cloud:
+				false
+			case .summaries, .sources, .topics:
+				true
+			}
+		}
 	}
 
-	/// The pages still to show, in order: those not in `shownPages`, and the
-	/// iCloud page only when `showsCloudPage` is true.
-	static func pendingPages(shownPages: Set<Page>, showsCloudPage: Bool) -> [Page] {
-		Page.allCases.filter { page in
-			!shownPages.contains(page) && (page != .cloud || showsCloudPage)
+	/// The one switch for the Follow Topics page. While false it is never
+	/// shown, at launch or in How Stories Work.
+	static let includesTopicsPage = false
+
+	/// The pages still to show, in order: those not in `completedPages`, the
+	/// iCloud page only when `showsCloudPage` is true, and the Topics page only
+	/// when `includesTopicsPage` is true.
+	///
+	/// The Topics page is shown only together with at least one other page.
+	/// Someone who completed the introduction before Topics existed is never
+	/// shown it alone after updating. The cost: someone who quits on the Topics
+	/// page itself, with every other page completed, is not shown it again.
+	static func pendingPages(completedPages: Set<Page>, showsCloudPage: Bool, includesTopicsPage: Bool) -> [Page] {
+		let pages = Page.allCases.filter { page in
+			guard !completedPages.contains(page) else {
+				return false
+			}
+			switch page {
+			case .cloud:
+				return showsCloudPage
+			case .topics:
+				return includesTopicsPage
+			case .welcome, .summaries, .sources:
+				return true
+			}
 		}
+		if pages == [.topics] {
+			return []
+		}
+		return pages
 	}
 
 	/// The page that follows `page` in `pages`. Nil when `page` is the last.
@@ -104,22 +146,26 @@ extension StoryIntroduction {
 	/// Every page, for Settings > How Stories Work and Debug > Show
 	/// Introduction. The iCloud page is left out when it would not be shown.
 	static var allPages: [Page] {
-		pendingPages(shownPages: [], showsCloudPage: CloudIntroductionModel.shouldShowPage)
+		pendingPages(completedPages: [], showsCloudPage: CloudIntroductionModel.shouldShowPage, includesTopicsPage: includesTopicsPage)
 	}
 
-	/// The pages to show at launch: those not shown yet, in order. When the
-	/// iCloud page is not needed (an iCloud account exists), it is recorded
-	/// as shown and left out.
+	/// The pages to show at launch: those not completed yet, in order. When
+	/// the iCloud page is not needed (an iCloud account exists), it is
+	/// recorded as completed and left out, so it is never shown alone later.
 	static func pagesForLaunch() -> [Page] {
 		let showsCloudPage = CloudIntroductionModel.shouldShowPage
 		if !showsCloudPage {
 			CloudIntroduction.wasShown = true
 		}
-		let shownPages = Set(Page.allCases.filter { wasPageShown($0) })
-		return pendingPages(shownPages: shownPages, showsCloudPage: showsCloudPage)
+		let completedPages = Set(Page.allCases.filter { isPageCompleted($0) })
+		return pendingPages(completedPages: completedPages, showsCloudPage: showsCloudPage, includesTopicsPage: includesTopicsPage)
 	}
 
-	static func wasPageShown(_ page: Page) -> Bool {
+	/// True once the reader has left `page` forwards through its own button.
+	/// The flags of the first four pages were set when the page appeared in
+	/// 1.0.x; a flag already true stays true, so no one who finished the
+	/// introduction then sees it again.
+	static func isPageCompleted(_ page: Page) -> Bool {
 		switch page {
 		case .welcome:
 			Self.wasShown
@@ -129,11 +175,15 @@ extension StoryIntroduction {
 			CloudIntroduction.wasShown
 		case .sources:
 			SourcePickerIntroduction.wasShown
+		case .topics:
+			TopicsIntroduction.wasShown
 		}
 	}
 
-	/// Records that `page` was shown. Each page calls this when it appears.
-	static func markPageShown(_ page: Page) {
+	/// Records that the reader completed `page`: they left it forwards through
+	/// its own button (Continue, Done, Use iCloud, Not Now, Skip for Now,
+	/// Subscribe). Never called when a page merely appears.
+	static func markPageCompleted(_ page: Page) {
 		switch page {
 		case .welcome:
 			Self.wasShown = true
@@ -143,6 +193,8 @@ extension StoryIntroduction {
 			CloudIntroduction.wasShown = true
 		case .sources:
 			SourcePickerIntroduction.wasShown = true
+		case .topics:
+			TopicsIntroduction.wasShown = true
 		}
 	}
 }
@@ -154,8 +206,8 @@ extension StoryIntroduction {
 
 	private static let wasShownKey = "storySummaryIntroductionWasShown"
 
-	/// True once the summary screen has been shown, with the rest of the
-	/// introduction or by itself. It is shown only once.
+	/// True once the summary screen has been completed, with the rest of the
+	/// introduction or by itself. (Set when it appeared, in 1.0.x.)
 	static var wasShown: Bool {
 		get {
 			UserDefaults.standard.bool(forKey: wasShownKey)
@@ -172,8 +224,24 @@ extension StoryIntroduction {
 
 	private static let wasShownKey = "cloudIntroductionWasShown"
 
-	/// True once the iCloud page has been shown, or skipped because an
-	/// iCloud account exists. It is shown only once.
+	/// True once the iCloud page has been completed, or left out because an
+	/// iCloud account exists. (Set when it appeared, in 1.0.x.)
+	static var wasShown: Bool {
+		get {
+			UserDefaults.standard.bool(forKey: wasShownKey)
+		}
+		set {
+			UserDefaults.standard.set(newValue, forKey: wasShownKey)
+		}
+	}
+}
+
+/// The introduction's planned Follow Topics page (`StoryIntroduction.Page.topics`).
+@MainActor enum TopicsIntroduction {
+
+	private static let wasShownKey = "topicsIntroductionWasShown"
+
+	/// True once the Topics page has been completed.
 	static var wasShown: Bool {
 		get {
 			UserDefaults.standard.bool(forKey: wasShownKey)

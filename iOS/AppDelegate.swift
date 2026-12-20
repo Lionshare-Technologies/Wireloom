@@ -91,8 +91,6 @@ import Images
 		// Silent CloudKit pushes don’t need notification permission. setBadgeCount does.
 		UIApplication.shared.registerForRemoteNotifications()
 
-		UNUserNotificationCenter.current().requestAuthorization(options: [.badge, .sound, .alert]) { _, _ in }
-
 		UNUserNotificationCenter.current().delegate = self
 		UserNotificationManager.shared.start()
 		StoryCoordinator.shared.start()
@@ -100,6 +98,12 @@ import Images
 		ArticleThemesManager.shared.start()
 		NetworkMonitor.shared.start()
 		StoryIntroductionPresenter.shared.start() // Wireloom: the first-run introduction
+
+		// Wireloom: at first run the permission prompt waits until the introduction is complete, so it never
+		// comes up over a page of it. Otherwise it is asked for now, as before (it shows only once).
+		StoryIntroductionPresenter.shared.performWhenIntroductionIsComplete {
+			UNUserNotificationCenter.current().requestAuthorization(options: [.badge, .sound, .alert]) { _, _ in }
+		}
 
 #if !SKIP_APP_GROUP_ACCESS
 		ExtensionContainersFile.shared.start()

@@ -426,8 +426,9 @@ private extension StoryIntroductionPresenter {
 		guard !actionsAfterCompletion.isEmpty else {
 			return
 		}
+		let delay = Self.completionActionsDelay
 		Task { @MainActor [weak self] in
-			try? await Task.sleep(for: Self.completionActionsDelay)
+			try? await Task.sleep(for: delay)
 			self?.runActionsAfterCompletion()
 		}
 	}

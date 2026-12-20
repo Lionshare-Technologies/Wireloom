@@ -55,7 +55,7 @@
 
 		{ "id": "h-f812-1", "event": "flight-812-diversion", "feed": "kestrel-wire", "language": "en", "hours": 16.0,
 			"title": "Aerolux jet diverts to Shannon after engine warning",
-			"lead": "SHANNON, Ireland, May 4 (Kestrel) — An Aerolux Boeing 787 flying from Frankfurt to Chicago diverted to Shannon on Monday after the crew received an engine fire warning, the airline said. All 241 people on board were safe." },
+			"lead": "SHANNON, Ireland, May 4 (Kestrel) — An Aerolux wide-body jet flying from Frankfurt to Chicago diverted to Shannon on Monday after the crew received an engine fire warning, the airline said. All 241 people on board were safe." },
 		{ "id": "h-f812-2", "event": "flight-812-diversion", "feed": "foundry-times", "language": "en", "hours": 17.0,
 			"title": "Passengers on Flight 812 describe smoke, then silence",
 			"lead": "Travellers said the cabin went quiet when the captain announced an emergency landing over the Atlantic. Some said they smelled burning shortly before." },

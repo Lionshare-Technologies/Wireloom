@@ -39,13 +39,20 @@ public struct StoryMerge: Sendable, Hashable {
 /// - Only articles from different feeds, in compatible languages (equal, or
 ///   either unknown), whose dates are within `configuration.window` of each
 ///   other are compared.
-/// - Similarity is `w * cosine + (1 - w) * entityOverlap`, where cosine is
-///   over the embedder's comparable vectors of title plus lead text, entity
-///   overlap is an IDF-weighted Jaccard index, and `w` is
-///   `configuration.embeddingWeight`.
+/// - Before anything is computed, feed furniture is removed from the text
+///   (`StoryTextCleaner`), and acronyms and the initials of names are added
+///   to the entities (`StoryNames`).
+/// - Similarity is `w * cosine + (1 - w) * entityOverlap + b * rarity`,
+///   where cosine is over the embedder's comparable vectors of title plus
+///   lead text, entity overlap is an IDF-weighted Jaccard index, rarity is
+///   that of the rarest shared entity, `w` is `configuration.embeddingWeight`
+///   and `b` is `configuration.rareEntityBonus`. A positive score is then
+///   scaled down for articles far apart in time and for digest articles.
+///   See `Technotes/StoryLinking.md`.
 /// - `add` places each new article, oldest first, in the story holding its
-///   most similar member if that similarity reaches `joinThreshold`, and
-///   otherwise founds a new story.
+///   most similar member if that similarity reaches `joinThreshold` and its
+///   average similarity to the story's members reaches
+///   `minimumAverageJoinSimilarity`, and otherwise founds a new story.
 /// - `mergeConvergedStories` then merges stories whose average similarity
 ///   reaches `mergeThreshold`. It only considers stories changed since the
 ///   previous merge pass.

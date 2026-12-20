@@ -22,8 +22,8 @@ import StoryKit
 	/// that was not looked at while tuning. Measured in one batch and in
 	/// 6-hour batches; bounds are about 0.03 below the lower of the two.
 	@Test(arguments: [
-		("headlines-tuning", 0.64, 0.52),
-		("headlines-holdout", 0.63, 0.43)
+		("headlines-tuning", 0.72, 0.42),
+		("headlines-holdout", 0.75, 0.40)
 	])
 	func largerSetsMeetPrecisionAndRecallBounds(name: String, minimumPrecision: Double, minimumRecall: Double) throws {
 		let fixtures = try HeadlineFixtures.load(name)

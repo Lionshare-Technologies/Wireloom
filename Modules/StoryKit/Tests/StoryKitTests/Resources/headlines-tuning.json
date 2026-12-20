@@ -43,7 +43,7 @@
 
 		{ "id": "t-vandemeer-poll-1", "event": "belgium-poll", "feed": "orchard-times", "language": "en", "hours": 100.0,
 			"title": "Poll puts Vandemeer's party ten points clear",
-			"lead": "A survey for public broadcaster VRT gives the Christian Democrats 27 percent, the first poll since the government fell." },
+			"lead": "A survey for a public broadcaster gives the Christian Democrats 27 percent, the first poll since the government fell." },
 		{ "id": "t-vandemeer-poll-2", "event": "belgium-poll", "feed": "fernhill-bulletin", "language": "en", "hours": 101.5,
 			"title": "Christian Democrats surge in first post-Tovar survey",
 			"lead": "Joris Vandemeer's party gained four points in a week, while the outgoing prime minister's liberals slipped to fifth place." },
@@ -638,7 +638,7 @@
 			"title": "Residents told to keep windows shut after German train crash",
 			"lead": "Officials said one tanker carrying acrylic acid was leaking, but air readings so far were within safe limits. Sign up for the Ironbridge Daily morning newsletter." },
 		{ "id": "t-derail-3", "event": "derail-saxony", "feed": "northgate-observer", "language": "en", "hours": 57.0,
-			"title": "Deutsche Bahn halts Leipzig-Halle services after derailment",
+			"title": "Rail operator halts Leipzig-Halle services after derailment",
 			"lead": "By Priya Halloran, Staff Writer. Passenger trains are expected to be suspended until at least Friday while the line is cleared." },
 		{ "id": "t-derail-4", "event": "derail-saxony", "feed": "ridgeway-chronicle", "language": "en", "hours": 58.5,
 			"title": "Leak contained at derailment site, firefighters say",

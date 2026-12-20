@@ -4,7 +4,7 @@ A topic is a word or phrase that stands for a set of keywords. An article whose 
 
 Wireloom ships built-in topics, which the reader can follow but not change or delete. The reader can also make their own.
 
-Status, 20 December 2026: the matching, the catalog, storage, iCloud sync, assignments and the list filter's logic are written. StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run. There are no screens yet.
+Status, 20 December 2026: the matching, the catalog, storage, iCloud sync, assignments, the list filter's logic and the iPhone and iPad screens are written. StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run.
 
 ## Where the code is
 
@@ -105,7 +105,7 @@ Removing a built-in topic from the catalog removes it from the app; it is no lon
 
 ## Sync
 
-Follows and custom topics are synced between the reader's devices through iCloud key-value storage (`NSUbiquitousKeyValueStore`). There is no switch and nothing is shown: with iCloud signed out, or key-value storage unavailable, everything stays on the device and no error appears.
+Follows and custom topics are synced between the reader's devices through iCloud key-value storage (`NSUbiquitousKeyValueStore`), only while Wireloom has an iCloud account (`AccountManager.shared.hasiCloudAccount`: **Use iCloud** in the introduction, or an iCloud account added in Settings). Without one, the store is neither read nor written and nothing listens to it: everything stays on the device. There is no switch of its own and nothing is shown: with iCloud signed out, or key-value storage unavailable, everything stays on the device and no error appears.
 
 The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`, `$(TeamIdentifierPrefix)$(ORGANIZATION_IDENTIFIER).$(APP_NAME)` in both the iOS and the Mac entitlements, so iPhone, iPad and Mac share it. Nothing else in the app uses key-value storage.
 
@@ -146,7 +146,8 @@ For each topic ID separately, the record with the later `modified` wins. On the 
 
 ### When
 
-- At launch (`TopicStore` init): read the file, `synchronize()`, merge the store into the file, save if anything changed, then write to the store what it lacks. The store is always written as the merge of what it has and what the device has, so a write never removes another device's record.
+- At launch, `TopicStore` init reads the file only. Sync starts in `TopicStore.start()` (once the story pipeline has started, after the accounts are loaded) if there is an iCloud account: `synchronize()`, merge the store into the file, save and show anything that changed, then write to the store what it lacks. The store is always written as the merge of what it has and what the device has, so a write never removes another device's record.
+- When the iCloud account is added (`UserDidAddAccount`), sync starts the same way at once, without a relaunch. When it is deleted (`UserDidDeleteAccount`), sync stops: the store observer is removed, and everything stays on the device.
 - On every local change (follow, unfollow, add, edit, delete): save the file, then write the changed records.
 - On `NSUbiquitousKeyValueStore.didChangeExternallyNotification`, for every reason: merge again and write back what the store lacks. A merge that changes anything updates `customTopics` and `followedTopicIDs`, rematches stories when definitions changed, and posts `TopicsDidChange`, as a local edit does. The notification arrives on a background thread; `TopicStore` hops to the main actor.
 
@@ -161,6 +162,8 @@ When the iCloud account changes (`NSUbiquitousKeyValueStoreAccountChange`, also 
 - A device that never received anything from an account (iCloud off since installing) sends everything when the reader first signs in.
 
 Whether the device has received data from an account is set when a server change or initial sync arrives. A device that is the only one on its account may never get one; switching accounts then sends its records to the new account.
+
+Deleting Wireloom's iCloud account counts as an account change, since the reader may sign in to another Apple Account before adding it again, and no notification would say so. Adding it again is then like signing back in: the store's records are merged in, and records changed on this device since the deletion are sent. A device that had never received anything sends everything, as on a first sign-in.
 
 ### Not synced
 
@@ -252,7 +255,7 @@ The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without
 
 ## Not done
 
-- Screens: following topics, managing custom topics, the filter's controls, showing a story's topics.
+- The Mac's screens: following topics, managing custom topics, and a tap on a topic chip on an article.
 - The Mac's filter controls.
 - Built-in topics in languages other than English. Matching works for other languages; the catalog is English only.
 - Stemming beyond regular plurals, and exclusion keywords (a keyword that stops a topic matching).

@@ -2,18 +2,20 @@
 //  StoryIntroductionScreen.swift
 //  Wireloom
 //
-//  The introduction on iOS: one navigation stack that shows the pages of a
-//  run, in order (see `StoryIntroduction.Page`): Welcome, AI Summaries,
-//  iCloud, Choose Your Sources. Its state and steps are a
+//  The introduction on iOS: the pages of a run, in order (see
+//  `StoryIntroduction.Page`): Welcome, AI Summaries, iCloud, Choose Your
+//  Sources, Follow Topics, each in the same frame (StoryIntroductionFrame.swift,
+//  Technotes/Wireloom11Design.md 1). Its state and steps are a
 //  `StoryIntroductionFlow`. Each page is recorded as completed when the
 //  reader leaves it forwards through its own button; Back goes back one page
-//  and records nothing.
+//  and records nothing. The pages are a navigation stack with its bar
+//  hidden, or, with Reduce Motion, one page at a time that cross-fades.
 //
 //  At launch `StoryIntroductionPresenter` shows the pages not completed yet,
 //  the first time a scene becomes active, and only the pages' own buttons
 //  end it: full screen on iPhone, the tall sheet (`TallSheet`) on iPad, and
-//  neither can be swiped away. Settings > Stories > How Stories Work shows
-//  every page again in an ordinary sheet that can be swiped away.
+//  neither can be swiped away. The Welcome Tour in Settings shows every page
+//  again in an ordinary sheet that can be swiped away.
 //  Technotes/iOSNavigation.md, "Introduction: flow and state".
 //
 
@@ -27,41 +29,60 @@ struct StoryIntroductionScreen: View {
 	@State private var flow: StoryIntroductionFlow
 	@State private var summaryChoiceModel = StorySummaryChoiceModel()
 	@State private var cloudModel = CloudIntroductionModel()
+	/// True while Choose Your Sources is adding sources.
+	@State private var isAddingSources = false
+	/// True for a run of its own (the Welcome Tour): the last button reads Done.
+	private let isTour: Bool
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.accessibilityReduceMotion) private var reduceMotion
 
 	/// The pages of `flow`; whoever made it sets its `finishHandler` and closes the screen.
 	init(flow: StoryIntroductionFlow) {
 		_flow = State(initialValue: flow)
+		isTour = false
 	}
 
 	/// `pages` in a run of their own, in a sheet the screen closes itself
-	/// after the last (How Stories Work).
+	/// after the last (the Welcome Tour).
 	init(pages: [StoryIntroduction.Page]) {
 		_flow = State(initialValue: StoryIntroductionFlow(pages: pages))
+		isTour = true
 	}
 
 	var body: some View {
-		NavigationStack(path: $flow.path) {
-			page(flow.pages.first ?? .welcome)
-				.navigationDestination(for: StoryIntroduction.Page.self) { page in
-					self.page(page)
-				}
-		}
-		.settingsAccentTint()
-		.onAppear {
-			prepareFlow()
-		}
-		.onChange(of: reduceMotion) { _, reducesMotion in
-			flow.animatesSteps = !reducesMotion
-		}
+		pages
+			.settingsAccentTint()
+			.onAppear {
+				prepareFlow()
+			}
 	}
 }
 
 private extension StoryIntroductionScreen {
 
+	static let crossFadeDuration: TimeInterval = 0.25
+
+	/// A navigation stack, so the edge swipe goes back one page. With Reduce
+	/// Motion nothing slides: the current page cross-fades into the next.
+	@ViewBuilder var pages: some View {
+		if reduceMotion {
+			ZStack {
+				framedPage(flow.currentPage ?? .welcome)
+					.id(flow.currentPage)
+					.transition(.opacity)
+			}
+			.animation(.easeInOut(duration: StoryIntroductionScreen.crossFadeDuration), value: flow.currentPage)
+		} else {
+			NavigationStack(path: $flow.path) {
+				framedPage(flow.pages.first ?? .welcome)
+					.navigationDestination(for: StoryIntroduction.Page.self) { page in
+						framedPage(page)
+					}
+			}
+		}
+	}
+
 	func prepareFlow() {
-		flow.animatesSteps = !reduceMotion
 		flow.applyPendingChoice = { [summaryChoiceModel] page in
 			Self.applyPendingChoice(on: page, summaryChoiceModel: summaryChoiceModel)
 		}
@@ -73,8 +94,7 @@ private extension StoryIntroductionScreen {
 	}
 
 	/// The AI Summaries page's Continue stores the key, if one was typed, and
-	/// the choice. The page stays when the key could not be stored. Skip
-	/// stores neither.
+	/// the choice. The page stays when the key could not be stored.
 	static func applyPendingChoice(on page: StoryIntroduction.Page, summaryChoiceModel: StorySummaryChoiceModel) -> Bool {
 		guard page == .summaries else {
 			return true
@@ -87,10 +107,18 @@ private extension StoryIntroductionScreen {
 		return true
 	}
 
+	func framedPage(_ page: StoryIntroduction.Page) -> some View {
+		StoryIntroductionFrame(flow: flow, page: page, isBusy: page == .sources && isAddingSources) {
+			self.page(page)
+		}
+	}
+
 	@ViewBuilder func page(_ page: StoryIntroduction.Page) -> some View {
 		switch page {
 		case .welcome:
-			welcomePage
+			StoryWelcomePage(continues: flow.hasPage(after: .welcome), done: {
+				flow.advance(from: .welcome)
+			})
 		case .summaries:
 			StorySummaryIntroductionPage(model: summaryChoiceModel, continues: flow.hasPage(after: .summaries), done: {
 				flow.advance(from: .summaries)
@@ -100,90 +128,16 @@ private extension StoryIntroductionScreen {
 				flow.advance(from: .cloud)
 			})
 		case .sources:
-			sourcesPage
+			StoryIntroductionSourcesPage(subscribingDidChange: { isAdding in
+				isAddingSources = isAdding
+			}, done: {
+				flow.advance(from: .sources)
+			})
 		case .topics:
-			StoryTopicsIntroductionPage(continues: flow.hasPage(after: .topics), done: {
+			StoryIntroductionTopicsPage(alwaysReadsDone: isTour, done: {
 				flow.advance(from: .topics)
 			})
 		}
-	}
-
-	/// Welcome is always the first page, so it has no bar: nothing to go back to.
-	var welcomePage: some View {
-		StoryWelcomePage(continues: flow.hasPage(after: .welcome), done: {
-			flow.advance(from: .welcome)
-		})
-		.toolbar(.hidden, for: .navigationBar)
-	}
-
-	/// Choose Your Sources: its own header is the title, so the bar has none
-	/// when it is the first page. Skip for Now and Subscribe both complete it.
-	var sourcesPage: some View {
-		SourcePickerView(mode: .onboarding, close: {
-			flow.advance(from: .sources)
-		})
-		.navigationBarTitleDisplayMode(.inline)
-		.toolbar(flow.pages.first == .sources ? .hidden : .visible, for: .navigationBar)
-	}
-}
-
-// MARK: - StorySummaryIntroductionPage
-
-/// The introduction's screen for AI summaries: the choices this build offers
-/// with their subtitles, what the selected one means, the API key field
-/// when Claude is chosen, and where the same settings can be changed later.
-/// The two models and the Reading Limits keep their defaults here. A choice
-/// tapped is stored at once; `done` (Continue) stores the typed key and
-/// confirms the choice showing (`StoryIntroductionScreen.applyPendingChoice`).
-struct StorySummaryIntroductionPage: View {
-
-	@Bindable var model: StorySummaryChoiceModel
-	/// True when another screen follows: the button reads Continue, not Done.
-	var continues = false
-	let done: () -> Void
-
-	/// The list reuses its rows as it scrolls: VoiceOver is moved to the text once.
-	@State private var wasTitleFocused = false
-
-	var body: some View {
-		List {
-			Section {
-				Text(verbatim: StorySummaryStrings.introductionText)
-					.storyIntroductionTitleFocus(once: $wasTitleFocused)
-			} footer: {
-				Text(verbatim: StorySummaryStrings.introductionSettingsNote)
-			}
-			StorySummaryChoiceSections(model: model, isIntroduction: true)
-		}
-		.navigationTitle(Text(verbatim: StorySummaryStrings.introductionTitle))
-		.navigationBarTitleDisplayMode(.inline)
-		.toolbar {
-			ToolbarItem(placement: .confirmationAction) {
-				Button {
-					done()
-				} label: {
-					if continues {
-						Text("Continue", comment: "Introduction: button that goes on to the next screen")
-					} else {
-						Text("Done", comment: "Done")
-					}
-				}
-				.keyboardShortcut(.defaultAction)
-			}
-		}
-		.onAppear {
-			model.update()
-		}
-		.onDisappear {
-			// Back to Welcome, or How Stories Work swiped away: a typed key is
-			// kept. The choice is confirmed only by Continue (`done`).
-			model.saveAPIKey()
-		}
-		.onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
-			// The app may be ended in the background: a typed key is kept.
-			model.saveAPIKey()
-		}
-		.storySummaryAPIKeyAlert(model)
 	}
 }
 

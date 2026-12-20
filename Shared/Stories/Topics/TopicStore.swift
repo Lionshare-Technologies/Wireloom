@@ -4,7 +4,8 @@
 //
 //  Topics on the main actor: the built-in catalog, the reader's own topics,
 //  which topics the reader follows, and which topics each story and article
-//  has. Matching runs off the main actor; see Technotes/Topics.md.
+//  has. Matching runs off the main actor; see Technotes/Topics.md. Follows
+//  and custom topics sync through iCloud key-value storage (TopicCloudStore).
 //
 
 import Foundation
@@ -50,6 +51,8 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 	private(set) var builtInTopics: [StoryKit.Topic]
 	/// The reader's own topics, in name order.
 	private(set) var customTopics: [StoryKit.Topic]
+	/// IDs of followed topics this version knows. Follows of other IDs (a
+	/// newer catalog, or a custom topic not synced yet) are kept but not here.
 	private(set) var followedTopicIDs: Set<String>
 	/// Goes up each time story and article topics have been worked out
 	/// again, so views showing counts or topics can follow.
@@ -81,6 +84,10 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 	@ObservationIgnored private var articleTopicIDsCache = [ArticleKey: Set<String>]()
 	@ObservationIgnored private var articleTopicIDsCacheFingerprint = ""
 	@ObservationIgnored private var isStarted = false
+	/// The records behind `customTopics` and `followedTopicIDs`, as saved and synced.
+	@ObservationIgnored private var userData: TopicUserData
+	/// Nil in unit tests.
+	private let cloudStore: TopicCloudStore?
 
 	private static let logger = Logger(subsystem: Logger.nnwSubsystem, category: "TopicStore")
 	private static let catalogResourceName = "TopicCatalog"
@@ -90,28 +97,21 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 
 	private init() {
 		let catalog = Self.loadCatalog()
-		let userData = TopicUserDataFile.load()
+		let (userData, needsSave) = TopicUserDataFile.load()
 		let builtInTopics = catalog.topics
-		let customTopics = userData.customTopics.filter { !$0.isBuiltIn }.sorted(by: Self.isOrderedByName)
-
-		// Follows of topics that no longer exist are dropped, unless the
-		// catalog could not be read, when that cannot be told.
-		let knownIDs = Set(builtInTopics.map(\.id)).union(customTopics.map(\.id))
-		var followedTopicIDs = Set(userData.followedTopicIDs)
-		let canPrune = !builtInTopics.isEmpty || followedTopicIDs.allSatisfy { $0.hasPrefix(StoryKit.Topic.customIDPrefix) }
-		if canPrune {
-			followedTopicIDs.formIntersection(knownIDs)
-		}
+		let customTopics = Self.sortedCustomTopics(in: userData.state)
 
 		self.builtInTopics = builtInTopics
 		self.customTopics = customTopics
-		self.followedTopicIDs = followedTopicIDs
+		self.followedTopicIDs = Self.shownFollowedTopicIDs(in: userData.state, builtInTopics: builtInTopics, customTopics: customTopics)
+		self.userData = userData
+		self.cloudStore = Platform.isRunningUnitTests ? nil : TopicCloudStore()
 		self.matcher = TopicMatcher(topics: builtInTopics + customTopics)
 
-		if followedTopicIDs.count != userData.followedTopicIDs.count {
-			Self.logger.info("TopicStore: dropped \(userData.followedTopicIDs.count - followedTopicIDs.count, privacy: .public) followed topics that no longer exist")
+		if needsSave {
 			save()
 		}
+		startCloudSync()
 	}
 
 	/// Starts following stories. Called once the story pipeline has started.
@@ -143,12 +143,9 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 			guard self.topic(withID: topic.id) != nil else {
 				return
 			}
-			followedTopicIDs.insert(topic.id)
-		} else {
-			followedTopicIDs.remove(topic.id)
 		}
-		save()
-		NotificationCenter.default.post(name: .TopicsDidChange, object: self)
+		userData.state.setFollowed(isFollowed, topicID: topic.id, now: Date())
+		localDataDidChange()
 	}
 
 	// MARK: - Custom Topics
@@ -180,10 +177,10 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		}
 		let cleanedKeywords = Self.limitedKeywords(keywords)
 		let topic = StoryKit.Topic.makeCustom(name: name, keywords: cleanedKeywords, minimumMatches: Self.clampedMinimum(minimumMatches, keywordCount: cleanedKeywords.count))
-		customTopics.append(topic)
-		customTopics.sort(by: Self.isOrderedByName)
-		followedTopicIDs.insert(topic.id)
-		definitionsDidChange()
+		let now = Date()
+		userData.state.saveCustomTopic(topic, now: now)
+		userData.state.setFollowed(true, topicID: topic.id, now: now)
+		localDataDidChange()
 		return topic
 	}
 
@@ -201,9 +198,8 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		guard updated != customTopics[index] else {
 			return
 		}
-		customTopics[index] = updated
-		customTopics.sort(by: Self.isOrderedByName)
-		definitionsDidChange()
+		userData.state.saveCustomTopic(updated, now: Date())
+		localDataDidChange()
 	}
 
 	/// Deletes a custom topic and stops following it. Built-in topics cannot be deleted.
@@ -211,9 +207,8 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		guard !topic.isBuiltIn, customTopics.contains(where: { $0.id == topic.id }) else {
 			return
 		}
-		customTopics.removeAll { $0.id == topic.id }
-		followedTopicIDs.remove(topic.id)
-		definitionsDidChange()
+		userData.state.deleteCustomTopic(id: topic.id, now: Date())
+		localDataDidChange()
 	}
 
 	// MARK: - Assignments
@@ -262,6 +257,14 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 			return
 		}
 		scheduleRefresh()
+	}
+
+	// Posted on a background thread.
+	@objc nonisolated func cloudStoreDidChangeExternally(_ note: Notification) {
+		let reason = (note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? NSNumber)?.intValue
+		Task { @MainActor in
+			self.cloudStoreDidChange(reason: reason ?? NSUbiquitousKeyValueStoreServerChange)
+		}
 	}
 
 	// NSCalendarDayChanged isn't guaranteed to arrive on the main thread.
@@ -361,20 +364,104 @@ private extension TopicStore {
 		return topicIDs
 	}
 
-	/// Saves, rebuilds the matcher, rematches every story in the background and tells observers.
-	func definitionsDidChange() {
+	/// Custom topics that exist, in name order.
+	static func sortedCustomTopics(in state: TopicSyncState) -> [StoryKit.Topic] {
+		state.liveCustomTopics.sorted(by: isOrderedByName)
+	}
+
+	/// Followed IDs of topics this version has.
+	static func shownFollowedTopicIDs(in state: TopicSyncState, builtInTopics: [StoryKit.Topic], customTopics: [StoryKit.Topic]) -> Set<String> {
+		let knownIDs = Set(builtInTopics.map(\.id)).union(customTopics.map(\.id))
+		return state.followedTopicIDs.intersection(knownIDs)
+	}
+
+	/// After a change made on this device: saves, updates, tells observers and sends it to iCloud.
+	func localDataDidChange() {
 		save()
-		matcher = TopicMatcher(topics: builtInTopics + customTopics)
-		scheduleRefresh()
-		NotificationCenter.default.post(name: .TopicsDidChange, object: self)
+		applyUserData(publishes: true)
+		cloudStore?.push(userData.pushableState)
+	}
+
+	/// Brings `customTopics` and `followedTopicIDs` in line with `userData`.
+	/// When topic definitions changed, rebuilds the matcher and rematches
+	/// every story in the background. Posts `TopicsDidChange` when anything
+	/// changed and `publishes` is true (not during init, when nobody can be
+	/// listening yet and `shared` is not set).
+	func applyUserData(publishes: Bool) {
+		let updatedCustomTopics = Self.sortedCustomTopics(in: userData.state)
+		let definitionsChanged = updatedCustomTopics != customTopics
+		if definitionsChanged {
+			customTopics = updatedCustomTopics
+			matcher = TopicMatcher(topics: builtInTopics + customTopics)
+			if isStarted {
+				scheduleRefresh()
+			}
+		}
+		let updatedFollowedTopicIDs = Self.shownFollowedTopicIDs(in: userData.state, builtInTopics: builtInTopics, customTopics: customTopics)
+		let followsChanged = updatedFollowedTopicIDs != followedTopicIDs
+		if followsChanged {
+			followedTopicIDs = updatedFollowedTopicIDs
+		}
+		if publishes && (definitionsChanged || followsChanged) {
+			NotificationCenter.default.post(name: .TopicsDidChange, object: self)
+		}
 	}
 
 	func save() {
 		guard !Platform.isRunningUnitTests else {
 			return
 		}
-		let userData = TopicUserData(customTopics: customTopics, followedTopicIDs: followedTopicIDs.sorted())
 		TopicUserDataFile.save(userData)
+	}
+
+	// MARK: - iCloud
+
+	/// Called once, from init: merges what iCloud has, sends what it lacks,
+	/// and listens for changes made on other devices.
+	func startCloudSync() {
+		guard let cloudStore else {
+			return
+		}
+		NotificationCenter.default.addObserver(self, selector: #selector(cloudStoreDidChangeExternally(_:)), name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default)
+		cloudStore.synchronize()
+		mergeFromCloud(publishes: false)
+	}
+
+	func cloudStoreDidChange(reason: Int) {
+		switch reason {
+		case NSUbiquitousKeyValueStoreServerChange, NSUbiquitousKeyValueStoreInitialSyncChange:
+			if !userData.hasSyncedWithAccount {
+				userData.hasSyncedWithAccount = true
+				save()
+			}
+		case NSUbiquitousKeyValueStoreQuotaViolationChange:
+			cloudStore?.suspendWriting()
+		case NSUbiquitousKeyValueStoreAccountChange:
+			// The store now holds another account's records, or none. What
+			// is on this device stays; records from before the change are
+			// not sent to the new account. See Technotes/Topics.md, Sync.
+			Self.logger.info("TopicStore: the iCloud account changed")
+			userData.accountDidChange(now: Date())
+			save()
+		default:
+			break
+		}
+		mergeFromCloud(publishes: true)
+	}
+
+	/// Merges the store's records into this device's, saves and shows any
+	/// change, then writes to the store what it lacks.
+	func mergeFromCloud(publishes: Bool) {
+		guard let cloudStore else {
+			return
+		}
+		let merged = userData.state.merged(with: cloudStore.remoteState()).pruned(now: Date())
+		if merged != userData.state {
+			userData.state = merged
+			save()
+			applyUserData(publishes: publishes)
+		}
+		cloudStore.push(userData.pushableState)
 	}
 
 	/// Works out every story's topics again off the main actor, reusing the

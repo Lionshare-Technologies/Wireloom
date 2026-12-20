@@ -418,6 +418,9 @@ struct SidebarItemNode: Hashable, Sendable {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineFeedIconsDisplayDidChange(_:)), name: .timelineFeedIconsDisplayDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSidebarSmartFeedsVisibilityDidChange(_:)), name: .sidebarSmartFeedsVisibilityDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesListFilterDidChange(_:)), name: .StoriesListFilterDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleTopicsDidChange(_:)), name: .TopicsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleTopicsDidChange(_:)), name: .StoryTopicsDidChange, object: nil)
 
 		NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
 			Task { @MainActor in

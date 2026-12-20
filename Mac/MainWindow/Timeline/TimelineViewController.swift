@@ -399,6 +399,10 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineFeedNameAndDateAboveTitleDidChange(_:)), name: .timelineFeedNameAndDateAboveTitleDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleTimelineFadeReadArticlesDidChange(_:)), name: .timelineFadeReadArticlesDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
+			// Wireloom: the story lists' filter and the stories' topics change what Stories and Coverage Gaps list.
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .StoriesListFilterDidChange, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .TopicsDidChange, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .StoryTopicsDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleMarkReadBehaviorDidChange(_:)), name: .markReadBehaviorDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 			if let scrollView = tableView.enclosingScrollView {

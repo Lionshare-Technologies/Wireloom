@@ -27,6 +27,8 @@ import StoryKit
 
 	private static let fetchChunkSize = 500
 
+	/// Every story the feed has, whatever the list filter: what the unread
+	/// count counts.
 	var stories: [Story] {
 		switch self {
 		case .stories:
@@ -36,10 +38,31 @@ import StoryKit
 		}
 	}
 
+	/// The list filter's Today and Followed Topics options for this feed
+	/// (Technotes/Topics.md). Unread is the feed's hide-read state instead.
+	var listFilter: StoryListFilter {
+		switch self {
+		case .stories:
+			StorySettings.storiesListFilter
+		case .coverageGaps:
+			StorySettings.coverageGapsListFilter
+		}
+	}
+
+	/// The stories the list shows: `stories` that pass the list filter.
+	var listedStories: [Story] {
+		let filter = listFilter
+		guard !filter.isEmpty else {
+			return stories
+		}
+		let topicStore = TopicStore.shared
+		return filter.filteredStories(stories, topicIDsByStoryID: topicStore.storyTopicIDsByStoryID, followedTopicIDs: topicStore.followedTopicIDs, now: Date(), calendar: .current)
+	}
+
 	/// The article that stands for each story: its most recent article in an
 	/// active account, so the date a row shows is the date it is sorted by.
 	/// Article IDs by account ID.
-	func leadArticleIDsByAccountID() -> [String: Set<String>] {
+	func leadArticleIDsByAccountID(of stories: [Story]) -> [String: Set<String>] {
 		let activeAccountIDs = Set(AccountManager.shared.activeAccounts.map { $0.accountID })
 		var articleIDsByAccountID = [String: Set<String>]()
 		for story in stories {
@@ -51,17 +74,18 @@ import StoryKit
 		return articleIDsByAccountID
 	}
 
-	/// Every lead article ID, for callers that fetch from all accounts at once.
+	/// Every listed lead article ID, for callers that fetch from all accounts at once.
 	var fetchType: FetchType {
 		var allArticleIDs = Set<String>()
-		for articleIDs in leadArticleIDsByAccountID().values {
+		for articleIDs in leadArticleIDsByAccountID(of: listedStories).values {
 			allArticleIDs.formUnion(articleIDs)
 		}
 		return .articleIDs(allArticleIDs)
 	}
 
+	/// The list's articles: one per listed story.
 	func fetchArticles() -> Set<Article> {
-		let articleIDsByAccountID = leadArticleIDsByAccountID()
+		let articleIDsByAccountID = leadArticleIDsByAccountID(of: listedStories)
 		var articles = Set<Article>()
 		for account in AccountManager.shared.activeAccounts {
 			guard let articleIDs = articleIDsByAccountID[account.accountID] else {
@@ -76,7 +100,7 @@ import StoryKit
 	}
 
 	func fetchArticlesAsync() async -> Set<Article> {
-		let articleIDsByAccountID = leadArticleIDsByAccountID()
+		let articleIDsByAccountID = leadArticleIDsByAccountID(of: listedStories)
 		var articles = Set<Article>()
 		for account in AccountManager.shared.activeAccounts {
 			let accountArticles = await Self.fetchArticlesAsync(articleIDsByAccountID[account.accountID], in: account)
@@ -85,8 +109,9 @@ import StoryKit
 		return articles
 	}
 
+	/// Counts every unread story, listed or not: the badge ignores the list filter.
 	func fetchUnreadCount(account: Account) async -> Int {
-		let articleIDs = leadArticleIDsByAccountID()[account.accountID]
+		let articleIDs = leadArticleIDsByAccountID(of: stories)[account.accountID]
 		let articles = await Self.fetchArticlesAsync(articleIDs, in: account)
 		return articles.unreadArticles().count
 	}

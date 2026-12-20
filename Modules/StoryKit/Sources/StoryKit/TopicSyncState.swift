@@ -116,7 +116,7 @@ public struct TopicSyncState: Sendable, Hashable {
 		return max(current, afterPrevious > previous ? afterPrevious : previous.nextUp)
 	}
 
-	/// "user." and up to 50 more characters, so the key-value store key fits.
+	/// "user." and more, at most 50 bytes in all, so the key-value store key fits.
 	public static func isValidCustomTopicID(_ id: String) -> Bool {
 		id.hasPrefix(Topic.customIDPrefix) && id.utf8.count > Topic.customIDPrefix.utf8.count && TopicKeyValueFormat.key(forCustomTopicID: id) != nil
 	}

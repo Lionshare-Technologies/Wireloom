@@ -118,7 +118,7 @@ The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`,
 
 All values are UTF-8 JSON as `Data`. One key per custom topic keeps each write small, and two devices editing different topics never write the same key. The follows are small (about 70 bytes a topic), so they share one key.
 
-Limits are 1 MB in all, 1 MB a value, 1,024 keys and 64-byte keys. A custom topic ID is at most 55 characters with its prefix (`user.` and a UUID is 41). A custom topic with 100 keywords of 12 characters is about 1.7 KB, so 400 of them, all followed, take about 700 KB and 401 keys (tested). Before writing, `TopicKeyValueFormat.plan` checks the limits (with a little kept back) and leaves out writes that would break them: the follows first, then custom topics newest first. If iCloud still reports the quota exceeded (`NSUbiquitousKeyValueStoreQuotaViolationChange`), nothing more is written until the next launch; everything stays on the device and is logged.
+Limits are 1 MB in all, 1 MB a value, 1,024 keys and 64-byte keys. A custom topic ID may be at most 50 bytes, so its key fits (`user.` and a UUID is 41). A custom topic with 100 keywords of about 14 characters is about 1.7 KB, so 400 of them, all followed, take about 700 KB and 401 keys (tested). Before writing, `TopicKeyValueFormat.plan` checks the limits (with a little kept back) and leaves out writes that would break them: the follows first, then custom topics newest first. If iCloud still reports the quota exceeded (`NSUbiquitousKeyValueStoreQuotaViolationChange`), nothing more is written until the next launch; everything stays on the device and is logged.
 
 ### Records
 

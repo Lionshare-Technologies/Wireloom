@@ -2,15 +2,15 @@
 //  StoryIntroduction.swift
 //  Wireloom
 //
-//  The introduction shown at launch: four pages, in this order (design 6):
-//  Welcome (what stories, coverage gaps and feeds are), AI Summaries (see
-//  `StorySummaryIntroduction`), iCloud (see `CloudIntroductionModel`) and
-//  Choose Your Sources (the source picker). A fifth, Follow Topics, is
-//  planned and left out for now (`includesTopicsPage`). Each page has its
+//  The introduction shown at launch: its pages, in this order: Welcome (what
+//  stories, coverage gaps and feeds are), AI Summaries (see
+//  `StorySummaryIntroduction`), iCloud (see `CloudIntroductionModel`),
+//  Choose Your Sources (the source picker) and, on iPhone and iPad only,
+//  Follow Topics (`includesTopicsPage`). Each page has its
 //  own flag, recorded when the reader leaves the page forwards through its
 //  own button, so a page is never lost by quitting, and someone who has
 //  completed some pages is shown only the others, in order, as one flow.
-//  The wording of the Welcome page and the row that shows one topic are
+//  The wording of the Welcome page and the row that shows one point are
 //  here, for both apps. Each app presents the pages its own way: sheets on
 //  the main window on Mac, a full-screen cover (iPhone) or a tall sheet
 //  that cannot be swiped away (iPad) on iOS (StoryIntroductionScreen.swift).
@@ -20,8 +20,8 @@ import SwiftUI
 
 @MainActor enum StoryIntroduction {
 
-	/// One thing the introduction explains.
-	struct Topic: Identifiable, Hashable, Sendable {
+	/// One thing the introduction explains. (Not a topic to follow: that is `StoryKit.Topic`.)
+	struct Point: Identifiable, Hashable, Sendable {
 		let id: Int
 		let symbolName: String
 		let title: String
@@ -51,25 +51,25 @@ import SwiftUI
 
 	/// What lean labels are, and that they are suggestions the user controls.
 	/// Shown by the question mark in the source picker.
-	static var leanLabelsTopic: Topic {
-		Topic(id: 3,
+	static var leanLabelsPoint: Point {
+		Point(id: 3,
 			  symbolName: "tag.fill",
 			  title: NSLocalizedString("Lean Labels", comment: "Introduction: title of the part that explains lean labels"),
 			  text: NSLocalizedString("A feed can carry a label from Left to Right. Wireloom suggests labels for some well-known outlets, but they are only suggestions. You decide: confirm, change or clear any label.", comment: "Introduction: explains lean labels"))
 	}
 
-	/// The Welcome page's three topics, in order.
-	static var topics: [Topic] {
+	/// The Welcome page's three points, in order.
+	static var points: [Point] {
 		[
-			Topic(id: 0,
+			Point(id: 0,
 				  symbolName: "square.stack.3d.up.fill",
 				  title: NSLocalizedString("Stories", comment: "Stories smart feed title"),
 				  text: NSLocalizedString("When several of your sources report the same event, Wireloom groups their articles into one story, so you can see who is covering it and how.", comment: "Introduction: explains stories")),
-			Topic(id: 1,
+			Point(id: 1,
 				  symbolName: "circle.lefthalf.filled",
 				  title: NSLocalizedString("Coverage Gaps", comment: "Coverage Gaps smart feed title"),
 				  text: NSLocalizedString("A coverage gap is a story that sources from one lean are covering and sources from another are not. Wireloom points them out, so you can see what you might be missing.", comment: "Introduction: explains coverage gaps")),
-			Topic(id: 2,
+			Point(id: 2,
 				  symbolName: "list.bullet",
 				  title: NSLocalizedString("Feeds", comment: "Introduction: title of the part that explains feeds"),
 				  text: NSLocalizedString("Feeds are the sources you follow. You choose them, and Wireloom shows how each one is doing.", comment: "Introduction: explains feeds"))
@@ -82,13 +82,13 @@ import SwiftUI
 extension StoryIntroduction {
 
 	/// One page of the introduction. `allCases` is the order they are shown in.
-	/// A new page goes at the end, with its own completed flag (see `topics`).
+	/// A new page goes at the end, with its own completed flag (see `Page.topics`).
 	enum Page: CaseIterable, Hashable, Sendable {
 		case welcome
 		case summaries
 		case cloud
 		case sources
-		/// Follow Topics: planned, left out while `includesTopicsPage` is false.
+		/// Follow Topics: left out while `includesTopicsPage` is false (on Mac).
 		case topics
 
 		/// True for pages the reader may skip without making a choice. Welcome
@@ -104,8 +104,13 @@ extension StoryIntroduction {
 	}
 
 	/// The one switch for the Follow Topics page. While false it is never
-	/// shown, at launch or in How Stories Work.
+	/// shown, at launch or in the Welcome Tour. The page is for iPhone and
+	/// iPad; the Mac's introduction does not have it.
+	#if os(iOS)
+	static let includesTopicsPage = true
+	#else
 	static let includesTopicsPage = false
+	#endif
 
 	/// The pages still to show, in order: those not in `completedPages`, the
 	/// iCloud page only when `showsCloudPage` is true, and the Topics page only
@@ -143,7 +148,7 @@ extension StoryIntroduction {
 		return pages[index + 1]
 	}
 
-	/// Every page, for Settings > How Stories Work and Debug > Show
+	/// Every page, for the Welcome Tour in Settings and Debug > Show
 	/// Introduction. The iCloud page is left out when it would not be shown.
 	static var allPages: [Page] {
 		pendingPages(completedPages: [], showsCloudPage: CloudIntroductionModel.shouldShowPage, includesTopicsPage: includesTopicsPage)
@@ -236,7 +241,7 @@ extension StoryIntroduction {
 	}
 }
 
-/// The introduction's planned Follow Topics page (`StoryIntroduction.Page.topics`).
+/// The introduction's Follow Topics page (`StoryIntroduction.Page.topics`).
 @MainActor enum TopicsIntroduction {
 
 	private static let wasShownKey = "topicsIntroductionWasShown"
@@ -252,24 +257,24 @@ extension StoryIntroduction {
 	}
 }
 
-/// One topic of the introduction: a symbol, a title and a short paragraph.
-struct StoryIntroductionTopicView: View {
+/// One point of the introduction: a symbol, a title and a short paragraph.
+struct StoryIntroductionPointView: View {
 
-	let topic: StoryIntroduction.Topic
+	let point: StoryIntroduction.Point
 
 	@ScaledMetric private var symbolWidth: CGFloat = 32.0
 
 	var body: some View {
 		HStack(alignment: .top, spacing: 12.0) {
-			Image(systemName: topic.symbolName)
+			Image(systemName: point.symbolName)
 				.font(.title2)
 				.foregroundStyle(.tint)
 				.frame(width: symbolWidth)
 				.accessibilityHidden(true)
 			VStack(alignment: .leading, spacing: 2.0) {
-				Text(verbatim: topic.title)
+				Text(verbatim: point.title)
 					.font(.headline)
-				Text(verbatim: topic.text)
+				Text(verbatim: point.text)
 					.foregroundStyle(.secondary)
 					.fixedSize(horizontal: false, vertical: true)
 			}

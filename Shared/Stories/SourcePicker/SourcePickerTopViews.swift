@@ -128,7 +128,7 @@ private struct SourcePickerHeader: View {
 private struct SourcePickerLeanExplanation: View {
 
 	var body: some View {
-		StoryIntroductionTopicView(topic: StoryIntroduction.leanLabelsTopic)
+		StoryIntroductionPointView(point: StoryIntroduction.leanLabelsPoint)
 			.padding(16.0)
 			.frame(idealWidth: 320.0, maxWidth: 360.0)
 			.presentationCompactAdaptation(.popover)

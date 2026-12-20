@@ -2,12 +2,15 @@
 //  StoryTopicsIntroductionPage.swift
 //  Wireloom
 //
-//  A placeholder for the planned Follow Topics page of the introduction
-//  (`StoryIntroduction.Page.topics`). It is never shown while
-//  `StoryIntroduction.includesTopicsPage` is false; the design pass
-//  replaces it. It has only the pinned button that goes on.
+//  The Mac's stand-in for the introduction's Follow Topics page
+//  (`StoryIntroduction.Page.topics`). The Mac's introduction does not have
+//  the page (`StoryIntroduction.includesTopicsPage` is false there), so this
+//  is never shown; it is here so the Mac's switch over the pages has
+//  something for the case. The page itself, on iPhone and iPad, is
+//  StoryIntroductionTopicsPage.swift.
 //
 
+#if os(macOS)
 import SwiftUI
 
 struct StoryTopicsIntroductionPage: View {
@@ -31,3 +34,4 @@ struct StoryTopicsIntroductionPage: View {
 		return NSLocalizedString("Done", comment: "Done")
 	}
 }
+#endif

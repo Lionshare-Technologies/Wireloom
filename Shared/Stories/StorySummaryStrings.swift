@@ -9,6 +9,9 @@
 //
 
 import Foundation
+#if os(iOS)
+import UIKit
+#endif
 import StoryKit
 import StorySummarizer
 
@@ -39,14 +42,26 @@ import StorySummarizer
 	static func subtitle(for choice: SummaryProviderChoice) -> String {
 		switch choice {
 		case .local:
-			NSLocalizedString("On this device", comment: "AI summaries: subtitle of the Local choice")
+			localSubtitle
 		case .privateCloudCompute:
 			NSLocalizedString("Apple’s larger model, on Apple’s servers", comment: "AI summaries: subtitle of the Private Cloud Compute choice")
 		case .claude:
-			NSLocalizedString("Your own Anthropic API key", comment: "AI summaries: subtitle of the Claude choice")
+			NSLocalizedString("Anthropic’s Claude, with your own API key.", comment: "AI summaries: subtitle of the Claude choice")
 		case .disabled:
-			NSLocalizedString("No summaries", comment: "AI summaries: subtitle of the Disabled choice")
+			NSLocalizedString("Turns off all AI features and removes the Summarize button.", comment: "AI summaries: subtitle of the Disabled choice")
 		}
+	}
+
+	/// The Local choice's subtitle names the device it runs on.
+	static var localSubtitle: String {
+		#if os(macOS)
+		return NSLocalizedString("Runs on this Mac. Nothing leaves the device.", comment: "AI summaries: subtitle of the Local choice on a Mac")
+		#else
+		if UIDevice.current.userInterfaceIdiom == .pad {
+			return NSLocalizedString("Runs on this iPad. Nothing leaves the device.", comment: "AI summaries: subtitle of the Local choice on an iPad")
+		}
+		return NSLocalizedString("Runs on this iPhone. Nothing leaves the device.", comment: "AI summaries: subtitle of the Local choice on an iPhone")
+		#endif
 	}
 
 	/// What a choice means: where summaries are written and what, if anything, is sent.
@@ -143,7 +158,7 @@ import StorySummarizer
 		#if os(macOS)
 		return NSLocalizedString("You can change these settings at any time in Wireloom > Settings > Stories.", comment: "Story summaries introduction on Mac: where the settings are")
 		#else
-		return NSLocalizedString("You can change these settings at any time in Settings > Stories.", comment: "Story summaries introduction on iOS: where the settings are")
+		return NSLocalizedString("You can change these settings at any time in Settings > AI Summaries.", comment: "Story summaries introduction on iOS: where the settings are")
 		#endif
 	}
 

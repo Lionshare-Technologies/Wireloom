@@ -247,7 +247,9 @@ private struct SourcePickerProgress: View {
 // MARK: - Failures
 
 /// The sources that could not be added, each with its reason, and Done.
-private struct SourcePickerFailuresSheet: View {
+/// Also shown by the introduction's Choose Your Sources page on iPhone and
+/// iPad (StoryIntroductionSourcesPage.swift).
+struct SourcePickerFailuresSheet: View {
 
 	let failures: [SourceSelectionModel.Failure]
 	let done: () -> Void

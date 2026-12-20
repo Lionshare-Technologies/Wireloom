@@ -45,7 +45,6 @@ import Testing
 	@Test func topicsPageIsLeftOutWhileSwitchedOff() {
 		let pages = StoryIntroduction.pendingPages(completedPages: [], showsCloudPage: true, includesTopicsPage: false)
 		#expect(!pages.contains(.topics))
-		#expect(!StoryIntroduction.includesTopicsPage)
 	}
 
 	@Test func topicsPageComesLastWhenSwitchedOn() {
@@ -148,12 +147,12 @@ import Testing
 
 	// MARK: - Welcome
 
-	@Test func welcomeTopics() {
-		let topics = StoryIntroduction.topics
-		#expect(topics.map(\.symbolName) == ["square.stack.3d.up.fill", "circle.lefthalf.filled", "list.bullet"])
-		#expect(topics.map(\.title) == ["Stories", "Coverage Gaps", "Feeds"])
-		#expect(Set(topics.map(\.id)).count == topics.count)
-		#expect(!topics.map(\.id).contains(StoryIntroduction.leanLabelsTopic.id))
+	@Test func welcomePoints() {
+		let points = StoryIntroduction.points
+		#expect(points.map(\.symbolName) == ["square.stack.3d.up.fill", "circle.lefthalf.filled", "list.bullet"])
+		#expect(points.map(\.title) == ["Stories", "Coverage Gaps", "Feeds"])
+		#expect(Set(points.map(\.id)).count == points.count)
+		#expect(!points.map(\.id).contains(StoryIntroduction.leanLabelsPoint.id))
 	}
 
 	// MARK: - iCloud page

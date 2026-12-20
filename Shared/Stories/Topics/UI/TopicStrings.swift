@@ -156,7 +156,7 @@ enum TopicStrings {
 	}
 
 	static var keywordsFooter: String {
-		NSLocalizedString("Words and phrases, one at a time. Capitals and accents are ignored.", comment: "Topics: under the keywords in the editor")
+		NSLocalizedString("Words and phrases, one at a time. Accents are ignored, and so are capitals unless the keyword is short and all capitals, like US.", comment: "Topics: under the keywords in the editor")
 	}
 
 	/// VoiceOver: "Remove storm surge".

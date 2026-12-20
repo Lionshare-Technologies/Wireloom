@@ -471,7 +471,8 @@ private extension StoryClusterer {
 
 	/// `w * cosine + (1 - w) * entityOverlap + rareEntityBonus * rarity`,
 	/// scaled by the time factor and, when either article is a digest, by
-	/// `digestFactor`. Exactly 0 when the two share no term and no entity.
+	/// `digestFactor`. When neither vector is dense, exactly 0 for two
+	/// articles that share no term and no entity (see `CandidateIndex`).
 	func similarity(_ lhs: StoryMember, _ rhs: StoryMember, vectors: [ArticleKey: TextVector]) -> Double {
 		var cosine = 0.0
 		if let lhsVector = vectors[lhs.id], let rhsVector = vectors[rhs.id] {

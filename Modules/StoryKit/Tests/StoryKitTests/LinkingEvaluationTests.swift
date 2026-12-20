@@ -12,7 +12,7 @@ import StoryKit
 /// story and wrongly split event, for diagnosing the engine.
 @Suite struct LinkingEvaluationTests {
 
-	static let sets = ["headlines", "headlines-tuning"]
+	static let sets = ["headlines", "headlines-tuning", "headlines-holdout"]
 
 	/// Many outlets write headlines in Title Case. Clustering should not
 	/// depend much on it.

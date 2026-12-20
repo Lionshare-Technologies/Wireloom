@@ -10,12 +10,30 @@ import StoryKit
 /// Clusters the headline fixtures (Resources/headlines.json, see the README
 /// there) and checks pairwise precision and recall against their event labels.
 ///
-/// The asserted bounds are deliberately loose. The measured values are
-/// printed so thresholds can be tuned from real runs.
+/// The asserted bounds sit a little below the measured values (see
+/// `Technotes/StoryLinking.md`), so a change that makes linking worse fails.
+/// The measured values are printed.
 @Suite struct FixtureClusteringTests {
 
-	static let minimumPrecision = 0.80
-	static let minimumRecall = 0.65
+	static let minimumPrecision = 0.90
+	static let minimumRecall = 0.90
+
+	/// The larger sets: hard cases written for tuning, and a held-out set
+	/// that was not looked at while tuning. Measured in one batch and in
+	/// 6-hour batches; bounds are about 0.03 below the lower of the two.
+	@Test(arguments: [
+		("headlines-tuning", 0.64, 0.52),
+		("headlines-holdout", 0.63, 0.43)
+	])
+	func largerSetsMeetPrecisionAndRecallBounds(name: String, minimumPrecision: Double, minimumRecall: Double) throws {
+		let fixtures = try HeadlineFixtures.load(name)
+		for batchHours in [nil, 6.0] as [Double?] {
+			let clusterer = FixtureClustering.clusterer(fixtures.members, batchHours: batchHours)
+			let score = PairwiseScore(stories: clusterer.stories, eventsByArticleID: fixtures.eventsByArticleID)
+			#expect(score.precision >= minimumPrecision, "\(name), batches \(batchHours ?? 0)")
+			#expect(score.recall >= minimumRecall, "\(name), batches \(batchHours ?? 0)")
+		}
+	}
 
 	@Test func singleBatchMeetsPrecisionAndRecallBounds() throws {
 		let fixtures = try HeadlineFixtures.load()

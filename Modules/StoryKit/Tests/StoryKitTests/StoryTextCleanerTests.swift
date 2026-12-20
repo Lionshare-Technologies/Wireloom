@@ -9,6 +9,15 @@ import Testing
 
 @Suite struct StoryTextCleanerTests {
 
+	@Test func everyPatternCompiles() {
+		#expect(StoryTextCleaner.patternsAreValid)
+	}
+
+	@Test func newsAboutSubscriptionsIsNotBoilerplate() {
+		let lead = "Streaming service subscribers fell for a second quarter. Thousands sign up for the draft lottery."
+		#expect(StoryTextCleaner.cleanedLeadText(lead) == lead)
+	}
+
 	@Test func titleLabelsAreRemoved() {
 		#expect(StoryTextCleaner.cleanedTitle("Live updates: Quake hits Peru") == "Quake hits Peru")
 		#expect(StoryTextCleaner.cleanedTitle("Opinion | The bank was right") == "The bank was right")

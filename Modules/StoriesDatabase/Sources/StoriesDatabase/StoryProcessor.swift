@@ -205,7 +205,7 @@ private extension StoryProcessor {
 		// they came from a different embedder.
 		var computedFeatures = [ArticleKey: MemberFeatures]()
 		for story in clusterer.stories {
-			for member in story.members where storedFeatures[member.id]?.embedderIdentifier != embedder.identifier {
+			for member in story.members where storedFeatures[member.id]?.embedderIdentifier != clusterer.featuresIdentifier {
 				if let features = clusterer.features(for: member.id) {
 					computedFeatures[member.id] = features
 				}

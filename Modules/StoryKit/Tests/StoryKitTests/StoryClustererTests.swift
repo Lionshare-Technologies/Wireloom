@@ -130,7 +130,8 @@ import StoryKit
 	// MARK: - Merging
 
 	@Test func mergePassCombinesConvergedStories() {
-		let configuration = ClusteringConfiguration(joinThreshold: 0.99, mergeThreshold: 0.3)
+		// A join threshold no similarity reaches, so only the merge pass combines.
+		let configuration = ClusteringConfiguration(joinThreshold: 2, mergeThreshold: 0.3)
 		var clusterer = StoryClusterer(configuration: configuration)
 		clusterer.add([volcanoA, volcanoB, bank])
 		#expect(articleIDsByStory(clusterer.stories) == [["a"], ["c"], ["b"]])
@@ -233,7 +234,8 @@ import StoryKit
 		let clusterer = StoryClusterer(restoring: [first, second], features: [key("a"): stale])
 		#expect(articleIDsByStory(clusterer.stories) == [["a"], ["b"]])
 		let features = try #require(clusterer.features(for: key("a")))
-		#expect(features.embedderIdentifier == "tfidf-1")
+		#expect(features.embedderIdentifier == clusterer.featuresIdentifier)
+		#expect(clusterer.featuresIdentifier.hasPrefix(TFIDFEmbedder().identifier))
 		#expect(!features.entities.contains("stale"))
 	}
 
@@ -284,6 +286,6 @@ import StoryKit
 			makeMember("b1", feed: "feed-3", title: "Bank holds rates", hours: 2)
 		])
 		#expect(articleIDsByStory(clusterer.stories) == [["v1", "v2"], ["b1"]])
-		#expect(clusterer.features(for: key("v1"))?.embedderIdentifier == "keyword-test")
+		#expect(clusterer.features(for: key("v1"))?.embedderIdentifier == "keyword-test/\(StoryClusterer.featuresVersion)")
 	}
 }

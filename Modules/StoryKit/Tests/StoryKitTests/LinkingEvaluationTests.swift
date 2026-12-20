@@ -12,7 +12,7 @@ import StoryKit
 /// story and wrongly split event, for diagnosing the engine.
 @Suite struct LinkingEvaluationTests {
 
-	static let sets = ["headlines"]
+	static let sets = ["headlines", "headlines-tuning"]
 
 	@Test func printScores() throws {
 		let detail = ProcessInfo.processInfo.environment["STORYKIT_EVAL_DETAIL"] ?? ""
@@ -23,7 +23,8 @@ import StoryKit
 				let score = PairwiseScore(stories: clusterer.stories, eventsByArticleID: fixtures.eventsByArticleID)
 				let batches = batchHours.map { "\($0)-hour batches" } ?? "single batch"
 				print("EVAL \(name) \(batches): precision \(Self.rounded(score.precision)) recall \(Self.rounded(score.recall)), \(clusterer.stories.count) stories from \(fixtures.members.count) articles")
-				if batchHours == nil && (detail == name || detail == "all") {
+				let detailBatches = ProcessInfo.processInfo.environment["STORYKIT_EVAL_DETAIL_BATCHES"] != nil
+				if (batchHours != nil) == detailBatches && (detail == name || detail == "all") {
 					Self.printDetail(clusterer: clusterer, fixtures: fixtures)
 				}
 			}

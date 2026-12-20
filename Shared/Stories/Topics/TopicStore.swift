@@ -16,7 +16,6 @@ import RSCore
 import Articles
 import StoryKit
 import StoriesDatabase
-import Account
 
 extension Notification.Name {
 	/// Posted on the main actor when topic definitions or the followed set change.
@@ -122,8 +121,6 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		isStarted = true
 		NotificationCenter.default.addObserver(self, selector: #selector(storiesDidChange(_:)), name: .StoriesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(calendarDayDidChange(_:)), name: .NSCalendarDayChanged, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidAddAccount, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidDeleteAccount, object: nil)
 		updateCloudSync()
 		scheduleRefresh()
 	}
@@ -260,11 +257,6 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 			return
 		}
 		scheduleRefresh()
-	}
-
-	/// Sync starts when the iCloud account is added and stops when it is deleted.
-	@objc func accountsDidChange(_ note: Notification) {
-		updateCloudSync()
 	}
 
 	// Posted on a background thread.
@@ -422,10 +414,11 @@ private extension TopicStore {
 
 	// MARK: - iCloud
 
-	/// Topics sync only while the app has an iCloud account. Without one,
-	/// the key-value store is neither read nor written, and nothing listens to it.
+	/// Topics sync whenever the device is signed in to iCloud, whichever
+	/// accounts Wireloom has (On My iPhone, iCloud or a sync service).
+	/// Signed out, the key-value store holds nothing and sends nothing.
 	var shouldSync: Bool {
-		!Platform.isRunningUnitTests && AccountManager.shared.hasiCloudAccount
+		!Platform.isRunningUnitTests
 	}
 
 	/// Starts or stops sync to match `shouldSync`. Starting merges what

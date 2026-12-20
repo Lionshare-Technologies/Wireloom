@@ -14,6 +14,20 @@ import StoryKit
 
 	static let sets = ["headlines", "headlines-tuning"]
 
+	/// Many outlets write headlines in Title Case. Clustering should not
+	/// depend much on it.
+	@Test func titleCaseHeadlinesClusterAboutAsWell() throws {
+		let fixtures = try HeadlineFixtures.load("headlines-tuning")
+		let titleCased = fixtures.members.map { member in
+			StoryMember(accountID: member.accountID, articleID: member.articleID, feedID: member.feedID, title: Self.titleCased(member.title), leadText: member.leadText, language: member.language, date: member.date)
+		}
+		let original = PairwiseScore(stories: FixtureClustering.clusterer(fixtures.members, batchHours: nil).stories, eventsByArticleID: fixtures.eventsByArticleID)
+		let changed = PairwiseScore(stories: FixtureClustering.clusterer(titleCased, batchHours: nil).stories, eventsByArticleID: fixtures.eventsByArticleID)
+		print("EVAL headlines-tuning in Title Case: precision \(Self.rounded(changed.precision)) recall \(Self.rounded(changed.recall))")
+		#expect(changed.precision >= original.precision - 0.05)
+		#expect(changed.recall >= original.recall - 0.05)
+	}
+
 	@Test func printScores() throws {
 		let detail = ProcessInfo.processInfo.environment["STORYKIT_EVAL_DETAIL"] ?? ""
 		for name in Self.sets {
@@ -33,6 +47,22 @@ import StoryKit
 }
 
 private extension LinkingEvaluationTests {
+
+	/// "Wildfire near Santa Rosa forces thousands to evacuate" becomes
+	/// "Wildfire Near Santa Rosa Forces Thousands to Evacuate".
+	static func titleCased(_ title: String) -> String {
+		let smallWords: Set<String> = ["a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "for", "by", "as"]
+		var words = [String]()
+		for (index, word) in title.split(separator: " ", omittingEmptySubsequences: false).enumerated() {
+			let text = String(word)
+			if index > 0 && smallWords.contains(text.lowercased()) {
+				words.append(text)
+			} else {
+				words.append(text.prefix(1).uppercased() + text.dropFirst())
+			}
+		}
+		return words.joined(separator: " ")
+	}
 
 	static func rounded(_ value: Double) -> String {
 		String(Double(Int((value * 1000).rounded())) / 1000)

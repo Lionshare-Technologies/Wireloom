@@ -400,7 +400,9 @@ private extension StoryClusterer {
 		let title = StoryTextCleaner.cleanedTitle(member.title)
 		let leadText = StoryTextCleaner.cleanedLeadText(member.leadText)
 		let vector = embedder.vector(title: title, leadText: leadText, language: member.language)
-		let entities = entityExtractor.entities(title: title, leadText: leadText, language: member.language)
+		var entities = entityExtractor.entities(title: title, leadText: leadText, language: member.language)
+		entities.formUnion(StoryNames.acronymsAndInitials(in: title))
+		entities.formUnion(StoryNames.acronymsAndInitials(in: leadText))
 		return MemberFeatures(embedderIdentifier: featuresIdentifier, vector: vector, entities: Array(entities))
 	}
 

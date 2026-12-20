@@ -52,7 +52,7 @@ public struct ClusteringConfiguration: Sendable, Hashable {
 	/// mentions several events in passing.
 	public var digestFactor: Double
 
-	public init(window: TimeInterval = 72 * 60 * 60, joinThreshold: Double = 0.21, mergeThreshold: Double = 0.12, embeddingWeight: Double = 0.9, minimumAverageJoinSimilarity: Double = 0.08, rareEntityBonus: Double = 0.05, timeDecayStart: TimeInterval = 12 * 60 * 60, timeDecayEnd: TimeInterval = 72 * 60 * 60, similarityFactorAfterDecay: Double = 0.3, digestFactor: Double = 0.5) {
+	public init(window: TimeInterval = 72 * 60 * 60, joinThreshold: Double = 0.21, mergeThreshold: Double = 0.12, embeddingWeight: Double = 0.9, minimumAverageJoinSimilarity: Double = 0.08, rareEntityBonus: Double = 0.05, timeDecayStart: TimeInterval = 12 * 60 * 60, timeDecayEnd: TimeInterval = 72 * 60 * 60, similarityFactorAfterDecay: Double = 0.3, digestFactor: Double = 0.35) {
 		self.window = window
 		self.joinThreshold = joinThreshold
 		self.mergeThreshold = mergeThreshold

@@ -13,10 +13,10 @@ import Foundation
 /// Without it, two unrelated articles from outlets with the same habits
 /// share words such as "subscribe", "newsletter" or "staff writer", and
 /// names such as the outlet's own.
-public enum StoryTextCleaner {
+enum StoryTextCleaner {
 
 	/// The title without a leading format label.
-	public static func cleanedTitle(_ title: String) -> String {
+	static func cleanedTitle(_ title: String) -> String {
 		var text = title.trimmingCharacters(in: .whitespacesAndNewlines)
 		if let range = text.range(of: titleLabelPattern, options: [.regularExpression, .caseInsensitive, .anchored]) {
 			let remainder = text[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -32,7 +32,7 @@ public enum StoryTextCleaner {
 	/// "Morning briefing: …", "What we're watching today", "Live updates:
 	/// Monday's top stories" or "The Ledger Morning: Tuesday". A live blog
 	/// about one event ("Live updates: Quake hits Peru") is not a digest.
-	public static func isDigestTitle(_ title: String) -> Bool {
+	static func isDigestTitle(_ title: String) -> Bool {
 		var text = title.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{2019}", with: "'")
 		if let range = text.range(of: liveLabelPattern, options: [.regularExpression, .caseInsensitive, .anchored]) {
 			text = String(text[range.upperBound...])
@@ -41,7 +41,7 @@ public enum StoryTextCleaner {
 	}
 
 	/// The lead without bylines, datelines and boilerplate sentences.
-	public static func cleanedLeadText(_ leadText: String) -> String {
+	static func cleanedLeadText(_ leadText: String) -> String {
 		var text = leadText.trimmingCharacters(in: .whitespacesAndNewlines)
 		guard !text.isEmpty else {
 			return text

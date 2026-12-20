@@ -165,10 +165,10 @@ private extension ArticleTopicsSection {
 		let contentHTML = chip.isFollowed ? checkGlyph + nameHTML : nameHTML
 		let label = chip.isFollowed ? TopicStrings.followedChipAccessibilityLabel(chip.name) : chip.name
 		// A topic whose link cannot be written is shown, and is not a link.
-		guard let link = link(topicID: chip.topicID) else {
+		guard let chipLink = link(topicID: chip.topicID) else {
 			return "<li><span class=\"wl-topic \(stateClass)\" aria-label=\"\(label.escapingSpecialXMLCharacters)\">\(contentHTML)</span></li>"
 		}
-		return "<li><a class=\"wl-topic \(stateClass)\" href=\"\(link.escapingSpecialXMLCharacters)\" aria-label=\"\(label.escapingSpecialXMLCharacters)\">\(contentHTML)</a></li>"
+		return "<li><a class=\"wl-topic \(stateClass)\" href=\"\(chipLink.escapingSpecialXMLCharacters)\" aria-label=\"\(label.escapingSpecialXMLCharacters)\">\(contentHTML)</a></li>"
 	}
 
 	/// A check, before a followed topic's name.

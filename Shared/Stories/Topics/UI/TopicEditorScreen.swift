@@ -139,7 +139,7 @@ struct TopicEditorScreen: View {
 		}
 		.onChange(of: pendingKeyword) { _, newValue in
 			// Return in the field, and pasted lists.
-			if newValue.contains(where: Self.isKeywordSeparator) {
+			if newValue.contains(where: { Self.isKeywordSeparator($0) }) {
 				commitPendingKeyword()
 			}
 		}
@@ -250,13 +250,13 @@ private extension TopicEditorScreen {
 
 private extension TopicEditorScreen {
 
-	static func isKeywordSeparator(_ character: Character) -> Bool {
+	nonisolated static func isKeywordSeparator(_ character: Character) -> Bool {
 		character == "," || character.isNewline
 	}
 
 	/// The keywords in `text`: split on commas and line breaks, trimmed, without empty ones.
-	static func keywordPieces(of text: String) -> [String] {
-		text.split(whereSeparator: isKeywordSeparator)
+	nonisolated static func keywordPieces(of text: String) -> [String] {
+		text.split(whereSeparator: { isKeywordSeparator($0) })
 			.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
 			.filter { !$0.isEmpty }
 	}

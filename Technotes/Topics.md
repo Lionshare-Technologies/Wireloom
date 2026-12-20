@@ -146,6 +146,42 @@ Mark All as Read marks what is listed: `StoryReadMarking.articlesForMarkingListR
 
 The timelines refetch on `StoriesListFilterDidChange`, and, while Followed Topics is on, on `TopicsDidChange` and `StoryTopicsDidChange`, through the same path as `StoriesDidChange`. On iOS the controls use `SceneCoordinator.storyListFilter`, `setStoryListFilter(_:isOn:)` and `supportsStoryListFilter`, which route Unread to the hide-read toggle and the others to `StorySettings`. The Mac honours the settings but has no controls yet.
 
+## Screens
+
+The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without a compiler; not built or run. iPhone and iPad only: the SwiftUI files are inside `#if os(iOS)`, so the Mac target compiles them to nothing. The Mac renders the Topics block on an article, and a tap on a chip there does nothing yet.
+
+| What | Where |
+|---|---|
+| Every string | `Shared/Stories/Topics/UI/TopicStrings.swift` |
+| The Topics screen, the row, `TopicEditorRequest`, the story opener | `Shared/Stories/Topics/UI/TopicsScreen.swift` |
+| A Wireloom topic (read-only) | `Shared/Stories/Topics/UI/TopicDetailScreen.swift` |
+| The editor, new and existing | `Shared/Stories/Topics/UI/TopicEditorScreen.swift` |
+| The wrapping layout and the keyword chip | `Shared/Stories/Topics/UI/TopicChipViews.swift` |
+| Stories Now, a story's headline | `Shared/Stories/Topics/TopicStore+Screens.swift` |
+| The sheet: `showTopics()`, `showTopics(topicID:)` | `iOS/Stories/SceneCoordinator+Topics.swift` |
+| The Topics block on an article | `Shared/Stories/Topics/ArticleTopicsSection.swift` |
+
+**The Topics screen.** `TopicsScreen(initialTopicID:showsDoneButton:)` makes no navigation stack: Settings pushes it, and `SceneCoordinator.showTopics(topicID:)` wraps it in one and presents it as a sheet through the coordinator's one presenting path (the coordinator of the tab on screen; over the article cover when that is up; a tall sheet on iPad, as Settings is). A Wireloom topic is pushed (`navigationDestination(item:)`); one of the reader's opens in the editor, a sheet with its own stack. `initialTopicID` does the same once, when the screen appears.
+
+- The counts in the rows come from `matchCount(for:)`, which is not observable; the row reads `assignmentRevision` so that it follows.
+- Deleting asks first in an alert, from the swipe action and from the editor.
+- Search matches names, ignoring case and accents. New Topic is hidden while searching.
+
+**The editor.** It edits a draft and saves nothing until Save. Save is enabled when `TopicStore.validate` passes and the draft differs from the one the editor opened with; a duplicate of a Wireloom topic can be saved as it is. Follow, for an existing topic, is part of the draft. While the draft has changed, Cancel asks before discarding and the sheet cannot be swiped away.
+
+- The add field is a growing text field, so Return arrives as a line break. A comma or a line break in the field adds what is typed: the text is split on both, trimmed, and added without repeats (ignoring case and accents) up to `maximumKeywordsPerTopic`. The keyboard stays up because nothing was submitted. The field goes away at the maximum.
+- Text still in the add field counts as keywords for validation, the match count and Save.
+- The picker offers 1 to 3, never more than the number of keywords. A stored minimum above 3 is shown, and saved, as 3 once the topic is edited.
+- The match count is `previewMatchCount` in a `task(id:)` keyed on the keywords and the minimum: each change cancels the last count and waits 300 ms before counting.
+- Messages are `TopicValidationError.errorDescription`, under the name or under the keywords. A repeated name shows at once; an empty name or no keywords only after that field was edited.
+
+**Stories Now** lists up to five current multi-source stories with the topic, newest first (`TopicStore.currentStories(for:limit:)`). The rows are buttons only where the environment has a `topicStoryOpener`. The sheet sets one: it closes the sheet and opens the story's lead article in the Stories tab through `handleTopStoriesWidgetLink`, exactly as a story in the Top Stories widget opens. So it has that path's limits: if the Stories list's filter hides the story, the list is shown and no article opens. Pushed from Settings there is no opener, and the rows are plain text.
+
+**On an article.** `ArticleTopicsSection` builds a `<section id="wireloomTopics">` of chips from `TopicStore.topics(for: article)`. `ArticleRenderer` adds it, and its CSS, just before the Coverage section wherever it adds that (`includesCoverage`), whether or not the article has a Coverage section. A chip is a link with the Coverage section's scheme, `wireloom-coverage://topic?id=<topic ID>`, so the web views' existing interception catches it: on iOS `WebViewController.showArticleForCoverageLink` calls `coordinator.showTopics(topicID:)`; on the Mac the link is swallowed. Topic names are HTML-escaped and IDs percent-encoded.
+
+- In place updates: `updateCoverageInPage` on both platforms runs `ArticleTopicsSection.updateScript` after the Coverage section's. It replaces, removes or adds the block by its signature; a new block goes just before the Coverage section, or at the end when there is none. The web views also run it on `TopicsDidChange` and `StoryTopicsDidChange`.
+- Colours: greys are mixed from the theme's text colour, as in the Coverage section. A followed chip is filled with the theme's `--primary-accent-color`, or with its link colour when the theme has no such variable, and its text is white.
+
 ## Not done
 
 - Screens: following topics, managing custom topics, the filter's controls, showing a story's topics.

@@ -242,6 +242,7 @@ private extension ArticleRenderer {
 		var css = try! MacroProcessor.renderedText(withTemplate: styleString(), substitutions: styleSubstitutions())
 		css += Self.galleryCSS // Wireloom
 		if includesCoverage {
+			css += ArticleTopicsSection.css
 			css += ArticleCoverageSection.css
 		}
 		guard extractedArticle == nil, let feedSpecificCSS = ArticleRenderingSpecialCases.feedSpecificCSS(feedURL: article?.feed?.url) else {
@@ -334,8 +335,10 @@ private extension ArticleRenderer {
 			primaryMediaHTML = Self.routingThumbnailImages(primaryMediaHTML, thumbnailURL: thumbnailURL, baseURL: baseURL)
 		}
 		d[Self.primaryMediaKey] = primaryMediaHTML
-		// Wireloom: the Coverage section goes last, after the enclosures.
+		// Wireloom: the Topics block and then the Coverage section go last, after the enclosures.
+		// An article with topics has the Topics block whether or not it has a Coverage section.
 		if includesCoverage {
+			enclosures += ArticleTopicsSection.html(for: article)
 			enclosures += ArticleCoverageSection.html(for: article, isShownFromCoverageGaps: isShownFromCoverageGaps)
 		}
 		if template().contains(Self.enclosuresMacro) {

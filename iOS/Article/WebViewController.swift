@@ -93,6 +93,8 @@ final class WebViewController: UIViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoriesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StorySummaryDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .TopicsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesDidChange(_:)), name: .StoryTopicsDidChange, object: nil)
 
 		loadWebView()
 	}
@@ -166,6 +168,10 @@ final class WebViewController: UIViewController {
 		}
 		if let coverageScript = ArticleCoverageSection.updateScript(for: article, isShownFromCoverageGaps: isShownFromCoverageGaps) {
 			pageWebView.evaluateJavaScript(coverageScript)
+		}
+		// The Topics block, just above it. After the Coverage section, which a new block is placed before.
+		if let topicsScript = ArticleTopicsSection.updateScript(for: article) {
+			pageWebView.evaluateJavaScript(topicsScript)
 		}
 	}
 

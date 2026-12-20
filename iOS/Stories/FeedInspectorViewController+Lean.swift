@@ -18,7 +18,7 @@
 //     version of UIKit really implements in UITableViewController. If one
 //     of them is not overridden, the Lean row is left out, so the table has
 //     only the storyboard's rows and nothing can go wrong. The label can
-//     still be set in Settings > Stories > Feed Lean Labels.
+//     still be set in Settings > Feed Lean Labels.
 //
 
 import UIKit

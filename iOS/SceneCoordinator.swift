@@ -553,14 +553,14 @@ struct SidebarItemNode: Hashable, Sendable {
 		articleViewController?.summarize(scope)
 	}
 
-	/// Opens Settings on the Stories screen.
-	func showStoriesSettings() {
+	/// Opens Settings on one of its screens: AI Summaries from the AI Summary panel, Coverage Gaps from the Coverage Gap panel.
+	func showStoriesSettings(_ initialScreen: SettingsView.InitialScreen = .aiSummaries) {
 		// Wireloom: the coordinator of the tab on screen presents it.
 		if let router, router.presentingCoordinator !== self {
-			router.presentingCoordinator.showStoriesSettings()
+			router.presentingCoordinator.showStoriesSettings(initialScreen)
 			return
 		}
-		presentSettings(opensStories: true)
+		presentSettings(initialScreen: initialScreen)
 	}
 
 	// MARK: Coverage Gaps (Wireloom)
@@ -1963,7 +1963,7 @@ struct SidebarItemNode: Hashable, Sendable {
 			router.presentingCoordinator.showSettings()
 			return
 		}
-		presentSettings(opensStories: false)
+		presentSettings(initialScreen: nil)
 	}
 
 	func showCurrentActivity() {
@@ -2440,9 +2440,9 @@ extension SceneCoordinator {
 	}
 
 	/// Settings, with its Done button, as a sheet. What Settings hands off to is presented from the same presenter.
-	private func presentSettings(opensStories: Bool) {
+	private func presentSettings(initialScreen: SettingsView.InitialScreen?) {
 		withFrontmostController { [weak self] presenter in
-			let settingsView = SettingsView(presentingParentController: presenter, coordinator: self, opensStories: opensStories)
+			let settingsView = SettingsView(presentingParentController: presenter, coordinator: self, initialScreen: initialScreen)
 			// A tall sheet on iPad, for Settings and the long lists it opens (Feed Lean Labels).
 			let hostingController = TallSheet.hostingController(rootView: settingsView, presenter: presenter, phoneContentSize: nil)
 			presenter.present(hostingController, animated: true)

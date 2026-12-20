@@ -158,7 +158,7 @@ import StorySummarizer
 		#if os(macOS)
 		return NSLocalizedString("You can change these settings at any time in Wireloom > Settings > Stories.", comment: "Story summaries introduction on Mac: where the settings are")
 		#else
-		return NSLocalizedString("You can change these settings at any time in Settings > AI Summaries.", comment: "Story summaries introduction on iOS: where the settings are")
+		return NSLocalizedString("You can change these settings at any time in Settings › AI Summaries.", comment: "Story summaries introduction on iOS: where the settings are")
 		#endif
 	}
 
@@ -326,7 +326,11 @@ import StorySummarizer
 	}
 
 	static var storiesSettingsTitle: String {
-		NSLocalizedString("Stories Settings…", comment: "AI Summary panel’s More menu: opens the Stories settings")
+		#if os(macOS)
+		return NSLocalizedString("Stories Settings…", comment: "AI Summary panel’s More menu: opens the Stories settings")
+		#else
+		return NSLocalizedString("AI Summaries Settings…", comment: "AI Summary panel’s More menu on iOS: opens the AI Summaries settings")
+		#endif
 	}
 
 	/// The header's menu button.
@@ -475,7 +479,20 @@ import StorySummarizer
 	}
 
 	static var openStoriesSettingsTitle: String {
-		NSLocalizedString("Open Stories Settings", comment: "AI Summary: button that opens the Stories settings")
+		#if os(macOS)
+		return NSLocalizedString("Open Stories Settings", comment: "AI Summary: button that opens the Stories settings")
+		#else
+		return NSLocalizedString("Open AI Summaries Settings", comment: "AI Summary on iOS: button that opens the AI Summaries settings")
+		#endif
+	}
+
+	/// The screen with the AI summary settings, as a sentence names it: "Add it in Stories settings."
+	static var summarySettingsName: String {
+		#if os(macOS)
+		return NSLocalizedString("Stories settings", comment: "AI Summary errors on Mac: the name of the settings pane with the AI summary settings, inside a sentence")
+		#else
+		return NSLocalizedString("AI Summaries settings", comment: "AI Summary errors on iOS: the name of the settings screen with the AI summary settings, inside a sentence")
+		#endif
 	}
 
 	// MARK: - Reading and writing (5.2, 5.3)
@@ -830,7 +847,11 @@ import StorySummarizer
 			break
 		}
 		let termsParagraph = NSLocalizedString("Some publishers’ terms of service do not allow their pages to be read or processed by automated tools or AI. Turning this on could violate the terms of service of some of your feeds. You are responsible for checking the terms of the sources you subscribe to.", comment: "Use Reader View Text disclaimer: second paragraph")
+		#if os(macOS)
 		let settingsParagraph = NSLocalizedString("You can turn this off at any time in Settings > Stories.", comment: "Use Reader View Text disclaimer: last paragraph")
+		#else
+		let settingsParagraph = NSLocalizedString("You can turn this off at any time in Settings > AI Summaries.", comment: "Use Reader View Text disclaimer on iOS: last paragraph")
+		#endif
 		return [firstParagraph, termsParagraph, settingsParagraph].joined(separator: "\n\n")
 	}
 
@@ -965,16 +986,16 @@ private extension StorySummaryStrings {
 		let isStory = failure.scope == .story
 		switch failure.error {
 		case .noAPIKey:
-			return FailureContent(symbolName: "key", title: NSLocalizedString("Add Your Anthropic API Key", comment: "AI Summary error title"), message: NSLocalizedString("Claude summaries use your own Anthropic API key. Add it in Stories settings. Nothing has been sent.", comment: "AI Summary error: Claude chosen and no key stored"), actions: [.openSettings])
+			return FailureContent(symbolName: "key", title: NSLocalizedString("Add Your Anthropic API Key", comment: "AI Summary error title"), message: String.localizedStringWithFormat(NSLocalizedString("Claude summaries use your own Anthropic API key. Add it in %@. Nothing has been sent.", comment: "AI Summary error: Claude chosen and no key stored; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName), actions: [.openSettings])
 		case .invalidAPIKey:
-			return FailureContent(symbolName: "key.slash", title: NSLocalizedString("API Key Not Accepted", comment: "AI Summary error title"), message: NSLocalizedString("Anthropic did not accept your API key. Check it in Stories settings.", comment: "AI Summary error: the API key was rejected"), actions: [.openSettings, .tryAgain])
+			return FailureContent(symbolName: "key.slash", title: NSLocalizedString("API Key Not Accepted", comment: "AI Summary error title"), message: String.localizedStringWithFormat(NSLocalizedString("Anthropic did not accept your API key. Check it in %@.", comment: "AI Summary error: the API key was rejected; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName), actions: [.openSettings, .tryAgain])
 		case .billing:
 			return FailureContent(symbolName: "creditcard", title: NSLocalizedString("Billing Problem", comment: "AI Summary error title"), message: NSLocalizedString("Anthropic reported a billing problem with your account.", comment: "AI Summary error: billing problem"), actions: [.tryAgain])
 		case .permissionDenied:
 			return FailureContent(symbolName: "lock", title: NSLocalizedString("Key Not Allowed", comment: "AI Summary error title"), message: NSLocalizedString("Your Anthropic API key is not allowed to make this request.", comment: "AI Summary error: permission denied"), actions: [.openSettings])
 		case .modelUnavailable:
-			let format = NSLocalizedString("%@ is not available to your Anthropic account. Choose another model in Stories settings.", comment: "AI Summary error: the model is not available; %@ is the model, such as Claude Opus 5.5")
-			return FailureContent(symbolName: "questionmark.circle", title: NSLocalizedString("Model Not Available", comment: "AI Summary error title"), message: String.localizedStringWithFormat(format, failure.modelName ?? ""), actions: [.openSettings])
+			let format = NSLocalizedString("%1$@ is not available to your Anthropic account. Choose another model in %2$@.", comment: "AI Summary error: the model is not available; %1$@ is the model, such as Claude Opus 5.5; %2$@ is where the settings are, such as AI Summaries settings")
+			return FailureContent(symbolName: "questionmark.circle", title: NSLocalizedString("Model Not Available", comment: "AI Summary error title"), message: String.localizedStringWithFormat(format, failure.modelName ?? "", summarySettingsName), actions: [.openSettings])
 		case .rateLimited:
 			return FailureContent(symbolName: "hourglass", title: NSLocalizedString("Too Many Requests", comment: "AI Summary error title"), message: NSLocalizedString("Anthropic is limiting requests from your account. Try again in a minute.", comment: "AI Summary error: rate limited"), actions: [.tryAgain])
 		case .overloaded, .serverError:
@@ -996,12 +1017,12 @@ private extension StorySummaryStrings {
 		let isStory = failure.scope == .story
 		switch failure.error {
 		case .onDeviceModelUnavailable(.deviceNotSupported):
-			return FailureContent(symbolName: "exclamationmark.triangle", title: notAvailableOnThisDeviceTitle, message: NSLocalizedString("This device does not support Apple Intelligence (Local). You can choose another option in Stories settings.", comment: "AI Summary error: Local, device not supported"), actions: [.openSettings])
+			return FailureContent(symbolName: "exclamationmark.triangle", title: notAvailableOnThisDeviceTitle, message: String.localizedStringWithFormat(NSLocalizedString("This device does not support Apple Intelligence (Local). You can choose another option in %@.", comment: "AI Summary error: Local, device not supported; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName), actions: [.openSettings])
 		case .onDeviceModelUnavailable(.systemTooOld):
 			#if os(macOS)
-			let message = NSLocalizedString("Apple Intelligence (Local) needs macOS 26 or later. You can choose another option in Stories settings.", comment: "AI Summary error on Mac: Local, system too old")
+			let message = String.localizedStringWithFormat(NSLocalizedString("Apple Intelligence (Local) needs macOS 26 or later. You can choose another option in %@.", comment: "AI Summary error on Mac: Local, system too old; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName)
 			#else
-			let message = NSLocalizedString("Apple Intelligence (Local) needs iOS 26 or later. You can choose another option in Stories settings.", comment: "AI Summary error: Local, system too old")
+			let message = String.localizedStringWithFormat(NSLocalizedString("Apple Intelligence (Local) needs iOS 26 or later. You can choose another option in %@.", comment: "AI Summary error: Local, system too old; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName)
 			#endif
 			return FailureContent(symbolName: "exclamationmark.triangle", title: needsNewerSystemTitle, message: message, actions: [.openSettings])
 		case .onDeviceModelUnavailable(.appleIntelligenceOff):
@@ -1045,12 +1066,12 @@ private extension StorySummaryStrings {
 			// See Options appears only when the system offers one, which this build cannot ask.
 			return FailureContent(symbolName: "gauge.with.dots.needle.100percent", title: NSLocalizedString("Daily Limit Reached", comment: "AI Summary error title"), message: message, actions: onDeviceAction)
 		case .privateCloudComputeUnavailable(.deviceNotEligible):
-			return FailureContent(symbolName: "exclamationmark.triangle", title: notAvailableOnThisDeviceTitle, message: NSLocalizedString("This device does not support Apple Intelligence, which Private Cloud Compute needs. You can choose another option in Stories settings.", comment: "AI Summary error: Private Cloud Compute, device not eligible"), actions: [.openSettings])
+			return FailureContent(symbolName: "exclamationmark.triangle", title: notAvailableOnThisDeviceTitle, message: String.localizedStringWithFormat(NSLocalizedString("This device does not support Apple Intelligence, which Private Cloud Compute needs. You can choose another option in %@.", comment: "AI Summary error: Private Cloud Compute, device not eligible; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName), actions: [.openSettings])
 		case .privateCloudComputeUnavailable(.systemTooOld), .privateCloudComputeUnavailable(.notBuilt):
 			#if os(macOS)
-			let message = NSLocalizedString("Private Cloud Compute needs macOS 27 or later. You can choose another option in Stories settings.", comment: "AI Summary error on Mac: Private Cloud Compute, system too old")
+			let message = String.localizedStringWithFormat(NSLocalizedString("Private Cloud Compute needs macOS 27 or later. You can choose another option in %@.", comment: "AI Summary error on Mac: Private Cloud Compute, system too old; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName)
 			#else
-			let message = NSLocalizedString("Private Cloud Compute needs iOS 27 or later. You can choose another option in Stories settings.", comment: "AI Summary error: Private Cloud Compute, system too old")
+			let message = String.localizedStringWithFormat(NSLocalizedString("Private Cloud Compute needs iOS 27 or later. You can choose another option in %@.", comment: "AI Summary error: Private Cloud Compute, system too old; %@ is where the settings are, such as AI Summaries settings"), summarySettingsName)
 			#endif
 			return FailureContent(symbolName: "exclamationmark.triangle", title: needsNewerSystemTitle, message: message, actions: [.openSettings])
 		case .privateCloudComputeUnavailable(.notReady), .privateCloudComputeUnavailable(.other):

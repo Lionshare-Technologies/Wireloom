@@ -154,7 +154,7 @@ private struct GapAIConfirmationView: View {
 				model.confirmAndCompareCoverage()
 			}
 			SummarySecondaryButton(title: StorySummaryStrings.openStoriesSettingsTitle) {
-				model.openSettings()
+				model.openSummarySettings()
 			}
 		}
 	}
@@ -196,8 +196,8 @@ private struct GapAIUnavailableView: View {
 		VStack(alignment: .leading, spacing: 10.0) {
 			GapAINotice(text: noticeText)
 			if failure.error == .noAPIKey {
-				SummarySecondaryButton(title: CoverageGapStrings.storiesSettingsTitle) {
-					model.openSettings()
+				SummarySecondaryButton(title: StorySummaryStrings.storiesSettingsTitle) {
+					model.openSummarySettings()
 				}
 			}
 		}
@@ -384,8 +384,8 @@ private struct GapAIFailedView: View {
 				model.compareCoverage()
 			}
 			if content.actions.contains(.openSettings) {
-				SummarySecondaryButton(title: CoverageGapStrings.storiesSettingsTitle) {
-					model.openSettings()
+				SummarySecondaryButton(title: StorySummaryStrings.storiesSettingsTitle) {
+					model.openSummarySettings()
 				}
 			}
 		}

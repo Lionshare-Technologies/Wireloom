@@ -4,7 +4,7 @@ A topic is a word or phrase that stands for a set of keywords. An article whose 
 
 Wireloom ships built-in topics, which the reader can follow but not change or delete. The reader can also make their own.
 
-Status, 19 December 2026: the matching, the catalog, storage, assignments and the list filter's logic are written. StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run. There are no screens yet.
+Status, 20 December 2026: the matching, the catalog, storage, iCloud sync, assignments and the list filter's logic are written. StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run. There are no screens yet.
 
 ## Where the code is
 
@@ -17,11 +17,14 @@ Status, 19 December 2026: the matching, the catalog, storage, assignments and th
 | The built-in catalog | `Shared/Stories/Topics/TopicCatalog.json` |
 | `TopicStore` (main actor) | `Shared/Stories/Topics/TopicStore.swift` |
 | Saved custom topics and follows | `Shared/Stories/Topics/TopicUserData.swift` |
+| Sync records, merge, the file format | `Modules/StoryKit/Sources/StoryKit/TopicSyncRecords.swift`, `TopicSyncState.swift` |
+| The key-value store layout and writes | `Modules/StoryKit/Sources/StoryKit/TopicKeyValueFormat.swift` |
+| Reading and writing iCloud key-value storage | `Shared/Stories/Topics/TopicCloudStore.swift` |
 | The filter settings | `Shared/Stories/Topics/StorySettings+ListFilter.swift` |
 | Applying the filter | `Shared/SmartFeeds/StoryFeedDelegates.swift` (`StoryFeedKind.listedStories`) |
 | iOS: one filter value for the controls | `iOS/Stories/SceneCoordinator+StoryListFilter.swift` |
 | Mac: refetching | `Mac/Stories/TimelineViewController+StoryListFilter.swift` |
-| Tests | `Modules/StoryKit/Tests/StoryKitTests/TopicMatcherTests.swift`, `TopicCatalogTests.swift` |
+| Tests | `Modules/StoryKit/Tests/StoryKitTests/TopicMatcherTests.swift`, `TopicCatalogTests.swift`, `TopicSyncTests.swift` |
 
 ## Matching
 
@@ -88,17 +91,82 @@ Where the article's text comes from: the title and the first 400 characters of t
 
 To add or change a built-in topic: edit the JSON, raise `version`, and run StoryKit's tests. `TopicCatalogTests` checks that ids and names are unique, that ids start with `wl.`, that every topic has 25 to 60 keywords and a minimum it can reach, that every keyword matches itself, and that no keyword is in more than three topics. It also measures precision and recall on invented sample articles: `Resources/topic-samples.json` (78 articles the catalog was tuned on) and `Resources/topic-samples-heldout.json` (33 written afterwards and not used for tuning), and prints the topics of the clustering fixture headlines for reading through. Add a sample for any wrong match you fix. All sample text is invented.
 
-Removing a built-in topic from the catalog removes it everywhere; readers who followed it stop following it at the next launch.
+Removing a built-in topic from the catalog removes it from the app; it is no longer listed as followed. Its follow record is kept (see Sync), so putting the topic back, or a device with a newer catalog that still has it, finds it followed again.
 
 ## Storage
 
 - Built-in topics are read from the catalog at launch.
-- The reader's topics and the followed IDs are saved in `Topics.json` in the app's data folder, next to `Stories.sqlite3` (`TopicUserDataFile`). It is one small JSON value (`TopicUserData`: version, custom topics, followed IDs), written whole after each change. If it cannot be read, it is moved aside as `Topics-unreadable.json` and the app starts with nothing, so a later save does not overwrite it.
+- The reader's topics and follows are saved in `Topics.json` in the app's data folder, next to `Stories.sqlite3` (`TopicUserDataFile`). It holds the same records as iCloud, with their dates and tombstones (StoryKit's `TopicUserData`, version 2), and is written whole after each change. It is what the app shows; iCloud is merged into it. If it cannot be read, it is moved aside as `Topics-unreadable.json` and the app starts with nothing, so a later save does not overwrite it.
+- Version 1 of the file (1.1 alphas: custom topics and a list of followed IDs, no dates) is converted when read: every custom topic and follow is dated at that moment, and the file is saved as version 2.
 - First run: nothing is followed.
 - Custom topic IDs are `user.` and a UUID. A new custom topic is followed at once. Deleting one also stops following it.
-- At launch, followed IDs that are neither built in nor custom are dropped and the file is saved, unless the catalog could not be read.
+- Follows of IDs that are neither built in nor custom are kept, but not shown and not in `followedTopicIDs`: they may be a newer catalog's topic, or a custom topic whose record has not arrived yet. An older version never drops them.
 - Topic edits: names are trimmed; a name may not repeat another topic's, ignoring case and diacritics; keywords are trimmed, empty ones dropped, duplicates (ignoring case and diacritics) dropped, the first 100 kept (`maximumKeywordsPerTopic`); the minimum is kept between 1 and the number of keywords.
-- Nothing is synced. Since the user data is one Codable value, iCloud sync could later mirror it in `NSUbiquitousKeyValueStore` and merge by topic ID.
+
+## Sync
+
+Follows and custom topics are synced between the reader's devices through iCloud key-value storage (`NSUbiquitousKeyValueStore`). There is no switch and nothing is shown: with iCloud signed out, or key-value storage unavailable, everything stays on the device and no error appears.
+
+The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`, `$(TeamIdentifierPrefix)$(ORGANIZATION_IDENTIFIER).$(APP_NAME)` in both the iOS and the Mac entitlements, so iPhone, iPad and Mac share it. Nothing else in the app uses key-value storage.
+
+### Keys
+
+| Key | Value |
+|---|---|
+| `topics.follows` | JSON object: follow records by topic ID, built in and custom |
+| `topics.custom.<id>` | JSON record of one custom topic, e.g. `topics.custom.user.5F0C…` |
+
+All values are UTF-8 JSON as `Data`. One key per custom topic keeps each write small, and two devices editing different topics never write the same key. The follows are small (about 70 bytes a topic), so they share one key.
+
+Limits are 1 MB in all, 1 MB a value, 1,024 keys and 64-byte keys. A custom topic ID is at most 55 characters with its prefix (`user.` and a UUID is 41). A custom topic with 100 keywords of 12 characters is about 1.7 KB, so 400 of them, all followed, take about 700 KB and 401 keys (tested). Before writing, `TopicKeyValueFormat.plan` checks the limits (with a little kept back) and leaves out writes that would break them: the follows first, then custom topics newest first. If iCloud still reports the quota exceeded (`NSUbiquitousKeyValueStoreQuotaViolationChange`), nothing more is written until the next launch; everything stays on the device and is logged.
+
+### Records
+
+```json
+"topics.follows": { "wl.economy": { "version": 1, "modified": 1800000000.123, "followed": true } }
+"topics.custom.user.5F0C…": { "version": 1, "modified": 1800000000.123, "name": "Climate", "keywords": ["heat", "drought"], "minimumMatches": 2 }
+"topics.custom.user.9A1B…": { "version": 1, "modified": 1800000000.456, "deleted": true }
+```
+
+- `modified` is seconds since 1970, in milliseconds. A local change is dated now, but always at least a millisecond after the record it replaces, so a change made after seeing another device's record wins over it even if this device's clock is behind.
+- Unfollowing writes `"followed": false`, and deleting a custom topic writes a tombstone (`"deleted": true`) and unfollows it. These are kept for 90 days (`TopicSyncState.tombstoneRetention`), then removed from the file and the store.
+- Fields a version does not know are kept as they are, and kept when the reader edits the record, so a newer version's additions survive an older version. A record whose `version` is higher than this version reads is kept, merged and synced, but not shown (its topic is not listed, its follow does not count). Every version must keep `version` and `modified`.
+- Malformed records (no usable `modified`, wrong types, a custom topic without name or keywords, a custom ID not starting `user.`) and values that are not JSON objects are ignored; they never replace a good record.
+- Built-in topic definitions are never synced; they ship in the app. Only whether each is followed is.
+
+### Merging
+
+For each topic ID separately, the record with the later `modified` wins. On the same `modified`: a newer format, then an unfollow or deletion, then the record's content, compared byte by byte, so every device picks the same one. The merge (`TopicSyncState.merge`) is commutative, associative and idempotent (tested on random states). So:
+
+- Follows made on two devices while offline are both kept.
+- An unfollow is not undone by a device that still has the older follow.
+- A custom topic edited on two devices ends with the later edit, all of it (not field by field).
+- A deletion wins over an older edit and is not brought back by a device that still has the topic; an edit made after the deletion brings it back.
+- Two devices may each make a topic with the same name; both are kept.
+
+### When
+
+- At launch (`TopicStore` init): read the file, `synchronize()`, merge the store into the file, save if anything changed, then write to the store what it lacks. The store is always written as the merge of what it has and what the device has, so a write never removes another device's record.
+- On every local change (follow, unfollow, add, edit, delete): save the file, then write the changed records.
+- On `NSUbiquitousKeyValueStore.didChangeExternallyNotification`, for every reason: merge again and write back what the store lacks. A merge that changes anything updates `customTopics` and `followedTopicIDs`, rematches stories when definitions changed, and posts `TopicsDidChange`, as a local edit does. The notification arrives on a background thread; `TopicStore` hops to the main actor.
+
+### Account change
+
+When the iCloud account changes (`NSUbiquitousKeyValueStoreAccountChange`, also posted on signing out), the store holds the new account's records, or none:
+
+- What is on the device stays, and is still shown. Nothing is deleted.
+- If the device had received data from an account before, records last changed before the change are not sent to the new account (`TopicUserData.accountChangeCutoff`). Only changes made afterwards are. So one person's topics are not copied into another person's iCloud by signing in on the same device.
+- The new account's records are merged in and shown.
+- Signing out and back in to the same account: the account already has the device's older records; changes made while signed out are sent.
+- A device that never received anything from an account (iCloud off since installing) sends everything when the reader first signs in.
+
+Whether the device has received data from an account is set when a server change or initial sync arrives. A device that is the only one on its account may never get one; switching accounts then sends its records to the new account.
+
+### Not synced
+
+- Built-in topic definitions.
+- The Stories and Coverage Gaps list filter choices (per device, in UserDefaults).
+- Story topic assignments and counts (worked out on each device).
 
 ## Assignments
 
@@ -185,7 +253,6 @@ The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without
 ## Not done
 
 - Screens: following topics, managing custom topics, the filter's controls, showing a story's topics.
-- iCloud sync of custom topics and follows.
 - The Mac's filter controls.
 - Built-in topics in languages other than English. Matching works for other languages; the catalog is English only.
 - Stemming beyond regular plurals, and exclusion keywords (a keyword that stops a topic matching).

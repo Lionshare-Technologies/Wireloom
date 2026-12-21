@@ -3,10 +3,10 @@
 //  Wireloom
 //
 //  The keyword chips of a Wireloom topic: a wrapping layout and the chip
-//  itself (Technotes/Wireloom11Design.md, section 5).
+//  itself (Technotes/Wireloom11Design.md, section 5). The layout is for both
+//  platforms; the chip is the one iPhone and iPad show (the Mac's is in
+//  Mac/Preferences/Topics).
 //
-
-#if os(iOS)
 
 import SwiftUI
 
@@ -53,6 +53,8 @@ struct TopicChipFlowLayout: Layout {
 		return (frames, CGSize(width: widestRow, height: y + rowHeight))
 	}
 }
+
+#if os(iOS)
 
 /// One keyword: a capsule 28 pt high with 13 pt text, growing with Dynamic Type.
 struct TopicKeywordChip: View {

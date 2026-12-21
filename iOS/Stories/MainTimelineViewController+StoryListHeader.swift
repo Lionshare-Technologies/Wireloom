@@ -161,6 +161,8 @@ extension MainTimelineViewController {
 		}
 		updateFilterButton()
 		updateStoryListHeader()
+		// The line above the first story the reader had seen is left out when that story comes first.
+		queueReloadAvailableCells()
 	}
 
 	/// The followed topics changed: "No Followed Topics" may no longer be true, or be true now.

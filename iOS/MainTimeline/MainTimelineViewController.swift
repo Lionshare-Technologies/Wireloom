@@ -16,6 +16,7 @@ import Account
 import Articles
 import Images
 import StorySummarizer
+import StoryKit
 
 final class MainTimelineViewController: UIViewController, UndoableCommandRunner {
 
@@ -187,6 +188,17 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	/// Wireloom: what the header above the rows shows now; empty while the list has no header
 	/// (MainTimelineViewController+StoryListHeader.swift).
 	var installedStoryListHeader = StoryListHeaderState()
+	// Wireloom 1.2: the reading model in Stories and Coverage Gaps (MainTimelineViewController+Reading.swift).
+	/// The story list whose visit is under way on this screen. Nil while it shows none, or is not being visited.
+	var storyListVisitKind: StoryFeedKind?
+	/// The story list last reported as on screen and scrolled to its top.
+	var storyListAtTopKind: StoryFeedKind?
+	/// What the rows last showed of the visit: which stories are new, and where the line goes.
+	var storyRowVisitMarks: StoryRowVisitMarks?
+	/// “N new stories”, under the navigation bar. Made when first needed.
+	var newStoriesCapsule: NewStoriesCapsuleButton?
+	/// The bell, trailing in the navigation bar of Stories and Coverage Gaps.
+	lazy var notificationsButton = UIBarButtonItem(image: UIImage(systemName: StoryReadingStrings.notificationsSymbolName), style: .plain, target: self, action: #selector(showStoryNotifications(_:)))
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -287,6 +299,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		// Wireloom: also when the article cover has gone, so the rows under it count as shown again.
 		// The row’s selection is cleared by the cover’s close (SceneCoordinator.articleWasClosed).
 		updateRowsShown()
+		storyListDidAppear()
 	}
 
 	override func viewWillDisappear(_ animated: Bool) {
@@ -300,6 +313,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	override func viewDidDisappear(_ animated: Bool) {
 		super.viewDidDisappear(animated)
 		stopTrackingRowsShown()
+		storyListDidDisappear()
 		if isMovingFromParent {
 			// Wireloom: popped off the Feeds tab’s stack.
 			coordinator?.timelineWasClosed()
@@ -381,6 +395,7 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 		// The list’s contents are replaced, so every shown row starts over.
 		shownRowTracker.removeAll()
 		updateRowsShown()
+		storyListContentsWereReplaced()
 	}
 
 	func reloadArticles(animated: Bool) {
@@ -676,6 +691,7 @@ extension MainTimelineViewController: UICollectionViewDelegate {
 
 	func scrollViewDidScroll(_ scrollView: UIScrollView) {
 		updateRowsShown()
+		storyListDidScroll()
 	}
 
 	/// Cells are configured before they’re displayed, and thumbnail notifications update only visible cells.
@@ -720,12 +736,20 @@ extension MainTimelineViewController: UICollectionViewDelegate {
 			if let action = self.toggleArticleReadStatusAction(article) {
 				markActions.append(action)
 			}
-			markActions.append(self.toggleArticleStarStatusAction(article))
-			if let action = self.markAboveAsReadAction(article, indexPath: firstIndex) {
-				markActions.append(action)
+			// Wireloom 1.2: in Stories and Coverage Gaps, Save takes Star’s place, and nothing marks rows read
+			// without opening them.
+			if let saveActions = self.saveStoryMenuActions(article) {
+				markActions.append(contentsOf: saveActions)
+			} else {
+				markActions.append(self.toggleArticleStarStatusAction(article))
 			}
-			if let action = self.markBelowAsReadAction(article, indexPath: firstIndex) {
-				markActions.append(action)
+			if !self.isStoryList {
+				if let action = self.markAboveAsReadAction(article, indexPath: firstIndex) {
+					markActions.append(action)
+				}
+				if let action = self.markBelowAsReadAction(article, indexPath: firstIndex) {
+					markActions.append(action)
+				}
 			}
 			menuElements.append(UIMenu(title: "", options: .displayInline, children: markActions))
 
@@ -859,6 +883,9 @@ private extension MainTimelineViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleCoverageGapsDidChange(_:)), name: .CoverageGapsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterDidChange(_:)), name: .StoriesListFilterDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleFollowedTopicsDidChange(_:)), name: .TopicsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListVisitsDidChange(_:)), name: .StoryListVisitsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleSavedStoriesDidChange(_:)), name: .SavedStoriesDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoryNotificationsDidChange(_:)), name: .StoryNotificationsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(sceneDidActivate(_:)), name: UIScene.didActivateNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(sceneWillDeactivate(_:)), name: UIScene.willDeactivateNotification, object: nil)
 	}
@@ -912,6 +939,9 @@ private extension MainTimelineViewController {
 			separatorConfiguration.topSeparatorVisibility = .hidden
 			if let collectionView = self?.collectionView, indexPath.item == collectionView.numberOfItems(inSection: indexPath.section) - 1 {
 				separatorConfiguration.bottomSeparatorVisibility = .hidden
+			} else if let self, let nextArticle = dataSource.itemIdentifier(for: IndexPath(item: indexPath.item + 1, section: indexPath.section)), self.storyRowShowsNewSinceLine(nextArticle) {
+				// Wireloom 1.2: the “New since your last visit” line, at the top of the next row, takes the separator’s place.
+				separatorConfiguration.bottomSeparatorVisibility = .hidden
 			}
 			return separatorConfiguration
 		}
@@ -956,12 +986,15 @@ private extension MainTimelineViewController {
 						popoverController.sourceRect = CGRect(x: view.frame.size.width/2, y: view.frame.size.height/2, width: 1, height: 1)
 					}
 
-					if let action = self.markAboveAsReadAlertAction(article, indexPath: indexPath, completion: completion) {
-						alert.addAction(action)
-					}
+					// Wireloom 1.2: in Stories and Coverage Gaps only opening a story marks it read.
+					if !self.isStoryList {
+						if let action = self.markAboveAsReadAlertAction(article, indexPath: indexPath, completion: completion) {
+							alert.addAction(action)
+						}
 
-					if let action = self.markBelowAsReadAlertAction(article, indexPath: indexPath, completion: completion) {
-						alert.addAction(action)
+						if let action = self.markBelowAsReadAlertAction(article, indexPath: indexPath, completion: completion) {
+							alert.addAction(action)
+						}
 					}
 
 					if let action = self.discloseFeedAlertAction(article, completion: completion) {
@@ -994,7 +1027,12 @@ private extension MainTimelineViewController {
 			moreAction.image = Assets.Images.more
 			moreAction.backgroundColor = UIColor.systemGray
 
-			actions.append(starAction)
+			// Wireloom 1.2: in Stories and Coverage Gaps, Save takes Star’s place.
+			if let saveAction = self.saveStorySwipeAction(article) {
+				actions.append(saveAction)
+			} else {
+				actions.append(starAction)
+			}
 			actions.append(moreAction)
 
 			let config = UISwipeActionsConfiguration(actions: actions)
@@ -1004,6 +1042,10 @@ private extension MainTimelineViewController {
 		}
 		config.leadingSwipeActionsConfigurationProvider = { [weak self] indexPath in
 			guard let self else {
+				return nil
+			}
+			// Wireloom 1.2: a Stories or Coverage Gaps row shows no read state, and has no swipe that changes it.
+			guard !self.isStoryList else {
 				return nil
 			}
 			guard let article = dataSource.itemIdentifier(for: indexPath) else { return nil }
@@ -1153,6 +1195,7 @@ private extension MainTimelineViewController {
 		var cellData = MainTimelineCellData(article: article, showFeedName: rowShowFeedNames, feedName: rowFeedName, byline: rowByline, iconImage: iconImage, showIcon: showIcon, numberOfLines: numberOfTextLines, iconSize: iconSize, thumbnail: thumbnail, showThumbnail: showThumbnail, thumbnailsDisplay: thumbnailsDisplay, fadesReadArticles: fadesReadArticles, feedNameAndDateAboveTitle: feedNameAndDateAboveTitle, showsFullTitles: showsFullTitles, thumbnailIsLeading: thumbnailIsLeading, thumbnailSlotShowsIcon: thumbnailSlotShowsIcon)
 		cellData.coverage = StoryCoverageProvider.shared.timelineSummary(for: article)
 		cellData.coverageStyle = isCoverageGapsList ? .coverageGap : .standard
+		cellData.storyRow = storyRowState(for: article)
 		return cellData
 	}
 
@@ -1173,11 +1216,26 @@ private extension MainTimelineViewController {
 
 	/// Mark All as Read at the trailing end, with the filter to its left when the timeline can filter.
 	/// Stories and Coverage Gaps always can: their filter is the menu.
+	///
+	/// Wireloom 1.2: Stories and Coverage Gaps have no Mark All as Read. Their trailing items are the filter and
+	/// then the bell, which is at the trailing end.
 	private func updateNavigationBarTrailingItems() {
 		updateNavigationBarLeadingItem()
 		let shouldShowFilterButton = usesStoryListFilterMenu || (coordinator?.shouldShowFilterButton() ?? false)
-		let trailingItems: [UIBarButtonItem?] = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
-		navigationItem.rightBarButtonItems = trailingItems.compactMap { $0 }
+		let trailingItems: [UIBarButtonItem?]
+		if showsStoryListBarItems {
+			updateNotificationsButton()
+			trailingItems = [notificationsButton, shouldShowFilterButton ? filterButton : nil]
+		} else {
+			trailingItems = [markAllAsReadButton, shouldShowFilterButton ? filterButton : nil]
+		}
+		let items = trailingItems.compactMap { $0 }
+		// Set only when they change: setting them again would close the filter’s menu if it is open.
+		let currentItems = navigationItem.rightBarButtonItems ?? []
+		guard !currentItems.elementsEqual(items, by: { $0 === $1 }) else {
+			return
+		}
+		navigationItem.rightBarButtonItems = items
 	}
 
 	/// Wireloom: the Stories, Coverage Gaps and Search lists are their tab’s first screen, and have Settings as
@@ -1226,10 +1284,15 @@ private extension MainTimelineViewController {
 		snapshot.appendSections([0])
 		snapshot.appendItems(articles ?? ArticleArray(), toSection: 0)
 
-		dataSource.apply(snapshot, animatingDifferences: animated) { [weak self] in
+		// Wireloom 1.2: stories that arrive while a story list is scrolled down leave the rows on screen where
+		// they are. The list never moves by itself; the “N new stories” capsule offers the top.
+		let scrollAnchors = storyListScrollAnchors()
+		dataSource.apply(snapshot, animatingDifferences: animated && scrollAnchors.isEmpty) { [weak self] in
+			self?.restoreStoryListScrollPosition(scrollAnchors)
 			self?.restoreSelectionIfNecessary(adjustScroll: false)
 			self?.updateNextUnreadFooter()
 			self?.updateRowsShown()
+			self?.storyListContentsDidChange()
 			completion?()
 		}
 		// Wireloom: the locked screen or the empty Coverage Gaps list (see MainTimelineViewController+CoverageGaps.swift).
@@ -1259,6 +1322,61 @@ extension MainTimelineViewController {
 			return nil
 		}
 		return cell.contentView
+	}
+}
+
+// MARK: - Keeping a story list where it is (Wireloom)
+
+/// A row on screen before the list’s contents change, and how far below the top of the visible content it was.
+struct StoryListScrollAnchor {
+	let article: Article
+	let distanceFromContentOffset: CGFloat
+}
+
+extension MainTimelineViewController {
+
+	/// True while the reader can see the list (`isListInView`), for the reading model’s visits.
+	var isListShownToReader: Bool {
+		isListInView
+	}
+
+	/// The rows on screen, top first, when a story list is in its window and scrolled away from its top.
+	/// Empty otherwise: a list at its top stays at its top, so new stories come into view there.
+	func storyListScrollAnchors() -> [StoryListScrollAnchor] {
+		guard isViewLoaded, storyListKind != nil, view.window != nil, !isStoryListAtTop, let collectionView, let dataSource else {
+			return []
+		}
+		var anchors = [StoryListScrollAnchor]()
+		for indexPath in collectionView.indexPathsForVisibleItems.sorted() {
+			guard let article = dataSource.itemIdentifier(for: indexPath), let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else {
+				continue
+			}
+			anchors.append(StoryListScrollAnchor(article: article, distanceFromContentOffset: frame.minY - collectionView.contentOffset.y))
+		}
+		return anchors
+	}
+
+	/// Puts the first of `anchors` still in the list back where it was on screen.
+	func restoreStoryListScrollPosition(_ anchors: [StoryListScrollAnchor]) {
+		guard !anchors.isEmpty, let collectionView, let dataSource else {
+			return
+		}
+		for anchor in anchors {
+			guard let indexPath = dataSource.indexPath(for: anchor.article) else {
+				continue
+			}
+			collectionView.layoutIfNeeded()
+			guard let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame else {
+				return
+			}
+			let minimumOffsetY = -collectionView.adjustedContentInset.top
+			let maximumOffsetY = max(minimumOffsetY, collectionView.contentSize.height + collectionView.adjustedContentInset.bottom - collectionView.bounds.height)
+			let offsetY = min(max(frame.minY - anchor.distanceFromContentOffset, minimumOffsetY), maximumOffsetY)
+			if abs(offsetY - collectionView.contentOffset.y) > 0.5 {
+				collectionView.contentOffset = CGPoint(x: collectionView.contentOffset.x, y: offsetY)
+			}
+			return
+		}
 	}
 }
 
@@ -1550,6 +1668,7 @@ private extension MainTimelineViewController {
 			return
 		}
 		updateRowsShown()
+		updateStoryListVisit()
 	}
 
 	@objc func sceneWillDeactivate(_ notification: Notification) {
@@ -1557,6 +1676,10 @@ private extension MainTimelineViewController {
 			return
 		}
 		stopTrackingRowsShown()
+		// Wireloom 1.2: an inactive app is not at the top of a story list.
+		DispatchQueue.main.async { [weak self] in
+			self?.updateStoryListVisit()
+		}
 	}
 
 	/// The footer’s height depends on whether it shows an unread count.
@@ -1650,6 +1773,7 @@ private extension MainTimelineViewController {
 	@objc func willEnterForeground(_ note: Notification) {
 		Self.logger.debug("MainTimelineViewController: willEnterForeground")
 		queueUpdateUI()
+		storyListWillEnterForeground()
 	}
 
 	@objc func handleLowMemory(_ note: Notification) {
@@ -1758,6 +1882,74 @@ extension MainTimelineViewController {
 		}
 
 		return action
+	}
+
+	// MARK: Saving a story (Wireloom 1.2)
+
+	/// Saves the article’s story, or removes it from the saved stories.
+	func toggleStorySaved(_ article: Article) {
+		guard let story = StoryCoordinator.shared.story(for: article) else {
+			return
+		}
+		let savedStories = SavedStories.shared
+		savedStories.setSaved(!savedStories.isSaved(story), for: story)
+	}
+
+	/// The trailing swipe action of a Stories or Coverage Gaps row: Save, or Unsave. Nil in every other list,
+	/// which keeps Star.
+	func saveStorySwipeAction(_ article: Article) -> UIContextualAction? {
+		guard isStoryList, let story = StoryCoordinator.shared.story(for: article) else {
+			return nil
+		}
+		let isSaved = SavedStories.shared.isSaved(story)
+		let title = isSaved ? StoryReadingStrings.unsaveTitle : StoryReadingStrings.saveTitle
+		let action = UIContextualAction(style: .normal, title: title) { [weak self] _, _, completion in
+			// Before the change, so VoiceOver doesn’t lag behind.
+			let announcement = isSaved ? StoryReadingStrings.removedFromSavedAnnouncement : StoryReadingStrings.savedAnnouncement
+			UIAccessibility.post(notification: .announcement, argument: announcement)
+
+			// Saving stars the story’s lead article, which is this row’s: its status change updates the row in place.
+			self?.swipedArticleID = article.articleID
+			self?.toggleStorySaved(article)
+			completion(true)
+		}
+		// As Star and Unstar: the symbol shows what the row will be.
+		action.image = UIImage(systemName: isSaved ? StoryReadingStrings.notSavedSymbolName : StoryReadingStrings.savedSymbolName)
+		action.backgroundColor = Assets.Colors.primaryAccent
+		return action
+	}
+
+	/// The row menu’s Save Story, or Remove from Saved and the Notify Me of Updates toggle, in a Stories or
+	/// Coverage Gaps row. Nil in every other list, which keeps Star.
+	func saveStoryMenuActions(_ article: Article) -> [UIAction]? {
+		guard isStoryList, let story = StoryCoordinator.shared.story(for: article) else {
+			return nil
+		}
+		let savedStories = SavedStories.shared
+		let isSaved = savedStories.isSaved(story)
+		let title = isSaved ? StoryReadingStrings.removeFromSavedTitle : StoryReadingStrings.saveStoryTitle
+		let image = UIImage(systemName: isSaved ? StoryReadingStrings.removeFromSavedSymbolName : StoryReadingStrings.notSavedSymbolName)
+		let saveAction = UIAction(title: title, image: image) { [weak self] _ in
+			let announcement = isSaved ? StoryReadingStrings.removedFromSavedAnnouncement : StoryReadingStrings.savedAnnouncement
+			UIAccessibility.post(notification: .announcement, argument: announcement)
+
+			// After the menu has closed, as Star does.
+			DispatchQueue.main.asyncAfter(wallDeadline: .now() + 1.0) {
+				self?.toggleStorySaved(article)
+			}
+		}
+		guard isSaved else {
+			return [saveAction]
+		}
+		let notifies = savedStories.notifiesOfUpdates(story)
+		let notifyImage = UIImage(systemName: StoryReadingStrings.notificationsSymbolName)
+		let notifyAction = UIAction(title: StoryReadingStrings.notifyMeOfUpdatesTitle, image: notifyImage, state: notifies ? .on : .off) { _ in
+			guard let story = StoryCoordinator.shared.story(for: article) else {
+				return
+			}
+			SavedStories.shared.setNotifiesOfUpdates(!notifies, for: story)
+		}
+		return [saveAction, notifyAction]
 	}
 
 	func markAboveAsRead(_ article: Article) {

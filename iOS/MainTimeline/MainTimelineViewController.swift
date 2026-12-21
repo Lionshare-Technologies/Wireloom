@@ -618,6 +618,10 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 			assertionFailure("Expected coordinator")
 			return
 		}
+		// Wireloom: does nothing in Stories and Coverage Gaps.
+		guard coordinator.canMarkAllAsReadInTimeline else {
+			return
+		}
 		let title = NSLocalizedString("Mark All as Read", comment: "Command")
 
 		let articlesToMark = coordinator.articles
@@ -1307,7 +1311,8 @@ private extension MainTimelineViewController {
 			isRowsShownCheckWaitingForTransition = isQueued
 			return
 		}
-		guard markReadBehavior == .selectionAndShown, isListInView, let collectionView, let dataSource else {
+		// Wireloom: scrolling past marks nothing in Stories and Coverage Gaps, whatever the setting.
+		guard markReadBehavior == .selectionAndShown, !isStoryList, isListInView, let collectionView, let dataSource else {
 			stopTrackingRowsShown()
 			return
 		}

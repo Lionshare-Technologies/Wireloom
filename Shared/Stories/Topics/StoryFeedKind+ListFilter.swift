@@ -29,4 +29,9 @@ extension StoryFeedKind {
 	var isListFilteredByTopics: Bool {
 		listFilter.contains(.followedTopics)
 	}
+
+	/// True when the list depends on the saved stories: Saved is on.
+	var isListFilteredBySaved: Bool {
+		listFilter.contains(.saved)
+	}
 }

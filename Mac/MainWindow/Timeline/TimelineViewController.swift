@@ -403,6 +403,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .StoriesListFilterDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .TopicsDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .StoryTopicsDidChange, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .SavedStoriesDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleMarkReadBehaviorDidChange(_:)), name: .markReadBehaviorDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 			if let scrollView = tableView.enclosingScrollView {
@@ -445,7 +446,16 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		representedObjects?.count == 1 && SmartFeedsController.shared.isStoryFeed(representedObjects?.first)
 	}
 
+	/// Wireloom: true when Stories or Coverage Gaps is among what the timeline shows. Only opening a story marks it
+	/// read there: Mark All as Read does nothing, and scrolling past marks nothing, whatever the Mark as Read setting.
+	private var showsAStoryFeed: Bool {
+		representedObjects?.contains { SmartFeedsController.shared.isStoryFeed($0) } ?? false
+	}
+
 	func markAllAsRead(completion: (() -> Void)? = nil) {
+		guard !showsAStoryFeed else {
+			return
+		}
 		// Wireloom: in Stories and Coverage Gaps this also marks the other sources’ articles in the listed stories.
 		let articlesToMark = StoryReadMarking.articlesForMarkingListRead(articles, isStoryFeed: showsOnlyAStoryFeed)
 		markAllAsReadInTimeline(articlesToMark, completion: completion)
@@ -483,6 +493,9 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	func canMarkAllAsRead() -> Bool {
+		guard !showsAStoryFeed else {
+			return false
+		}
 		return articles.canMarkAllAsRead()
 	}
 
@@ -1599,7 +1612,8 @@ extension TimelineViewController: NSTableViewDelegate {
 	}
 
 	private func markSingleSelectedArticleReadIfNeeded() {
-		guard markReadBehavior != .manual, selectedArticles.count == 1, let article = selectedArticles.first else {
+		// Wireloom: in Stories and Coverage Gaps opening marks the story read whatever the Mark as Read setting.
+		guard markReadBehavior != .manual || showsOnlyAStoryFeed, selectedArticles.count == 1, let article = selectedArticles.first else {
 			return
 		}
 		// Wireloom: in Stories and Coverage Gaps every source’s article in the opened story, as Mark All as Read does,
@@ -1825,7 +1839,7 @@ private extension TimelineViewController {
 	/// shown for `MarkReadWhenShown.interval`. Called on scrolling, when the articles change, and when the
 	/// list comes into view; one scheduled check covers a list that stays still.
 	func updateRowsShown() {
-		guard markReadBehavior == .selectionAndShown, isListInView else {
+		guard markReadBehavior == .selectionAndShown, !showsAStoryFeed, isListInView else {
 			stopTrackingRowsShown()
 			return
 		}

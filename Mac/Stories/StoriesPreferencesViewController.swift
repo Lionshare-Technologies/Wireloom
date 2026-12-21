@@ -3,7 +3,8 @@
 //  Wireloom
 //
 //  The Stories pane in Preferences: how long a story stays open to new
-//  articles, how readily coverage gaps are flagged, a button that opens
+//  articles, which new stories light the sidebar's dot, how readily
+//  coverage gaps are flagged, a button that opens
 //  the list of every feed's lean label, which story lists the sidebar
 //  shows, and, under a line, the AI summary settings (design 10.5): how
 //  summaries are written, Use Reader View Text and Warn About Limited Source
@@ -16,11 +17,13 @@
 import AppKit
 import SwiftUI
 import RSCore
+import StoryKit
 import StorySummarizer
 
 final class StoriesPreferencesViewController: NSViewController {
 
 	private let windowPopUpButton = NSPopUpButton(frame: NSRect.zero, pullsDown: false)
+	private let dotScopePopUpButton = NSPopUpButton(frame: NSRect.zero, pullsDown: false)
 	private let sensitivityPopUpButton = NSPopUpButton(frame: NSRect.zero, pullsDown: false)
 	private let sensitivityExplanationLabel = StoriesPreferencesViewController.explanationLabel("", width: StoriesPreferencesViewController.explanationWidth)
 	private let includesClosedGapsCheckbox = NSButton(checkboxWithTitle: CoverageGapStrings.includeClosedGapsTitle, target: nil, action: nil)
@@ -127,6 +130,15 @@ final class StoriesPreferencesViewController: NSViewController {
 			return
 		}
 		StorySettings.clusteringWindow = windows[selectedIndex]
+	}
+
+	@objc func dotScopeChanged(_ sender: Any?) {
+		let scopes = StoryDotScope.allCases
+		let selectedIndex = dotScopePopUpButton.indexOfSelectedItem
+		guard scopes.indices.contains(selectedIndex) else {
+			return
+		}
+		StorySettings.storyDotScope = scopes[selectedIndex]
 	}
 
 	@objc func sensitivityChanged(_ sender: Any?) {
@@ -284,6 +296,17 @@ private extension StoriesPreferencesViewController {
 		return textField
 	}
 
+	static func name(for dotScope: StoryDotScope) -> String {
+		switch dotScope {
+		case .currentFilter:
+			return NSLocalizedString("The Current Filter", comment: "Stories preferences: the dot shows new stories that pass the list's filter")
+		case .followedTopics:
+			return NSLocalizedString("Followed Topics", comment: "Stories preferences: the dot shows new stories in followed topics")
+		case .allStories:
+			return NSLocalizedString("All Stories", comment: "Stories preferences: the dot shows every new story")
+		}
+	}
+
 	/// Adds a row with a label, or nothing, in the first column and a control in the second.
 	@discardableResult
 	func addRow(to gridView: NSGridView, label: NSView?, control: NSView, topPadding: CGFloat = 0.0) -> NSGridRow {
@@ -302,6 +325,18 @@ private extension StoriesPreferencesViewController {
 		windowPopUpButton.action = #selector(clusteringWindowChanged(_:))
 		addRow(to: gridView, label: windowLabel, control: windowPopUpButton)
 		addRow(to: gridView, label: nil, control: windowExplanationLabel)
+
+		// Which new stories light the dot of Stories and Coverage Gaps in the sidebar (Technotes/Wireloom12Design.md, sections 1 and 6).
+		let dotScopeLabel = Self.rowLabel(NSLocalizedString("Dot shows new stories in:", comment: "Stories preferences: label of the popup that chooses which new stories make the sidebar's dot appear"))
+		let dotScopeExplanation = NSLocalizedString("The dot appears when stories have arrived since you were last at the top of the list. Coverage Gaps uses the same choice.", comment: "Stories preferences: explains the dot of Stories and Coverage Gaps in the sidebar")
+		let dotScopeExplanationLabel = Self.explanationLabel(dotScopeExplanation, width: Self.explanationWidth)
+		dotScopePopUpButton.addItems(withTitles: StoryDotScope.allCases.map { Self.name(for: $0) })
+		dotScopePopUpButton.setAccessibilityLabel(dotScopeLabel.stringValue)
+		dotScopePopUpButton.setAccessibilityHelp(dotScopeExplanation)
+		dotScopePopUpButton.target = self
+		dotScopePopUpButton.action = #selector(dotScopeChanged(_:))
+		addRow(to: gridView, label: dotScopeLabel, control: dotScopePopUpButton, topPadding: Self.settingTopPadding)
+		addRow(to: gridView, label: nil, control: dotScopeExplanationLabel)
 
 		let sensitivityLabel = Self.rowLabel(NSLocalizedString("Coverage gap sensitivity:", comment: "Stories preferences: label of the coverage gap sensitivity popup"))
 		sensitivityPopUpButton.addItems(withTitles: CoverageGapSensitivity.allCases.map { $0.name })
@@ -498,6 +533,9 @@ private extension StoriesPreferencesViewController {
 	func updateUI() {
 		if let windowIndex = StoryClusteringWindow.allCases.firstIndex(of: StorySettings.clusteringWindow) {
 			windowPopUpButton.selectItem(at: windowIndex)
+		}
+		if let dotScopeIndex = StoryDotScope.allCases.firstIndex(of: StorySettings.storyDotScope) {
+			dotScopePopUpButton.selectItem(at: dotScopeIndex)
 		}
 		let sensitivity = StorySettings.coverageGapSensitivity
 		if let sensitivityIndex = CoverageGapSensitivity.allCases.firstIndex(of: sensitivity) {

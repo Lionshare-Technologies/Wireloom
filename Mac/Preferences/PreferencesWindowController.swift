@@ -20,6 +20,7 @@ final class PreferencesWindowController: NSWindowController, NSToolbarDelegate, 
 
 	private static let storiesIdentifier = NSToolbarItem.Identifier("Stories") // Wireloom
 	private static let topicsIdentifier = NSToolbarItem.Identifier("Topics") // Wireloom
+	private static let notificationsIdentifier = NSToolbarItem.Identifier("Notifications") // Wireloom
 	private let minimumWindowWidth = CGFloat(512.0) // Panes that need more room widen the window
 	private var viewControllers = [NSToolbarItem.Identifier: NSViewController]()
 	private let toolbarItemSpecs = [
@@ -43,6 +44,10 @@ final class PreferencesWindowController: NSWindowController, NSToolbarDelegate, 
 								   name: TopicStrings.title,
 								   image: NSImage(symbol: "number"),
 								   makeViewController: { TopicsPreferencesViewController() }),
+		PreferencesToolbarItemSpec(identifier: PreferencesWindowController.notificationsIdentifier, // Wireloom
+								   name: NotificationsPreferencesStrings.title,
+								   image: NSImage(symbol: "bell"),
+								   makeViewController: { NotificationsPreferencesViewController() }),
 		PreferencesToolbarItemSpec(identifier: NSToolbarItem.Identifier("Accounts"),
 								   name: NSLocalizedString("Accounts", comment: "Preferences"),
 								   image: Assets.Images.preferencesToolbarAccounts,
@@ -88,6 +93,11 @@ final class PreferencesWindowController: NSWindowController, NSToolbarDelegate, 
 		if let topicID {
 			topicsViewController?.show(topicID: topicID)
 		}
+	}
+
+	/// Wireloom: shows the window on the Notifications pane.
+	func showNotificationsPane() {
+		showPane(Self.notificationsIdentifier)
 	}
 
 	// MARK: NSWindowDelegate

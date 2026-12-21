@@ -15,6 +15,7 @@
 import UIKit
 import UserNotifications
 import Account
+import StoryKit
 
 @MainActor final class SceneRouter: NSObject {
 
@@ -481,12 +482,22 @@ private extension SceneRouter {
 		updateBadges()
 	}
 
-	/// Wireloom 1.2: Stories and Coverage Gaps show no unread count. Their tabs show a dot while their lists have
-	/// new stories: `SmartFeedsController.newStoriesDot(for:)`, posted as `StoryListVisitsDidChange`. Drawing the dot
-	/// is the screens' part; until then the tabs show nothing.
+	/// Wireloom 1.2: Stories and Coverage Gaps show no unread count. Their tabs, which are also their rows in
+	/// the iPad sidebar, show a dot and no number while their lists have new stories
+	/// (`StoryListVisits.hasNewStories(in:)`, posted as `StoryListVisitsDidChange`). The dot is the badge the
+	/// Unread Counts setting's Dot style uses, whatever that setting is.
 	func updateBadges() {
-		tabs[.stories]?.badgeValue = nil
-		tabs[.coverageGaps]?.badgeValue = nil
+		let visits = StoryListVisits.shared
+		let dot = UnreadCountDisplay.dot.text(for: 1)
+		setBadgeValue(visits.hasNewStories(in: .stories) ? dot : nil, of: tabs[.stories])
+		setBadgeValue(visits.hasNewStories(in: .coverageGaps) ? dot : nil, of: tabs[.coverageGaps])
+	}
+
+	func setBadgeValue(_ badgeValue: String?, of tab: UITab?) {
+		guard let tab, tab.badgeValue != badgeValue else {
+			return
+		}
+		tab.badgeValue = badgeValue
 	}
 
 	func tab(for uiTab: UITab) -> Tab? {

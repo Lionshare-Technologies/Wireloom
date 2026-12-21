@@ -121,6 +121,7 @@ The health of each subscription (`SubscriptionsHealth.md`), in the Feeds tab's l
 ## Other behaviour
 
 - **Settings** is a sheet, not a tab: `showSettings` and `showStoriesSettings` (the gear, ⌘,, the AI Summary and Coverage Gap panels' settings) are presented by the coordinator of the tab on screen (`SceneRouter.presentingCoordinator`). What Settings hands off to uses `presentingParentController`; a dinosaur's feed goes through `discloseFeed`.
+- **Notifications** (1.2) is a sheet too: `showNotifications(recordID:)` (`SceneCoordinator+Notifications.swift`), from the bell and from `StoryNotificationCenter.openNotificationsList`, which `SceneRouter.start` sets (`installNotificationsListOpener`). It hosts the shared `StoryNotificationsListView` in its own navigation stack with Done and a gear that pushes `NotificationsSettingsView`. Asked for again while it is up in the same window, the sheet that is there goes to the notification. A story chosen in it dismisses the sheet and then opens through `SceneRouter.open(_:)`; Choose Topics dismisses it and then calls `showTopics()`. Written 21 December 2026, not compiled or run when written.
 - **Next Unread** in Feeds moves across feeds as before. Elsewhere it stays in the list and goes round to the top; the timeline's Next footer is hidden there (`nextSidebarItemWithUnreadArticles` returns nil).
 - **Search.** The Search tab searches every article, with no scope bar. Other timelines have no search field.
 

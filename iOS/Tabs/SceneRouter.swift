@@ -69,6 +69,8 @@ import Account
 	func start(in window: UIWindow) {
 		feedsCoordinator.loadSavedFeedsListState()
 		window.rootViewController = tabBarController
+		// Wireloom: a notification of several stories opens the Notifications list (SceneCoordinator+Notifications).
+		installNotificationsListOpener()
 	}
 
 	// MARK: - Scene Lifecycle

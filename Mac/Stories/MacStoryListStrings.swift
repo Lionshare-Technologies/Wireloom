@@ -5,7 +5,8 @@
 //  The Mac main window's words for the 1.2 reading model
 //  (Technotes/Wireloom12Design.md 6): the sidebar dot, the marks on a story
 //  row, the filter menu, the Notifications item, and Save. Words the Mac
-//  shares with iPhone and iPad are in StoryListFilterStrings.swift.
+//  shares with iPhone and iPad are in StoryListFilterStrings.swift and
+//  StorySavingStrings.swift.
 //  Typographic apostrophes and ellipses as in the rest of the app.
 //
 
@@ -74,37 +75,7 @@ enum MacStoryListStrings {
 
 	// MARK: - Save
 
-	/// The Save toolbar item's label.
-	static var saveTitle: String {
-		NSLocalizedString("Save", comment: "Article toolbar: the Save button, which saves the article’s story")
-	}
-
-	static var saveStoryTitle: String {
-		NSLocalizedString("Save Story", comment: "Command: saves the story the article belongs to")
-	}
-
 	static var removeFromSavedTitle: String {
 		NSLocalizedString("Remove from Saved", comment: "Command: the story is no longer saved")
-	}
-
-	/// The Save menu's first item, checked while the story is saved.
-	static var savedTitle: String {
-		NSLocalizedString("Saved", comment: "Saving a story: the story is saved")
-	}
-
-	static var notifyMeOfUpdatesTitle: String {
-		NSLocalizedString("Notify Me of Updates", comment: "Saving a story: notify the reader when the saved story gains a source")
-	}
-
-	static var starThisArticleTitle: String {
-		NSLocalizedString("Star This Article", comment: "Save button menu: stars only the article showing")
-	}
-
-	static var unstarThisArticleTitle: String {
-		NSLocalizedString("Unstar This Article", comment: "Save button menu: removes the star from the article showing")
-	}
-
-	static var showSaveMenuAccessibilityActionName: String {
-		NSLocalizedString("Show Save Menu", comment: "VoiceOver, Save toolbar item: the action that shows its menu")
 	}
 }

@@ -178,11 +178,18 @@ private extension TimelineViewController {
 		if articles.anyArticleIsReadAndCanMarkUnread() {
 			menu.addItem(markUnreadMenuItem(articles))
 		}
-		if articles.anyArticleIsUnstarred() {
-			menu.addItem(markStarredMenuItem(articles))
-		}
-		if articles.anyArticleIsStarred() {
-			menu.addItem(markUnstarredMenuItem(articles))
+		if isStoryList {
+			// Wireloom: Stories and Coverage Gaps save the story instead of starring the article.
+			for saveItem in storySaveMenuItems(for: articles) {
+				menu.addItem(saveItem)
+			}
+		} else {
+			if articles.anyArticleIsUnstarred() {
+				menu.addItem(markStarredMenuItem(articles))
+			}
+			if articles.anyArticleIsStarred() {
+				menu.addItem(markUnstarredMenuItem(articles))
+			}
 		}
 		if let first = articles.first, self.articles.articlesAbove(article: first).canMarkAllAsRead() {
 			menu.addItem(markAboveReadMenuItem(articles))

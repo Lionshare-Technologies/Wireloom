@@ -12,6 +12,11 @@
 //  - Stories uses the same overlay, decided here too so the two never
 //    compete for it: a screen while the reader follows fewer than two
 //    feeds, and "No Stories" when the list is empty (StoriesListScreen.swift).
+//  - A list that is empty because of its filter says that instead of "No
+//    Stories" or "No Coverage Gaps" (StoryFilterEmptyScreen.swift), with
+//    Clear Filters; the locked screen and the fewer-than-two-feeds screen
+//    come first, as on iPhone and iPad. The Filtered-by bar is decided here
+//    too (TimelineViewController+StoryFilterBar.swift).
 //  - A row that shows a badge, and every Coverage Gaps row, has Show
 //    Coverage Gap in its contextual menu and as its VoiceOver custom action.
 //
@@ -30,6 +35,7 @@ extension TimelineViewController {
 		guard isViewLoaded, let scrollView = tableView.enclosingScrollView, let container = scrollView.superview else {
 			return
 		}
+		updateStoryFilterBar(above: scrollView) // Before the tip, which sits under the bar.
 		updateCoverageGapsTip(above: scrollView)
 		let existingOverlay = container.subviews.first { $0.identifier == CoverageGapsOverlay.identifier } as? NSHostingView<CoverageGapsOverlay>
 		guard let content = coverageGapsOverlayContent else {
@@ -52,12 +58,27 @@ extension TimelineViewController {
 		coverageGapsOverlayView = hostingView
 	}
 
+	/// True when the Filtered-by bar belongs above the list: a filter option is on, and the list is
+	/// not replaced by the locked screen or the fewer-than-two-feeds screen.
+	var showsStoryFilterBar: Bool {
+		guard !storyListFilter.isEmpty else {
+			return false
+		}
+		switch coverageGapsOverlayContent {
+		case .some(.locked), .some(.stories(.needsSources)):
+			return false
+		default:
+			return true
+		}
+	}
+
 	/// Takes the overlay and the tip away when the list leaves the window. They come back
 	/// with `updateCoverageGapsOverlay()` when it returns.
 	func removeCoverageGapsOverlayAndTip() {
 		coverageGapsOverlayView?.removeFromSuperview()
 		coverageGapsOverlayView = nil
 		coverageGapsTipController.update(isShown: false, above: nil, dismiss: {})
+		removeStoryFilterBar()
 	}
 
 	/// The one-time tip above the rows (design 10.6): while Coverage Gaps is unlocked and lists
@@ -124,7 +145,13 @@ private extension TimelineViewController {
 
 	var coverageGapsOverlayContent: CoverageGapsOverlay.Content? {
 		if isStoriesList {
-			return StoriesListState.current(rowCount: articles.count).map { .stories($0) }
+			guard let state = StoriesListState.current(rowCount: articles.count) else {
+				return nil
+			}
+			if state == .noStories, let filterEmptyKind = storyFilterEmptyKind(isCoverageGaps: false) {
+				return .filterEmpty(filterEmptyKind)
+			}
+			return .stories(state)
 		}
 		guard isCoverageGapsList else {
 			return nil
@@ -133,7 +160,13 @@ private extension TimelineViewController {
 		if !gapModel.isUnlocked {
 			return .locked(gapModel.feedMix)
 		}
-		return articles.isEmpty ? .empty : nil
+		guard articles.isEmpty else {
+			return nil
+		}
+		if let filterEmptyKind = storyFilterEmptyKind(isCoverageGaps: true) {
+			return .filterEmpty(filterEmptyKind)
+		}
+		return .empty
 	}
 
 	func makeCoverageGapsOverlay(content: CoverageGapsOverlay.Content) -> CoverageGapsOverlay {
@@ -144,6 +177,10 @@ private extension TimelineViewController {
 			appDelegate.addFeed(nil)
 		}, browseSources: {
 			appDelegate.showBrowseSources(nil)
+		}, chooseTopics: {
+			TopicsPreferences.show(topicID: nil)
+		}, clearFilters: { [weak self] in
+			self?.clearStoryListFilter()
 		})
 	}
 }
@@ -158,6 +195,8 @@ struct CoverageGapsOverlay: View {
 		case locked(CoverageGapFeedMix)
 		case empty
 		case stories(StoriesListState)
+		/// The list is empty because of its filter.
+		case filterEmpty(StoryFilterEmptyScreen.Kind)
 	}
 
 	static let identifier = NSUserInterfaceItemIdentifier("wireloomCoverageGapsOverlay")
@@ -166,6 +205,8 @@ struct CoverageGapsOverlay: View {
 	let labelFeeds: () -> Void
 	let addFeed: () -> Void
 	let browseSources: () -> Void
+	let chooseTopics: () -> Void
+	let clearFilters: () -> Void
 
 	var body: some View {
 		ZStack {
@@ -185,6 +226,8 @@ struct CoverageGapsOverlay: View {
 			StoriesNeedSourcesScreen(feedCount: feedCount, browseSources: browseSources)
 		case .stories(.noStories):
 			TimelineEmptyView(symbolName: StoriesListStrings.symbolName, title: StoriesListStrings.emptyTitle, message: StoriesListStrings.emptyMessage)
+		case .filterEmpty(let kind):
+			StoryFilterEmptyScreen(kind: kind, chooseTopics: chooseTopics, clearFilters: clearFilters)
 		}
 	}
 }

@@ -8,6 +8,12 @@
 //  set to its height so the first row (and, in the column layout, the
 //  column headers) start below it. The table and its data are unchanged.
 //
+//  The Filtered-by bar of a filtered story list
+//  (TimelineViewController+StoryFilterBar.swift) is put in the same place.
+//  This controller owns the scroll view's top inset for both: the bar says
+//  how high it is (`setTopOffset`), the tip starts under it, and the inset
+//  is the two heights together.
+//
 //  The height is measured at the list's width, as on iOS
 //  (CoverageGapsTipPresenter), and measured again whenever the list is
 //  laid out (TimelineViewController.viewDidLayout calls `layout()`).
@@ -23,7 +29,24 @@ import SwiftUI
 
 	private var hostingController: NSHostingController<CoverageGapsTipView>?
 	private var heightConstraint: NSLayoutConstraint?
+	private var topConstraint: NSLayoutConstraint?
 	private weak var scrollView: NSScrollView?
+	/// The height of the Filtered-by bar above the tip; 0 when there is none.
+	private var topOffset: CGFloat = 0.0
+
+	/// The Filtered-by bar above `scrollView` appeared, went away or was looked at again: the tip
+	/// starts `offset` points down, and the list's top inset makes room for both.
+	func setTopOffset(_ offset: CGFloat, for scrollView: NSScrollView) {
+		topOffset = offset
+		if let topConstraint, abs(topConstraint.constant - offset) > 0.5 {
+			topConstraint.constant = offset
+		}
+		if hostingController != nil, self.scrollView === scrollView {
+			layout()
+		} else {
+			Self.setTopInset(offset, of: scrollView)
+		}
+	}
 
 	/// Shows the tip above `scrollView`, or takes it away.
 	func update(isShown: Bool, above scrollView: NSScrollView?, dismiss: @escaping () -> Void) {
@@ -45,14 +68,16 @@ import SwiftUI
 		tipView.translatesAutoresizingMaskIntoConstraints = false
 		container.addSubview(tipView, positioned: .above, relativeTo: scrollView)
 		let newHeightConstraint = tipView.heightAnchor.constraint(equalToConstant: 0.0)
+		let newTopConstraint = tipView.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: topOffset)
 		NSLayoutConstraint.activate([
 			tipView.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
 			tipView.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
-			tipView.topAnchor.constraint(equalTo: scrollView.topAnchor),
+			newTopConstraint,
 			newHeightConstraint
 		])
 		hostingController = tipController
 		heightConstraint = newHeightConstraint
+		topConstraint = newTopConstraint
 		self.scrollView = scrollView
 		layout()
 	}
@@ -71,7 +96,7 @@ import SwiftUI
 		if abs(heightConstraint.constant - height) > 0.5 {
 			heightConstraint.constant = height
 		}
-		setTopInset(height)
+		Self.setTopInset(topOffset + height, of: scrollView)
 	}
 }
 
@@ -81,21 +106,34 @@ private extension CoverageGapsTipController {
 		hostingController?.view.removeFromSuperview()
 		hostingController = nil
 		heightConstraint = nil
+		topConstraint = nil
 		if let scrollView {
-			scrollView.contentInsets = NSEdgeInsetsZero
-			scrollView.automaticallyAdjustsContentInsets = true
+			// The Filtered-by bar, when there is one, keeps its room.
+			Self.setTopInset(topOffset, of: scrollView)
 		}
 		scrollView = nil
 	}
 
-	func setTopInset(_ top: CGFloat) {
-		guard let scrollView else {
+	/// Makes `top` points of room above the list, or with 0 gives the inset back to the system.
+	/// A list that was at its top stays at its top.
+	static func setTopInset(_ top: CGFloat, of scrollView: NSScrollView) {
+		guard top > 0.5 else {
+			if !scrollView.automaticallyAdjustsContentInsets {
+				scrollView.contentInsets = NSEdgeInsetsZero
+				scrollView.automaticallyAdjustsContentInsets = true
+			}
 			return
 		}
-		guard abs(scrollView.contentInsets.top - top) > 0.5 else {
+		guard scrollView.automaticallyAdjustsContentInsets || abs(scrollView.contentInsets.top - top) > 0.5 else {
 			return
 		}
+		let clipView = scrollView.contentView
+		let wasAtTop = clipView.bounds.minY <= 1.0 - scrollView.contentInsets.top
 		scrollView.automaticallyAdjustsContentInsets = false
 		scrollView.contentInsets = NSEdgeInsets(top: top, left: 0.0, bottom: 0.0, right: 0.0)
+		if wasAtTop {
+			clipView.scroll(to: NSPoint(x: clipView.bounds.minX, y: -top))
+			scrollView.reflectScrolledClipView(clipView)
+		}
 	}
 }

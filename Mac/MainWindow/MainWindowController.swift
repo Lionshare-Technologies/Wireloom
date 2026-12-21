@@ -34,6 +34,8 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	// Wireloom: the Coverage Gap popover, and a sheet over the window: Your Feeds by Side or Feed Lean Labels.
 	private let coverageGapPopoverController = CoverageGapPopoverController()
 	private var coverageGapSheetController: NSViewController?
+	// Wireloom: the Notifications popover. See MainWindowController+StoryNotifications.swift.
+	let notificationsPopoverController = NotificationsPopoverController()
 	private var sharingServiceDelegate: SharingServiceDelegate?
 
 	private let windowAutosaveName = NSWindow.FrameAutosaveName("MainWindow")
@@ -151,6 +153,8 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 		coverageGapPopoverController.mainWindowController = self
 		NotificationCenter.default.addObserver(self, selector: #selector(summaryDidChange(_:)), name: .StorySummaryDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(summaryDidChange(_:)), name: .StoriesDidChange, object: nil)
+		// Wireloom: the filter menu, Save and Notifications.
+		setUpStoryCommands()
 
 		DispatchQueue.main.async {
 			self.updateWindowTitle()
@@ -389,6 +393,36 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 
 		if item.action == #selector(toggleStarred(_:)) {
 			return validateToggleStarred(item)
+		}
+
+		// Wireloom: the Star toolbar item is Save while a story from Stories or Coverage Gaps is showing.
+		if item.action == #selector(toolbarStarOrSave(_:)) {
+			if let story = storyForSaving {
+				configureSaveToolbarItem(item, story: story)
+				return true
+			}
+			configureStarToolbarItem(item)
+			return validateToggleStarred(item)
+		}
+
+		if item.action == #selector(toggleStorySaved(_:)) {
+			return validateToggleStorySaved(item)
+		}
+
+		if item.action == #selector(toggleStoryNotifiesOfUpdates(_:)) {
+			return validateToggleStoryNotifiesOfUpdates(item)
+		}
+
+		if item.action == #selector(toggleStarOfArticleShowing(_:)) {
+			return validateToggleStarOfArticleShowing(item)
+		}
+
+		if item.action == #selector(toggleStoryListFilterOption(_:)) || item.action == #selector(chooseStoryTopics(_:)) {
+			return validateStoryListFilterCommand(item)
+		}
+
+		if item.action == #selector(showNotifications(_:)) {
+			return validateShowNotifications(item)
 		}
 
 		if item.action == #selector(markAboveArticlesAsRead(_:)) {
@@ -956,6 +990,11 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 	}
 
 	@IBAction func toggleReadArticlesFilter(_ sender: Any?) {
+		// Wireloom: in Stories and Coverage Gaps the toolbar item, and the button above the list, open the filter menu.
+		if storyListTimelineViewController != nil, let button = sender as? NSButton {
+			showStoryListFilterMenu(from: button)
+			return
+		}
 		timelineContainerViewController?.toggleReadFilter()
 	}
 
@@ -977,6 +1016,31 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 
 	@objc func selectArticleTheme(_ menuItem: NSMenuItem) {
 		ArticleThemesManager.shared.currentThemeName = menuItem.title
+	}
+}
+
+// MARK: - Wireloom: what the extensions in Mac/Stories need of the window
+
+extension MainWindowController {
+
+	/// The article list while it shows Stories or Coverage Gaps: not search results, and not while
+	/// Subscriptions has its place. Nil otherwise.
+	var storyListTimelineViewController: TimelineViewController? {
+		guard timelineSourceMode == .regular, !isShowingSubscriptions, let timelineViewController = timelineContainerViewController?.regularTimelineViewController, timelineViewController.isStoryList else {
+			return nil
+		}
+		return timelineViewController
+	}
+
+	/// Hide Opened is the list's hide-read state.
+	func toggleReadArticlesFilterInTimeline() {
+		timelineContainerViewController?.toggleReadFilter()
+	}
+
+	/// A filter option of the story list showing was turned on or off.
+	func storyListFilterDidChange() {
+		timelineContainerViewController?.storyListFilterDidChange()
+		makeToolbarValidate()
 	}
 }
 
@@ -1340,8 +1404,10 @@ extension MainWindowController: NSToolbarDelegate {
 			return buildToolbarButton(.markRead, title, Assets.Images.readClosed, "toggleRead:")
 
 		case .markStar:
-			let title = NSLocalizedString("Star", comment: "Star")
-			return buildToolbarButton(.markStar, title, Assets.Images.starOpen, "toggleStarred:")
+			return buildStarOrSaveToolbarItem() // Wireloom: Star, or Save for a story. See MainWindowController+StorySaving.swift.
+
+		case .notifications:
+			return buildNotificationsToolbarItem()
 
 		case .nextUnread:
 			let title = NSLocalizedString("Next Unread", comment: "Next Unread")
@@ -1406,6 +1472,7 @@ extension MainWindowController: NSToolbarDelegate {
 			.sidebarTrackingSeparator,
 			.markAllAsRead,
 			.toggleReadArticlesFilter,
+			.notifications,
 			.timelineTrackingSeparator,
 			.flexibleSpace,
 			.nextUnread,
@@ -1430,6 +1497,7 @@ extension MainWindowController: NSToolbarDelegate {
 			.sidebarTrackingSeparator,
 			.markAllAsRead,
 			.toggleReadArticlesFilter,
+			.notifications,
 			.timelineTrackingSeparator,
 			.markRead,
 			.markStar,
@@ -1539,6 +1607,7 @@ private extension MainWindowController {
 			let toolbar = makeToolbar()
 			window.toolbar = toolbar
 			addSummarizeToolbarItemOnce(to: toolbar)
+			addNotificationsToolbarItemOnce(to: toolbar)
 		}
 
 		window.contentView?.layoutSubtreeIfNeeded()
@@ -1653,6 +1722,8 @@ private extension MainWindowController {
 		switch action {
 		case #selector(markAllAsRead(_:)),
 			 #selector(toggleReadArticlesFilter(_:)),
+			 #selector(toggleStoryListFilterOption(_:)),
+			 #selector(chooseStoryTopics(_:)),
 			 #selector(cleanUp(_:)),
 			 #selector(sortArticlesByField(_:)),
 			 #selector(sortArticlesAscending(_:)),
@@ -2212,6 +2283,11 @@ private extension MainWindowController {
 	func validateToggleReadArticles(_ item: NSValidatedUserInterfaceItem) -> Bool {
 		let showCommand = NSLocalizedString("Show Read Articles", comment: "Command")
 		let hideCommand = NSLocalizedString("Hide Read Articles", comment: "Command")
+
+		// Wireloom: in Stories and Coverage Gaps the toolbar item is the filter menu's button.
+		if let toolbarItem = item as? NSToolbarItem, configureFilterToolbarItemForStoryList(toolbarItem) {
+			return true
+		}
 
 		guard let isReadFiltered = timelineContainerViewController?.isReadFiltered else {
 			(item as? NSMenuItem)?.title = hideCommand

@@ -93,6 +93,7 @@ import Images
 		UNUserNotificationCenter.current().delegate = self
 		UserNotificationManager.shared.start()
 		StoryCoordinator.shared.start()
+		StoryNotificationCenter.shared.start()
 
 		ArticleThemesManager.shared.start()
 		NetworkMonitor.shared.start()
@@ -139,7 +140,8 @@ import Images
 	}
 
 	private func updateBadge() {
-		// Wireloom 1.2: no unread count on the badge. The notifications engine sets it from StoryNotificationCenter.shared.unseenCount.
+		// Wireloom 1.2: no unread count on the badge. It is the number of unseen story notifications; StoryNotificationCenter sets it.
+		StoryNotificationCenter.shared.updateBadge()
 	}
 
 	// MARK: Notifications
@@ -216,6 +218,14 @@ import Images
 	}
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+		// Wireloom: while the app is in front, a story notification goes in the Notifications list with no banner or sound.
+		if StoryNotificationCenter.isStoryNotification(identifier: notification.request.identifier) {
+			Task { @MainActor in
+				StoryNotificationCenter.shared.notificationDidArrive()
+			}
+			completionHandler([])
+			return
+		}
 		completionHandler([.list, .banner, .badge, .sound])
     }
 
@@ -336,6 +346,8 @@ private extension AppDelegate {
 				// The story lists count their unread articles a moment after the stories change.
 				try? await Task.sleep(for: .seconds(1))
 			} else {
+				// Wireloom: story notifications for what the refresh brought, before the app is suspended.
+				await StoryNotificationCenter.shared.evaluateNow()
 				Self.logger.info("Refresh progress complete.")
 				return true
 			}
@@ -481,6 +493,10 @@ private extension AppDelegate {
 			let feeds = AccountManager.shared.activeAccounts.flatMap { $0.flattenedFeeds() }
 			IconImageCache.shared.prefetchImagesForFeeds(feeds)
 			let didRefresh = await AccountManager.shared.refreshAll(errorHandler: ErrorHandler.log)
+			if !Task.isCancelled {
+				// Wireloom: story notifications, once the new articles are grouped into stories.
+				await StoryNotificationCenter.shared.refreshDidFinish()
+			}
 			if !Task.isCancelled {
 				await WidgetDataEncoder.shared?.encodeAndWait()
 			}

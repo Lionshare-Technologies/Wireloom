@@ -205,6 +205,11 @@ import Account
 	// MARK: - External Actions
 
 	func handle(_ response: UNNotificationResponse) {
+		// Wireloom: a story notification opens its story, or the Notifications list (SceneRouter+StoryNotifications).
+		if let target = StoryNotificationCenter.shared.target(for: response) {
+			open(target)
+			return
+		}
 		show(.feeds) { coordinator in
 			coordinator.handle(response)
 		}

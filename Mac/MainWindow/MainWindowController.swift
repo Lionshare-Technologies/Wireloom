@@ -179,6 +179,33 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 		currentTimelineViewController?.goToDeepLink(for: articlePathUserInfo)
 	}
 
+	/// Wireloom: a tapped story notification: its story in Stories (Coverage Gaps for a gap), selected once the
+	/// list has loaded, or the Notifications list for a combined notification and the digest.
+	func open(_ target: StoryNotificationTarget) {
+		switch target {
+		case .list(let recordID):
+			StoryNotificationCenter.shared.openNotificationsList?(recordID)
+		case .story(let story, let inCoverageGaps):
+			guard let article = StoryNotificationCenter.shared.listedArticle(for: story) else {
+				return
+			}
+			let smartFeeds = SmartFeedsController.shared
+			guard smartFeeds.isShown(inCoverageGaps ? smartFeeds.coverageGapsFeed : smartFeeds.storiesFeed) else {
+				showArticle(withPath: article.pathUserInfo)
+				return
+			}
+			if inCoverageGaps {
+				sidebarViewController?.gotoCoverageGaps(nil)
+			} else {
+				sidebarViewController?.gotoStories(nil)
+			}
+			// As the widgets do on iOS: wait for the list before selecting the article.
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+				self.currentTimelineViewController?.goToDeepLink(for: article.pathUserInfo)
+			}
+		}
+	}
+
 	func handle(_ activity: NSUserActivity) {
 		guard let userInfo = activity.userInfo else { return }
 		guard let articlePathUserInfo = userInfo[UserInfoKey.articlePath] as? [AnyHashable: Any] else { return }

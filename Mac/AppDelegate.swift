@@ -271,6 +271,7 @@ let appName = "Wireloom"
 		UNUserNotificationCenter.current().delegate = self
 		UserNotificationManager.shared.start()
 		StoryCoordinator.shared.start()
+		StoryNotificationCenter.shared.start()
 
 		#if DEBUG
 		refreshTimer!.update()
@@ -524,6 +525,14 @@ let appName = "Wireloom"
 	// MARK: UNUserNotificationCenterDelegate
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+		// Wireloom: while the app is in front, a story notification goes in the Notifications list with no banner or sound.
+		if StoryNotificationCenter.isStoryNotification(identifier: notification.request.identifier) {
+			Task { @MainActor in
+				StoryNotificationCenter.shared.notificationDidArrive()
+			}
+			completionHandler([])
+			return
+		}
         completionHandler([.banner, .badge, .sound])
     }
 
@@ -547,7 +556,12 @@ let appName = "Wireloom"
 			case UserNotificationManager.ActionIdentifier.markAsStarred:
 				handleMarkAsStarred(userInfo: userInfo)
 			default:
-				mainWindowController?.handle(response)
+				// Wireloom: a story notification opens its story, or the Notifications list.
+				if let target = StoryNotificationCenter.shared.target(for: response) {
+					createAndShowMainWindowIfNecessary().open(target)
+				} else {
+					mainWindowController?.handle(response)
+				}
 			}
 			wrappedCompletionHandler.value()
 		}
@@ -575,7 +589,8 @@ let appName = "Wireloom"
 
 	// MARK: - Dock Badge
 	@objc func updateDockBadge() {
-		// Wireloom 1.2: no unread count on the Dock badge. The notifications engine sets it from StoryNotificationCenter.shared.unseenCount.
+		// Wireloom 1.2: no unread count on the Dock badge. It is the number of unseen story notifications; StoryNotificationCenter sets it.
+		StoryNotificationCenter.shared.updateBadge()
 	}
 
 	// MARK: - Actions

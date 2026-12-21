@@ -108,6 +108,13 @@ private extension UserNotificationManager {
 														hiddenPreviewsBodyPlaceholder: "",
 														options: [])
 
-		UNUserNotificationCenter.current().setNotificationCategories([newArticleCategory])
+		// Wireloom: story notifications have their own category, with no actions; this call replaces every category.
+		let storyCategory = UNNotificationCategory(identifier: StoryNotificationCenter.categoryIdentifier,
+												   actions: [],
+												   intentIdentifiers: [],
+												   hiddenPreviewsBodyPlaceholder: "",
+												   options: [])
+
+		UNUserNotificationCenter.current().setNotificationCategories([newArticleCategory, storyCategory])
 	}
 }

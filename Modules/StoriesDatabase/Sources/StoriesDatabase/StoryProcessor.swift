@@ -18,6 +18,9 @@ import StoryKit
 ///   which story an article belonged to. They are only in the database and
 ///   in memory here; they no longer grow, and their features are dropped.
 ///
+/// Retained stories (the reader's saved stories) are never deleted for age:
+/// they stay archived, with their members and summaries, however old.
+///
 /// Every call returns a `StoriesSnapshot` of both tiers.
 public actor StoryProcessor {
 
@@ -34,9 +37,13 @@ public actor StoryProcessor {
 	private var archivedStoriesByID = [String: Story]()
 	private var archivedStoryIDsByArticle = [ArticleKey: String]()
 	private var restoreTask: Task<Void, Never>?
+	private var retainedStoryIDs: Set<String>
 
-	public init(database: StoriesDatabase, configuration: ClusteringConfiguration = .standard, embedder: any TextEmbedder = TFIDFEmbedder(), entityExtractor: any EntityExtractor = HeuristicEntityExtractor(), retention: TimeInterval = StoryProcessor.defaultRetention) {
+	/// `retainedStoryIDs` are never deleted for age; pass them here so the
+	/// first restore keeps them, and change them with `setRetainedStoryIDs(_:)`.
+	public init(database: StoriesDatabase, configuration: ClusteringConfiguration = .standard, embedder: any TextEmbedder = TFIDFEmbedder(), entityExtractor: any EntityExtractor = HeuristicEntityExtractor(), retention: TimeInterval = StoryProcessor.defaultRetention, retainedStoryIDs: Set<String> = []) {
 		self.database = database
+		self.retainedStoryIDs = retainedStoryIDs
 		self.configuration = configuration
 		self.retention = max(retention, configuration.window)
 		self.embedder = embedder
@@ -45,6 +52,12 @@ public actor StoryProcessor {
 	}
 
 	// MARK: - API
+
+	/// The stories kept whatever their age. A story no longer retained is
+	/// deleted by the next `prune` once it is past `retention`.
+	public func setRetainedStoryIDs(_ storyIDs: Set<String>) {
+		retainedStoryIDs = storyIDs
+	}
 
 	/// Loads stored stories, deleting those past `retention`. Every other call
 	/// does this first if it has not been done, so calling it is optional.
@@ -136,14 +149,14 @@ public actor StoryProcessor {
 			}
 		}
 
-		let expiredStories = archivedStoriesByID.values.filter { $0.endDate < retentionStart }
+		let expiredStories = archivedStoriesByID.values.filter { $0.endDate < retentionStart && !retainedStoryIDs.contains($0.id) }
 		for story in expiredStories {
 			unarchive(story)
 		}
 
 		await database.deleteFeatures(articleKeysLeavingWindow)
 		if !expiredStories.isEmpty {
-			await database.deleteStories(endingBefore: retentionStart)
+			await database.deleteStories(endingBefore: retentionStart, retaining: retainedStoryIDs)
 		}
 		return snapshot()
 	}
@@ -186,8 +199,13 @@ private extension StoryProcessor {
 		let windowStart = now.addingTimeInterval(-configuration.window)
 		let retentionStart = now.addingTimeInterval(-retention)
 
-		await database.deleteStories(endingBefore: retentionStart)
-		let storedStories = await database.fetchStories(endingOnOrAfter: retentionStart)
+		await database.deleteStories(endingBefore: retentionStart, retaining: retainedStoryIDs)
+		var storedStories = await database.fetchStories(endingOnOrAfter: retentionStart)
+		let restoredStoryIDs = Set(storedStories.map(\.id))
+		let oldRetainedStoryIDs = retainedStoryIDs.subtracting(restoredStoryIDs)
+		if !oldRetainedStoryIDs.isEmpty {
+			storedStories += await database.fetchStories(withIDs: oldRetainedStoryIDs)
+		}
 
 		var activeStories = [Story]()
 		for story in storedStories {

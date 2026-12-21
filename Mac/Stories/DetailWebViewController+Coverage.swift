@@ -4,7 +4,8 @@
 //
 //  Opens the article behind a link in the article view's Coverage section,
 //  the AI Summary panel on Story when the link is the section’s summary link,
-//  or the Coverage Gap panel for the section’s Show Details.
+//  or the Coverage Gap panel for the section’s Show Details; and Settings on
+//  Topics for a topic in the Topics block.
 //
 
 import AppKit
@@ -38,7 +39,12 @@ extension DetailWebViewController {
 			return true
 		}
 		if ArticleTopicsSection.isTopicLink(url) {
-			// A topic under the article. The Mac has no Topics screen yet, so nothing opens.
+			// A topic under the article: Settings opens on Topics with it selected,
+			// after this link’s navigation has been cancelled.
+			let topicID = ArticleTopicsSection.topicID(forLink: url)
+			DispatchQueue.main.async {
+				TopicsPreferences.show(topicID: topicID)
+			}
 			return true
 		}
 		guard let linkedArticle = ArticleCoverageSection.article(forLink: url),

@@ -23,6 +23,7 @@ import Foundation
 import Articles
 import Account
 import StoryKit
+import StoriesDatabase
 
 @MainActor @Observable final class SavedStories {
 

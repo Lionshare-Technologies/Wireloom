@@ -118,6 +118,74 @@ A story's members still leave it when their articles are deleted (an article dro
 
 `hasUpdate(_:)` is true when the story is saved and has a source not in `seenSourceIDs`. Opening the story (reading its lead article anywhere, or the screens calling `markUpdateSeen(_:)`) makes its sources seen. `newSourceNames(since:in:)` names the sources first seen after a date, in the order they arrived, for the notifications engine's wording.
 
+## The Mac
+
+The Mac's main window shows the model in its own forms (`Wireloom12Design.md`, section 6). The code is in `Mac/Stories` unless noted. It was written without a compiler and has not been built or run.
+
+| What | Where |
+|---|---|
+| The sidebar dot | `UnreadCountView.showsNewStoriesDot`, `SidebarCell`, `SidebarViewController.configureUnreadCount` |
+| Visits | `TimelineViewController+StoryListVisits.swift` |
+| Row marks: new, opened, saved, Updated | `TimelineStoryRow.swift`, `TimelineTableCellView`, `TimelineColumnCellViews.swift` |
+| The filter menu and its commands | `MainWindowController+StoryListFilter.swift` |
+| The Filtered-by bar, the filter's empty screens | `TimelineViewController+StoryFilterBar.swift`, `TimelineViewController+CoverageGaps.swift` |
+| Save | `MainWindowController+StorySaving.swift` |
+| The Notifications item and popover | `MainWindowController+StoryNotifications.swift`, `NotificationsPopoverController.swift` |
+| The main menu's commands | `StoryMainMenuItems.swift` |
+| Words | `MacStoryListStrings.swift`, with the shared `StoryListFilterStrings` and `StorySavingStrings` |
+
+### Sidebar
+
+The Stories and Coverage Gaps rows show an 8 point accent dot where the unread count sits while `SmartFeedsController.newStoriesDot(for:)` is true (white on a selected row), and nothing otherwise. The rows follow `StoryListVisitsDidChange`. VoiceOver reads the value "New stories".
+
+### Visits
+
+`TimelineViewController.updateStoryListVisit()` is called when the list changes, appears, scrolls, and when the window or the app gains or loses focus, and tells `StoryListVisits` what changed:
+
+- `listDidAppear` when a story list is shown: its sidebar row is selected, it comes back from search results, or the app becomes active again with it showing. Coming back to the app is a new visit, so the rows marked new are those that arrived since the reader last had the list in front of them; the visit is ended before anything is reported, so its baseline is the marker as the last look left it.
+- `listDidShowTop` while the app is active, the window is key and on screen, and the list is scrolled to its top (the clip view's origin is at minus the scroll view's top inset).
+- `listDidLeaveTop` when the reader scrolls away, selects another sidebar item, the list gives way to search results, or the window stops being key.
+
+There is no "New since your last visit" line and no new-stories capsule on the Mac.
+
+### Rows
+
+`TimelineCellData.storyRow` (`TimelineStoryRowState`: new, opened, saved, has an update) is set for every row of the two lists and is nil elsewhere.
+
+- **Opened** stories are dimmed by the path Fade Read Articles uses (`applyReadFading`), always, whatever that setting. The row's article is the story's lead article, so its read status says it at once; `StoryCoordinator.isOpened` is asked too.
+- **The leading dot** shows for a story in `newStoryIDs`. The star is never shown in that slot in these lists.
+- **Saved**: a small filled bookmark in the accent colour at the row's trailing bottom corner. It is drawn in the row's bottom padding, where none of the row's layouts puts anything, so no text gives way to it.
+- **Updated**: the tag sits on the date's line, directly before the date, and the coverage line ends before it. It is left out when the coverage line would keep less than 64 points. Its text is no larger than the date's.
+- Row heights are unchanged: the marks are placed after the row is laid out (`TimelineCellLayout.addingStoryMarks`).
+- **Column layout**: the unread column's dot marks new stories and the star column shows the saved bookmark. There is no Updated tag there: a row is one line of columns and none has room for it.
+- Rows are redrawn in place on `StoryListVisitsDidChange`, `SavedStoriesDidChange` and status changes.
+- Selecting a row calls `SavedStories.markUpdateSeen`, so a saved story whose lead article was already read loses its tag when opened.
+- A row's contextual menu has Save Story (or Remove from Saved) and Notify Me of Updates where other lists have Mark as Starred.
+
+### Filter
+
+While Stories or Coverage Gaps is showing, the toolbar's read filter item opens a menu instead of toggling: Today, Hide Opened, Followed Topics, Saved, then Choose Topics…, which opens Settings on Topics. Its symbol is filled while any option is on. The filter button above the list (standard layout) does the same. The item stays the same toolbar item (`toggleReadArticlesFilter`), so saved toolbar arrangements keep it; its action opens the menu when a button sent it and a story list is showing. Hide Read Articles in the View menu (⇧⌘H) still toggles the hide-read state, which is Hide Opened.
+
+The View menu has the same commands in a submenu, Filter Stories, after Hide Read Articles. They are enabled only while a story list is showing.
+
+**The Filtered-by bar.** While an option is on, a 28 point bar sits above the list: "Filtered by Today and Saved" with the names emphasised, and Clear. It is a sibling of the list's scroll view in the timeline's container, pinned to the scroll view's top, and the scroll view's top content inset makes room for it: the way the Coverage Gaps tip is put there. `CoverageGapsTipController` owns the inset for both; with both showing the tip sits under the bar. The bar is not shown over the locked screen or the fewer-than-two-feeds screen.
+
+**Empty states.** As on iPhone and iPad: the locked screen and the fewer-than-two-feeds screen first, then `StoryFilterEmptyScreen` when the list is empty and an option is on, then "No Stories" and "No Coverage Gaps".
+
+### Save
+
+While the article showing was opened from Stories or Coverage Gaps and belongs to a story, the toolbar's Star item is Save: a bookmark, filled when saved. A click saves or unsaves. Holding the button down, or a secondary click, opens its menu: Saved, Notify Me of Updates (enabled while saved), then Star This Article or Unstar This Article, which acts on the article showing. In Text Only mode and the overflow menu the item is that menu. Elsewhere the item is Star as before.
+
+The Article menu keeps Mark as Starred and has Save Story (Remove from Saved for a saved story) and Notify Me of Updates after it.
+
+### Notifications
+
+A toolbar item with a bell, in the default toolbar after the filter item, and added there once to a toolbar arranged before it existed. A red dot, 7 points across, sits at the bell's top right while `StoryNotificationCenter.unseenCount` is above zero. It opens a popover, 360 by 480 points, with `StoryNotificationsListView` and a bar under it with Notification Settings…. Choosing a story closes the popover and opens the story (`MainWindowController.open`). The window sets `StoryNotificationCenter.openNotificationsList` to show the popover at a notification's row. View > Notifications does the same as the item.
+
+### Mark All as Read
+
+Disabled in the two lists, in the toolbar and in the menu: both validate through `TimelineViewController.canMarkAllAsRead()`.
+
 ## Not done
 
 - The screens: the dot, dimmed rows, the new-row indicator (Mac), the line and the capsule (iOS), Save, Notify Me of Updates, the Updated tag, the filter menu's Hide Opened and Saved, the scope setting.

@@ -185,23 +185,13 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 		switch target {
 		case .list(let recordID):
 			StoryNotificationCenter.shared.openNotificationsList?(recordID)
-		case .story(let story, let inCoverageGaps):
-			guard let article = StoryNotificationCenter.shared.listedArticle(for: story) else {
-				return
-			}
-			let smartFeeds = SmartFeedsController.shared
-			guard smartFeeds.isShown(inCoverageGaps ? smartFeeds.coverageGapsFeed : smartFeeds.storiesFeed) else {
-				showArticle(withPath: article.pathUserInfo)
-				return
-			}
-			if inCoverageGaps {
-				sidebarViewController?.gotoCoverageGaps(nil)
-			} else {
-				sidebarViewController?.gotoStories(nil)
-			}
-			// As the widgets do on iOS: wait for the list before selecting the article.
-			DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
-				self.currentTimelineViewController?.goToDeepLink(for: article.pathUserInfo)
+		case .story(let storyID, let kind, let recordID):
+			Task {
+				guard let destination = await StoryNotificationCenter.shared.destination(forStoryID: storyID, kind: kind) else {
+					StoryNotificationCenter.shared.openNotificationsList?(recordID)
+					return
+				}
+				self.showStoryNotificationDestination(destination)
 			}
 		}
 	}
@@ -211,6 +201,26 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 		guard let articlePathUserInfo = userInfo[UserInfoKey.articlePath] as? [AnyHashable: Any] else { return }
 		sidebarViewController?.deepLinkRevealAndSelect(for: articlePathUserInfo)
 		currentTimelineViewController?.goToDeepLink(for: articlePathUserInfo)
+	}
+
+	/// Wireloom: a story notification's article, selected in Stories or Coverage Gaps once the list has loaded;
+	/// in its own feed when that list is hidden.
+	private func showStoryNotificationDestination(_ destination: StoryNotificationDestination) {
+		let article = destination.article
+		let smartFeeds = SmartFeedsController.shared
+		guard smartFeeds.isShown(destination.inCoverageGaps ? smartFeeds.coverageGapsFeed : smartFeeds.storiesFeed) else {
+			showArticle(withPath: article.pathUserInfo)
+			return
+		}
+		if destination.inCoverageGaps {
+			sidebarViewController?.gotoCoverageGaps(nil)
+		} else {
+			sidebarViewController?.gotoStories(nil)
+		}
+		// As the widgets do on iOS: wait for the list before selecting the article.
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+			self.currentTimelineViewController?.goToDeepLink(for: article.pathUserInfo)
+		}
 	}
 
 	/// Wireloom: shows an article chosen in the article view’s Coverage section.

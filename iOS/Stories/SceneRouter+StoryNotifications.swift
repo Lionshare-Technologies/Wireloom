@@ -9,7 +9,6 @@
 //
 
 import UIKit
-import StoryKit
 
 extension SceneRouter {
 
@@ -17,17 +16,20 @@ extension SceneRouter {
 		switch target {
 		case .list(let recordID):
 			StoryNotificationCenter.shared.openNotificationsList?(recordID)
-		case .story(let story, let inCoverageGaps):
-			guard let article = StoryNotificationCenter.shared.listedArticle(for: story) else {
-				return
-			}
-			let articlePath = article.pathUserInfo
-			// A hidden Stories or Coverage Gaps tab gives way to Feeds (`show(_:then:)`).
-			show(inCoverageGaps ? .coverageGaps : .stories) { coordinator in
-				if coordinator.role.pinnedSmartFeed != nil {
-					coordinator.showPinnedList(articleUserInfo: [UserInfoKey.articlePath: articlePath])
-				} else {
-					coordinator.showArticle(withPath: articlePath)
+		case .story(let storyID, let kind, let recordID):
+			Task {
+				guard let destination = await StoryNotificationCenter.shared.destination(forStoryID: storyID, kind: kind) else {
+					StoryNotificationCenter.shared.openNotificationsList?(recordID)
+					return
+				}
+				let article = destination.article
+				// A hidden Stories or Coverage Gaps tab gives way to Feeds (`show(_:then:)`).
+				self.show(destination.inCoverageGaps ? .coverageGaps : .stories) { coordinator in
+					if coordinator.role.pinnedSmartFeed != nil {
+						coordinator.showPinnedList(articleUserInfo: [UserInfoKey.articlePath: article.pathUserInfo])
+					} else {
+						coordinator.showArticle(withPath: article.pathUserInfo)
+					}
 				}
 			}
 		}

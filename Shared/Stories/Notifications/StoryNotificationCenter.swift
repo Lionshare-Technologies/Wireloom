@@ -30,10 +30,17 @@ extension Notification.Name {
 
 /// Where tapping a story notification goes.
 enum StoryNotificationTarget {
-	/// The story, in Coverage Gaps when `inCoverageGaps`, else in Stories.
-	case story(Story, inCoverageGaps: Bool)
+	/// One story: see `destination(forStoryID:kind:)`. When the story is gone, the list at the record's row.
+	case story(storyID: String, kind: StoryNotificationKind, recordID: String)
 	/// The Notifications list, at the record's row: a combined notification or the digest.
 	case list(recordID: String)
+}
+
+/// The article that stands for a notification's story, and the list to show it in.
+struct StoryNotificationDestination {
+	let article: Article
+	/// Coverage Gaps for a gap the story still has, else Stories.
+	let inCoverageGaps: Bool
 }
 
 @MainActor @Observable final class StoryNotificationCenter {
@@ -261,11 +268,26 @@ enum StoryNotificationTarget {
 			return .list(recordID: recordID)
 		}
 		markSeen(recordID: recordID)
-		guard record.storyIDs.count == 1, let storyID = record.storyIDs.first, let story = story(withID: storyID) else {
+		guard record.storyIDs.count == 1, let storyID = record.storyIDs.first else {
 			return .list(recordID: recordID)
 		}
-		let inCoverageGaps = record.kind == .coverageGap && StoryCoordinator.shared.isCoverageGap(story)
-		return .story(story, inCoverageGaps: inCoverageGaps)
+		return .story(storyID: storyID, kind: record.kind, recordID: recordID)
+	}
+
+	/// The article to open for a notification's story, and where. At a
+	/// launch from the notification the stories are still being restored;
+	/// this waits for them (at most 15 seconds). Nil when the story is gone.
+	func destination(forStoryID storyID: String, kind: StoryNotificationKind) async -> StoryNotificationDestination? {
+		let coordinator = StoryCoordinator.shared
+		let deadline = Date().addingTimeInterval(15)
+		while coordinator.snapshotVersion == 0 && Date() < deadline {
+			try? await Task.sleep(for: .milliseconds(200))
+		}
+		guard let story = story(withID: storyID), let article = listedArticle(for: story) else {
+			return nil
+		}
+		let inCoverageGaps = kind == .coverageGap && coordinator.isCoverageGap(story)
+		return StoryNotificationDestination(article: article, inCoverageGaps: inCoverageGaps)
 	}
 
 	/// The article that stands for `story` in Stories and Coverage Gaps: its

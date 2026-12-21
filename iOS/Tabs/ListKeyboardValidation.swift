@@ -37,7 +37,8 @@ extension MainTimelineViewController {
 		if action == #selector(navigateToDetail(_:)) {
 			return coordinator?.canNavigateToDetail ?? false
 		}
-		if action == #selector(markAllAsRead(_:)), !(coordinator?.canMarkAllAsReadInTimeline ?? false) {
+		// The timeline also has markAllAsRead(_ articles:), which is not the command.
+		if action == #selector(markAllAsRead(_:) as (Any?) -> Void), !(coordinator?.canMarkAllAsReadInTimeline ?? false) {
 			return false
 		}
 		return super.canPerformAction(action, withSender: sender)

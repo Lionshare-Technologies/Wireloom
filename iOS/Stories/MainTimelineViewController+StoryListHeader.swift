@@ -5,9 +5,9 @@
 //  The Stories and Coverage Gaps lists' filter and what sits above their
 //  first story (Technotes/Wireloom11Design.md 3 and 4):
 //
-//  - The Filter button opens a menu there: Today, Unread and Followed
-//    Topics, any combination, then Choose Topics. Every other list keeps
-//    the button that toggles its read filter.
+//  - The Filter button opens a menu there: Today, Hide Opened, Followed
+//    Topics and Saved, any combination, then Choose Topics. Every other
+//    list keeps the button that toggles its read filter.
 //  - The Your Feeds by Lean card (Coverage Gaps) and the Filtered-by line
 //    (either list, while an option is on) are the header of the list's one
 //    section, so they scroll with the rows and are no part of the data
@@ -153,7 +153,7 @@ extension MainTimelineViewController {
 
 	// MARK: - Notifications
 
-	/// Today or Followed Topics was turned on or off. The coordinator refetches the list; the
+	/// Today, Followed Topics or Saved was turned on or off. The coordinator refetches the list; the
 	/// button and the line show the change at once.
 	@objc func handleStoryListFilterDidChange(_ notification: Notification) {
 		guard isViewLoaded, usesStoryListFilterMenu else {
@@ -183,13 +183,14 @@ private extension MainTimelineViewController {
 		return UIMenu(children: [element])
 	}
 
-	/// Today, Unread, Followed Topics, then Choose Topics under a divider.
+	/// Today, Hide Opened, Followed Topics, Saved, then Choose Topics under a divider.
 	func storyListFilterMenuElements() -> [UIMenuElement] {
 		let filter = coordinator?.storyListFilter ?? []
 		let options: [UIMenuElement] = [
 			storyListFilterAction(.today, title: StoryListFilterStrings.todayTitle, symbolName: StoryListFilterStrings.todaySymbolName, filter: filter),
-			storyListFilterAction(.unread, title: StoryListFilterStrings.unreadTitle, symbolName: StoryListFilterStrings.unreadSymbolName, filter: filter),
-			storyListFilterAction(.followedTopics, title: StoryListFilterStrings.followedTopicsTitle, symbolName: StoryListFilterStrings.followedTopicsSymbolName, filter: filter)
+			storyListFilterAction(.unread, title: StoryListFilterStrings.hideOpenedTitle, symbolName: StoryListFilterStrings.hideOpenedSymbolName, filter: filter),
+			storyListFilterAction(.followedTopics, title: StoryListFilterStrings.followedTopicsTitle, symbolName: StoryListFilterStrings.followedTopicsSymbolName, filter: filter),
+			storyListFilterAction(.saved, title: StoryListFilterStrings.savedTitle, symbolName: StoryListFilterStrings.savedSymbolName, filter: filter)
 		]
 		let chooseTopicsImage = UIImage(systemName: StoryListFilterStrings.chooseTopicsSymbolName)
 		let chooseTopics = UIAction(title: StoryListFilterStrings.chooseTopicsTitle, image: chooseTopicsImage) { [weak self] _ in

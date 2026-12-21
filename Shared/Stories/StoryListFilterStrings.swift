@@ -3,7 +3,7 @@
 //  Wireloom
 //
 //  Every word of the Stories and Coverage Gaps list filter
-//  (Technotes/Wireloom11Design.md 3 and 4): the Filter menu, the
+//  (Technotes/Wireloom11Design.md 3 and 4, Wireloom12Design.md 1): the Filter menu, the
 //  “Filtered by” line, the screens for a filtered list with nothing in it,
 //  and the Your Feeds by Lean card at the top of the Coverage Gaps list.
 //  Typographic apostrophes as in the rest of the app.
@@ -18,8 +18,9 @@ enum StoryListFilterStrings {
 
 	static let filterSymbolName = "line.3.horizontal.decrease"
 	static let todaySymbolName = "calendar"
-	static let unreadSymbolName = "circle.inset.filled"
+	static let hideOpenedSymbolName = "circle.inset.filled"
 	static let followedTopicsSymbolName = "number"
+	static let savedSymbolName = "bookmark"
 	static let chooseTopicsSymbolName = "chevron.right"
 
 	// MARK: - Menu
@@ -33,12 +34,16 @@ enum StoryListFilterStrings {
 		NSLocalizedString("Today", comment: "Stories and Coverage Gaps list filter: only stories with an article from today")
 	}
 
-	static var unreadTitle: String {
-		NSLocalizedString("Unread", comment: "Stories and Coverage Gaps list filter: only unread stories")
+	static var hideOpenedTitle: String {
+		NSLocalizedString("Hide Opened", comment: "Stories and Coverage Gaps list filter: leaves out the stories the reader has opened")
 	}
 
 	static var followedTopicsTitle: String {
 		NSLocalizedString("Followed Topics", comment: "Stories and Coverage Gaps list filter: only stories in a topic the reader follows")
+	}
+
+	static var savedTitle: String {
+		NSLocalizedString("Saved", comment: "Stories and Coverage Gaps list filter: only stories the reader has saved")
 	}
 
 	static var chooseTopicsTitle: String {
@@ -52,15 +57,18 @@ enum StoryListFilterStrings {
 			names.append(todayTitle)
 		}
 		if filter.contains(.unread) {
-			names.append(unreadTitle)
+			names.append(hideOpenedTitle)
 		}
 		if filter.contains(.followedTopics) {
 			names.append(followedTopicsTitle)
 		}
+		if filter.contains(.saved) {
+			names.append(savedTitle)
+		}
 		return names
 	}
 
-	/// "Today and Followed Topics"; "Today, Unread and Followed Topics".
+	/// "Today and Followed Topics"; "Today, Hide Opened and Followed Topics".
 	static func optionList(_ filter: StoryListFilter) -> String {
 		CoverageGapStrings.listJoined(optionNames(filter))
 	}
@@ -99,26 +107,55 @@ enum StoryListFilterStrings {
 		NSLocalizedString("No Coverage Gaps Match", comment: "Coverage Gaps list, filtered and empty: title")
 	}
 
-	/// The sentence under “No Stories Match”, which names the options that are on.
+	static var noSavedStoriesTitle: String {
+		NSLocalizedString("No Saved Stories", comment: "Stories and Coverage Gaps lists, filtered by Saved while no story is saved: title")
+	}
+
+	static var noSavedStoriesMessage: String {
+		NSLocalizedString("Save a story to keep it here.", comment: "Stories and Coverage Gaps lists, filtered by Saved while no story is saved: message")
+	}
+
+	/// The sentence under “No Stories Match”, which names the options that are on. One sentence for each
+	/// of the fifteen combinations, written out so each can be translated whole.
 	static func noMatchesMessage(_ filter: StoryListFilter) -> String {
 		let isToday = filter.contains(.today)
-		let isUnread = filter.contains(.unread)
+		let isHidingOpened = filter.contains(.unread)
 		let isTopics = filter.contains(.followedTopics)
-		switch (isToday, isUnread, isTopics) {
-		case (true, true, true):
-			return NSLocalizedString("Nothing unread from today is in a topic you follow.", comment: "Filtered and empty list: Today, Unread and Followed Topics are on")
-		case (true, false, true):
-			return NSLocalizedString("Nothing from today is in a topic you follow.", comment: "Filtered and empty list: Today and Followed Topics are on")
-		case (false, true, true):
-			return NSLocalizedString("Nothing unread is in a topic you follow.", comment: "Filtered and empty list: Unread and Followed Topics are on")
-		case (true, true, false):
-			return NSLocalizedString("Nothing from today is unread.", comment: "Filtered and empty list: Today and Unread are on")
-		case (true, false, false):
+		let isSaved = filter.contains(.saved)
+		switch (isToday, isHidingOpened, isTopics, isSaved) {
+		case (true, false, false, false):
 			return NSLocalizedString("Nothing here is from today.", comment: "Filtered and empty list: Today is on")
-		case (false, true, false):
-			return NSLocalizedString("Nothing here is unread.", comment: "Filtered and empty list: Unread is on")
-		default:
+		case (false, true, false, false):
+			return NSLocalizedString("Nothing here is unopened.", comment: "Filtered and empty list: Hide Opened is on")
+		case (false, false, true, false):
 			return NSLocalizedString("Nothing here is in a topic you follow.", comment: "Filtered and empty list: Followed Topics is on")
+		case (false, false, false, true):
+			return NSLocalizedString("Nothing here is saved.", comment: "Filtered and empty list: Saved is on")
+		case (true, true, false, false):
+			return NSLocalizedString("Nothing from today is unopened.", comment: "Filtered and empty list: Today and Hide Opened are on")
+		case (true, false, true, false):
+			return NSLocalizedString("Nothing from today is in a topic you follow.", comment: "Filtered and empty list: Today and Followed Topics are on")
+		case (true, false, false, true):
+			return NSLocalizedString("Nothing from today is saved.", comment: "Filtered and empty list: Today and Saved are on")
+		case (false, true, true, false):
+			return NSLocalizedString("Nothing unopened is in a topic you follow.", comment: "Filtered and empty list: Hide Opened and Followed Topics are on")
+		case (false, true, false, true):
+			return NSLocalizedString("Nothing saved is unopened.", comment: "Filtered and empty list: Hide Opened and Saved are on")
+		case (false, false, true, true):
+			return NSLocalizedString("Nothing saved is in a topic you follow.", comment: "Filtered and empty list: Followed Topics and Saved are on")
+		case (true, true, true, false):
+			return NSLocalizedString("Nothing unopened from today is in a topic you follow.", comment: "Filtered and empty list: Today, Hide Opened and Followed Topics are on")
+		case (true, true, false, true):
+			return NSLocalizedString("Nothing saved from today is unopened.", comment: "Filtered and empty list: Today, Hide Opened and Saved are on")
+		case (true, false, true, true):
+			return NSLocalizedString("Nothing saved from today is in a topic you follow.", comment: "Filtered and empty list: Today, Followed Topics and Saved are on")
+		case (false, true, true, true):
+			return NSLocalizedString("Nothing saved and unopened is in a topic you follow.", comment: "Filtered and empty list: Hide Opened, Followed Topics and Saved are on")
+		case (true, true, true, true):
+			return NSLocalizedString("Nothing saved and unopened from today is in a topic you follow.", comment: "Filtered and empty list: Today, Hide Opened, Followed Topics and Saved are on")
+		case (false, false, false, false):
+			// No option is on: the list is not filtered, and its own empty screen shows instead.
+			return ""
 		}
 	}
 

@@ -8,6 +8,8 @@
 //
 //  - Followed Topics is on and no topic is followed: "No Followed Topics",
 //    with Choose Topics and, under it, Clear Filters.
+//  - Saved is on and no story is saved: "No Saved Stories" and Clear
+//    Filters (Technotes/Wireloom12Design.md 1).
 //  - Otherwise: "No Stories Match" or "No Coverage Gaps Match", a sentence
 //    naming the options that are on, and Clear Filters.
 //
@@ -22,6 +24,8 @@ struct StoryFilterEmptyScreen: View {
 	enum Kind: Hashable {
 		/// Followed Topics is on and the reader follows no topic.
 		case noFollowedTopics
+		/// Saved is on and the reader has saved no story.
+		case noSavedStories
 		/// The options in `filter` are on and no story passes them.
 		case noMatches(filter: StoryListFilter, isCoverageGaps: Bool)
 	}
@@ -85,7 +89,7 @@ struct StoryFilterEmptyScreen: View {
 					.contentShape(Rectangle())
 			}
 			.buttonStyle(.borderless)
-		case .noMatches:
+		case .noSavedStories, .noMatches:
 			SummaryPrimaryButton(title: StoryListFilterStrings.clearFiltersTitle, action: clearFilters)
 		}
 	}
@@ -94,6 +98,8 @@ struct StoryFilterEmptyScreen: View {
 		switch kind {
 		case .noFollowedTopics:
 			StoryListFilterStrings.followedTopicsSymbolName
+		case .noSavedStories:
+			StoryListFilterStrings.savedSymbolName
 		case .noMatches:
 			StoryListFilterStrings.filterSymbolName
 		}
@@ -103,6 +109,8 @@ struct StoryFilterEmptyScreen: View {
 		switch kind {
 		case .noFollowedTopics:
 			StoryListFilterStrings.noFollowedTopicsTitle
+		case .noSavedStories:
+			StoryListFilterStrings.noSavedStoriesTitle
 		case .noMatches(_, let isCoverageGaps):
 			isCoverageGaps ? StoryListFilterStrings.noCoverageGapsMatchTitle : StoryListFilterStrings.noStoriesMatchTitle
 		}
@@ -112,6 +120,8 @@ struct StoryFilterEmptyScreen: View {
 		switch kind {
 		case .noFollowedTopics:
 			StoryListFilterStrings.noFollowedTopicsMessage
+		case .noSavedStories:
+			StoryListFilterStrings.noSavedStoriesMessage
 		case .noMatches(let filter, _):
 			StoryListFilterStrings.noMatchesMessage(filter)
 		}

@@ -33,6 +33,8 @@ enum ListPlaceholder: Hashable {
 	case noStories
 	/// Followed Topics is on and the reader follows no topic.
 	case noFollowedTopics
+	/// Saved is on and the reader has saved no story.
+	case noSavedStories
 	/// The options in `filter` are on and no story passes them.
 	case noFilterMatches(filter: StoryListFilter, isCoverageGaps: Bool)
 }
@@ -80,6 +82,8 @@ extension MainTimelineViewController {
 			contentUnavailableConfiguration = storiesEmptyConfiguration()
 		case .noFollowedTopics:
 			contentUnavailableConfiguration = filterEmptyConfiguration(.noFollowedTopics)
+		case .noSavedStories:
+			contentUnavailableConfiguration = filterEmptyConfiguration(.noSavedStories)
 		case .noFilterMatches(let filter, let isCoverageGaps):
 			contentUnavailableConfiguration = filterEmptyConfiguration(.noMatches(filter: filter, isCoverageGaps: isCoverageGaps))
 		}
@@ -120,6 +124,9 @@ extension MainTimelineViewController {
 		}
 		if filter.contains(.followedTopics) && TopicStore.shared.followedTopicIDs.isEmpty {
 			return .noFollowedTopics
+		}
+		if filter.contains(.saved) && SavedStories.shared.savedStoryIDs.isEmpty {
+			return .noSavedStories
 		}
 		return .noFilterMatches(filter: filter, isCoverageGaps: isCoverageGaps)
 	}

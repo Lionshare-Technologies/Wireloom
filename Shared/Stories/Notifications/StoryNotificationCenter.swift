@@ -432,8 +432,14 @@ private extension StoryNotificationCenter {
 
 	func makeContext(now: Date) -> StoryNotificationContext {
 		let coordinator = StoryCoordinator.shared
-		let storiesAreAvailable = coordinator.snapshotVersion > 0
+		// Until the read statuses are loaded after launch every story looks unopened, so nothing may qualify yet.
+		let isOpenedStateLoaded = StoryOpenedState.shared.hasLoaded
+		let storiesAreAvailable = coordinator.snapshotVersion > 0 && isOpenedStateLoaded
 		guard storiesAreAvailable else {
+			if coordinator.snapshotVersion > 0 && !isOpenedStateLoaded {
+				// It posts nothing when it has loaded: look again shortly.
+				scheduleEvaluation()
+			}
 			return StoryNotificationContext(now: now, candidates: [], settings: settings, recentlyActiveSourceCount: 0, isCoverageGapsUnlocked: state.wasCoverageGapsUnlocked, storiesAreAvailable: false)
 		}
 

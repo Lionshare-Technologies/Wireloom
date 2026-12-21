@@ -35,7 +35,8 @@ extension StoryCoordinator {
 	private(set) var revision = 0
 
 	private var isStarted = false
-	private var hasLoaded = false
+	/// True once the unread articles have been read after launch; until then nothing is opened.
+	private(set) var hasLoaded = false
 	private var isLoading = false
 	private var needsReload = false
 	private var unreadArticleIDsByAccountID = [String: Set<String>]()

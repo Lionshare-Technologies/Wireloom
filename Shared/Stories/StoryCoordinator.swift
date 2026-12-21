@@ -164,6 +164,12 @@ struct StoryCounts: Sendable, Hashable {
 		!pendingInputs.isEmpty || flushTask != nil || activeFlushCount > 0
 	}
 
+	/// True while stories are restored from the database or articles already
+	/// downloaded are backfilled into them: what changes then is not news.
+	var isRestoring: Bool {
+		isStarting
+	}
+
 	/// Groups the waiting articles now, without the usual batching delay, and
 	/// returns once nothing is waiting or being grouped. Returns early when
 	/// the calling task is cancelled.

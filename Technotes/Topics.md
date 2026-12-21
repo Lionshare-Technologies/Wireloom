@@ -219,7 +219,7 @@ The timelines refetch on `StoriesListFilterDidChange`, and, while Followed Topic
 
 ## Screens
 
-The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without a compiler; not built or run. iPhone and iPad only: the SwiftUI files are inside `#if os(iOS)`, so the Mac target compiles them to nothing. The Mac renders the Topics block on an article, and a tap on a chip there does nothing yet.
+The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without a compiler; not built or run. These files are for iPhone and iPad: they are inside `#if os(iOS)`, so the Mac target compiles them to nothing, except the strings and the wrapping layout, which both platforms use. The Mac's own screens are under "On the Mac" below.
 
 | What | Where |
 |---|---|
@@ -248,14 +248,38 @@ The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without
 
 **Stories Now** lists up to five current multi-source stories with the topic, newest first (`TopicStore.currentStories(for:limit:)`). The rows are buttons only where the environment has a `topicStoryOpener`. The sheet sets one: it closes the sheet and opens the story's lead article in the Stories tab through `handleTopStoriesWidgetLink`, exactly as a story in the Top Stories widget opens. So it has that path's limits: if the Stories list's filter hides the story, the list is shown and no article opens. Pushed from Settings there is no opener, and the rows are plain text.
 
-**On an article.** `ArticleTopicsSection` builds a `<section id="wireloomTopics">` of chips from `TopicStore.topics(for: article)`. `ArticleRenderer` adds it, and its CSS, just before the Coverage section wherever it adds that (`includesCoverage`), whether or not the article has a Coverage section. A chip is a link with the Coverage section's scheme, `wireloom-coverage://topic?id=<topic ID>`, so the web views' existing interception catches it: on iOS `WebViewController.showArticleForCoverageLink` calls `coordinator.showTopics(topicID:)`; on the Mac the link is swallowed. Topic names are HTML-escaped and IDs percent-encoded.
+**On an article.** `ArticleTopicsSection` builds a `<section id="wireloomTopics">` of chips from `TopicStore.topics(for: article)`. `ArticleRenderer` adds it, and its CSS, just before the Coverage section wherever it adds that (`includesCoverage`), whether or not the article has a Coverage section. A chip is a link with the Coverage section's scheme, `wireloom-coverage://topic?id=<topic ID>`, so the web views' existing interception catches it: on iOS `WebViewController.showArticleForCoverageLink` calls `coordinator.showTopics(topicID:)`; on the Mac `DetailWebViewController.showArticleForCoverageLink` calls `TopicsPreferences.show(topicID:)`. Topic names are HTML-escaped and IDs percent-encoded.
 
 - In place updates: `updateCoverageInPage` on both platforms runs `ArticleTopicsSection.updateScript` after the Coverage section's. It replaces, removes or adds the block by its signature; a new block goes just before the Coverage section, or at the end when there is none. The web views also run it on `TopicsDidChange` and `StoryTopicsDidChange`.
 - Colours: greys are mixed from the theme's text colour, as in the Coverage section. A followed chip is filled with the theme's `--primary-accent-color`, or with its link colour when the theme has no such variable, and its text is white.
 
+### On the Mac
+
+The design is `Wireloom12Design.md`, section 6. Written 21 December 2026 without a compiler; not built or run. Topics are a pane of the Settings window, after Stories, 720 by 520 points.
+
+| What | Where |
+|---|---|
+| Opening Settings on Topics: `TopicsPreferences.show(topicID:)` | `Mac/Preferences/Topics/TopicsPreferences.swift` |
+| The pane's view controller (a hosting controller in a view of a fixed size) | `Mac/Preferences/Topics/TopicsPreferencesViewController.swift` |
+| Selection, the draft, the questions | `Mac/Preferences/Topics/TopicsPreferencesModel.swift` |
+| The list column and its rows | `Mac/Preferences/Topics/TopicsPreferencesView.swift` |
+| A Wireloom topic, and the editor | `Mac/Preferences/Topics/TopicsPreferencesDetailViews.swift` |
+| The search field, the list box, + and −, the chip | `Mac/Preferences/Topics/TopicsPreferencesParts.swift` |
+| The pane's toolbar item, `showTopicsPane(topicID:)`, `windowShouldClose` | `Mac/Preferences/PreferencesWindowController.swift` |
+| The introduction's Follow Topics sheet | `Shared/Stories/StoryTopicsIntroductionPage.swift` |
+
+- **The list** has the reader's topics and Wireloom's, each row with a follow checkbox that toggles at once, and the number of current stories trailing (nothing for none). The search field filters both sections by name. + starts a new topic, which shows as a row of its own (`TopicsPreferencesModel.newTopicID`) until it is saved; − deletes the reader's selected topic after asking, and is disabled for Wireloom's.
+- **A Wireloom topic** shows every keyword as a chip (there is no "N more"), Duplicate to My Topics, which starts a new topic from a copy, and Stories Now as plain text.
+- **The editor** is in the pane, not a sheet. It edits a draft with the iOS editor's rules (splitting, repeats, the maximum, the pop-up's options, the debounced count, when messages show), and Save and Revert are at the bottom right. Follow is not part of the draft on the Mac: it changes at once, as the list's checkbox does. Delete in the keywords list, or −, removes the selected keywords. Return in the add field adds the keyword; Save is the default button everywhere else.
+- **Unsaved changes.** Selecting another topic, +, Duplicate, a topic opened from an article and closing the window all go through `TopicsPreferencesModel.request(_:)`, which asks Save / Discard / Cancel while the draft has changed. Closing asks from `PreferencesWindowController.windowShouldClose`, which shows the Topics pane first. Switching to another pane does not ask: the pane keeps its draft. Quitting the app does not ask either, and the draft is lost.
+- A topic deleted on another device while selected is deselected; one changed there is reloaded unless the draft has changes, in which case Save writes the draft over it.
+- **A topic under an article** opens Settings on Topics with that topic selected. `TopicsPreferences.show` goes through `AppDelegate.showPreferences` and finds the window's controller among the app's windows.
+- **The introduction** has the Follow Topics page on the Mac too (`StoryIntroduction.includesTopicsPage` is true for both): a sheet like the AI Summaries one, with the topics as chips in a scroll view and one button, "Follow N Topics" or "Done". Someone who finished the introduction before is not shown it alone (`pendingPages`).
+- There is no Topics command in the menus: the main menu is a xib, and nothing adds Wireloom's commands to it in code.
+
 ## Not done
 
-- The Mac's screens: following topics, managing custom topics, and a tap on a topic chip on an article.
+- A Topics command in the Mac's menus.
 - The Mac's filter controls.
 - Built-in topics in languages other than English. Matching works for other languages; the catalog is English only.
 - Stemming beyond regular plurals, and exclusion keywords (a keyword that stops a topic matching).

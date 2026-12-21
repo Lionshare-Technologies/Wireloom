@@ -354,8 +354,9 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
+	/// Wireloom: never in Stories and Coverage Gaps, which show no unread count.
 	private var isTimelineUnreadCountSubtitleShown: Bool {
-		timelineFeed != nil && timelineUnreadCount > 0 && AppDefaults.unreadCountDisplay == .count
+		timelineFeed != nil && timelineUnreadCount > 0 && AppDefaults.unreadCountDisplay == .count && !SmartFeedsController.shared.isStoryFeed(timelineFeed)
 	}
 
 	/// Wireloom: one coordinator per tab. It makes its tab’s screens from the storyboard and its navigation
@@ -1217,6 +1218,10 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func unreadCountFor(_ node: Node) -> Int {
+		// Wireloom: Stories and Coverage Gaps show no unread count.
+		if SmartFeedsController.shared.isStoryFeed(node.representedObject) {
+			return 0
+		}
 		// The coordinator supplies the unread count for the currently selected feed
 		if node.representedObject === timelineFeed as AnyObject {
 			return timelineUnreadCount

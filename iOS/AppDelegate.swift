@@ -56,7 +56,6 @@ import Images
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(accountRefreshDidFinish(_:)), name: .AccountRefreshDidFinish, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
 	}
 
 	func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -140,11 +139,7 @@ import Images
 	}
 
 	private func updateBadge() {
-		assert(unreadCount == AccountManager.shared.unreadCount)
-		// Wireloom: the badge counts the smart feed the Badge Count setting names.
-		let badgeUnreadCount: Int = SmartFeedsController.shared.badgeUnreadCount(for: AppDefaults.badgeCount, allUnreadCount: unreadCount)
-		let badgeCount: Int = AppDefaults.unreadCountDisplay == .count ? badgeUnreadCount : 0
-		UNUserNotificationCenter.current().setBadgeCount(badgeCount)
+		// Wireloom 1.2: no unread count on the badge. The notifications engine sets it from StoryNotificationCenter.shared.unseenCount.
 	}
 
 	// MARK: Notifications
@@ -152,8 +147,6 @@ import Images
 	@objc func unreadCountDidChange(_ note: Notification) {
 		if note.object is AccountManager {
 			unreadCount = AccountManager.shared.unreadCount
-		} else if note.object is SmartFeed, SmartFeedsController.shared.isBadgeFeed(note.object, for: AppDefaults.badgeCount) {
-			updateBadge()
 		}
 	}
 
@@ -162,10 +155,6 @@ import Images
 	}
 
 	@objc func handleUnreadCountDisplaySettingDidChange(_ notification: Notification) {
-		updateBadge()
-	}
-
-	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
 		updateBadge()
 	}
 

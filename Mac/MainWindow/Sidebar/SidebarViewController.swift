@@ -1048,6 +1048,11 @@ private extension SidebarViewController {
 	}
 
 	func unreadCountFor(_ node: Node) -> Int {
+		// Wireloom 1.2: Stories and Coverage Gaps show no unread count, even from the timeline. Their rows show a dot
+		// while they have new stories instead: `SmartFeedsController.newStoriesDot(for:)` (the screens' part).
+		if SmartFeedsController.shared.isStoryFeed(node.representedObject) {
+			return 0
+		}
 		// If this node is the one and only selection,
 		// then the unread count comes from the timeline.
 		// This ensures that any transients in the timeline

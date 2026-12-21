@@ -130,8 +130,6 @@ let appName = "Wireloom"
 
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: AccountManager.shared)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(smartFeedUnreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUserInterfaceColorPaletteDidUpdate(_:)), name: .userInterfaceColorPaletteDidUpdate, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(inspectableObjectsDidChange(_:)), name: .InspectableObjectsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(importDownloadedTheme(_:)), name: .didEndDownloadingTheme, object: nil)
@@ -386,20 +384,6 @@ let appName = "Wireloom"
 		updateDockBadge()
 	}
 
-	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
-		updateDockBadge()
-	}
-
-	/// Wireloom: the Dock badge follows the smart feed the Badge Count setting names.
-	@objc func smartFeedUnreadCountDidChange(_ note: Notification) {
-		guard note.object is SmartFeed else {
-			return
-		}
-		if SmartFeedsController.shared.isBadgeFeed(note.object, for: AppDefaults.badgeCount) {
-			CoalescingQueue.standard.add(self, #selector(updateDockBadge))
-		}
-	}
-
 	@objc func handleUserInterfaceColorPaletteDidUpdate(_ notification: Notification) {
 		applyUserInterfaceColorPalette()
 	}
@@ -591,11 +575,7 @@ let appName = "Wireloom"
 
 	// MARK: - Dock Badge
 	@objc func updateDockBadge() {
-		Task { @MainActor in
-			// Wireloom: the badge counts the smart feed the Badge Count setting names.
-			let badgeUnreadCount: Int = SmartFeedsController.shared.badgeUnreadCount(for: AppDefaults.badgeCount, allUnreadCount: self.unreadCount)
-			NSApplication.shared.dockTile.badgeLabel = AppDefaults.unreadCountDisplay.text(for: badgeUnreadCount) ?? ""
-		}
+		// Wireloom 1.2: no unread count on the Dock badge. The notifications engine sets it from StoryNotificationCenter.shared.unseenCount.
 	}
 
 	// MARK: - Actions

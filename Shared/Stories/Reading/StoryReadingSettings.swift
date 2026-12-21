@@ -61,6 +61,20 @@ extension StoryFeedKind {
 	static let allKinds: [StoryFeedKind] = [.stories, .coverageGaps]
 }
 
+extension SmartFeedsController {
+
+	/// The hook for the Stories and Coverage Gaps tabs (iOS) and sidebar rows
+	/// (Mac), which show a dot, and no number, while their lists have new
+	/// stories: true or false for those two, nil for anything else. Changes
+	/// are posted as `StoryListVisitsDidChange`.
+	func newStoriesDot(for object: Any?) -> Bool? {
+		guard let kind = storyFeedKind(of: object) else {
+			return nil
+		}
+		return StoryListVisits.shared.hasNewStories(in: kind)
+	}
+}
+
 /// A Codable value kept as a JSON file in the data folder, next to
 /// Stories.sqlite3. A file that cannot be read is moved aside with
 /// "-unreadable" in its name, so the next save does not lose it.

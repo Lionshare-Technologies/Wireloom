@@ -59,8 +59,7 @@ import Account
 		tabBarController.selectedTab = tabBarController.tabs.first
 
 		NotificationCenter.default.addObserver(self, selector: #selector(sidebarSmartFeedsVisibilityDidChange(_:)), name: .sidebarSmartFeedsVisibilityDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(storyListVisitsDidChange(_:)), name: .StoryListVisitsDidChange, object: nil)
 		updateBadges()
 	}
 
@@ -471,23 +470,16 @@ private extension SceneRouter {
 
 	// MARK: Badges
 
-	@objc func unreadCountDidChange(_ note: Notification) {
-		guard SmartFeedsController.shared.isStoryFeed(note.object) else {
-			return
-		}
+	@objc func storyListVisitsDidChange(_ note: Notification) {
 		updateBadges()
 	}
 
-	@objc func unreadCountDisplaySettingDidChange(_ note: Notification) {
-		updateBadges()
-	}
-
-	/// Stories and Coverage Gaps show their unread counts as the sidebar does: a number, a dot, or nothing.
+	/// Wireloom 1.2: Stories and Coverage Gaps show no unread count. Their tabs show a dot while their lists have
+	/// new stories: `SmartFeedsController.newStoriesDot(for:)`, posted as `StoryListVisitsDidChange`. Drawing the dot
+	/// is the screens' part; until then the tabs show nothing.
 	func updateBadges() {
-		let unreadCountDisplay = AppDefaults.unreadCountDisplay
-		let smartFeeds = SmartFeedsController.shared
-		tabs[.stories]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.storiesFeed.unreadCount)
-		tabs[.coverageGaps]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.coverageGapsFeed.unreadCount)
+		tabs[.stories]?.badgeValue = nil
+		tabs[.coverageGaps]?.badgeValue = nil
 	}
 
 	func tab(for uiTab: UITab) -> Tab? {

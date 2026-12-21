@@ -198,24 +198,25 @@ An article's topics (`topics(for: Article)`) come from its story member when it 
 
 ## The Stories list filter
 
-Three options, any combination, a story listed only when it passes every option that is on:
+Four options, any combination, a story listed only when it passes every option that is on:
 
 - **Today**: the story's newest article is dated on or after the start of the current day in the device's calendar and time zone. The list is refetched when the day changes.
-- **Unread**: the list's existing hide-read state (`HidingReadArticlesState`), the same as the filter button before. Not stored with the others.
+- **Hide Opened** (1.1's Unread, renamed in 1.2; `StoryListFilter.unread`, same raw value): the list's existing hide-read state (`HidingReadArticlesState`), the same as the filter button before. Since a list shows each story's lead article, it hides stories whose lead article is read, which are the opened ones (`ReadingModel.md`). Not stored with the others.
 - **Followed Topics**: the story has at least one followed topic. With nothing followed, the list is empty.
+- **Saved** (1.2, `StoryListFilter.saved`): the story is saved. In Stories this lists every saved story, however old; in Coverage Gaps, saved stories with a listed gap. With nothing saved, the list is empty.
 
-Stories and Coverage Gaps each have their own setting (`StorySettings.storiesListFilter`, `coverageGapsListFilter`, in UserDefaults, empty by default, so both lists behave as before until the reader changes them). Changing one posts `StoriesListFilterDidChange`.
+Stories and Coverage Gaps each have their own setting (`StorySettings.storiesListFilter`, `coverageGapsListFilter`, in UserDefaults, empty by default, so both lists behave as before until the reader changes them; they store Today, Followed Topics and Saved). Changing one posts `StoriesListFilterDidChange`.
 
 `StoryFeedKind` (`Shared/SmartFeeds/StoryFeedDelegates.swift`) keeps two lists:
 
-- `stories`: every story of the feed. The unread count, the tab badge and the sidebar count use it, so they count every unread story whatever the filter.
-- `listedStories`: `stories` passing Today and Followed Topics (`StoryListFilter.filteredStories`, a dictionary lookup per story). `fetchType`, `fetchArticles` and `fetchArticlesAsync`, which fill the list, use it. Unread is applied on top by the timeline's hide-read state, as before.
+- `stories`: every story of the feed, without saved stories past the 30-day retention. The dot and the new stories are worked out from it (`ReadingModel.md`). The two lists have no unread count.
+- `listedStories`: `stories` passing Today, Followed Topics and Saved (`StoryListFilter.filteredStories`, a dictionary lookup per story); with Saved on, the saved stories, however old, passing the others. `fetchType`, `fetchArticles` and `fetchArticlesAsync`, which fill the list, use it. Hide Opened is applied on top by the timeline's hide-read state, as before.
 
 Nothing else that reads stories changes: the Top Stories widget, the Mac's Debug counts, search and the Coverage section read `StoryCoordinator` directly. Search within the list searches the articles listed.
 
-Mark All as Read marks what is listed: `StoryReadMarking.articlesForMarkingListRead` starts from the timeline's articles, which are the filtered list, and adds the other unread articles of those same stories. Stories hidden by the filter are not marked.
+Mark All as Read does nothing in these two lists since 1.2 (`ReadingModel.md`). `StoryReadMarking.articlesForMarkingListRead` still adds the other unread articles of a story when its row is opened.
 
-The timelines refetch on `StoriesListFilterDidChange`, and, while Followed Topics is on, on `TopicsDidChange` and `StoryTopicsDidChange`, through the same path as `StoriesDidChange`. On iOS the controls use `SceneCoordinator.storyListFilter`, `setStoryListFilter(_:isOn:)` and `supportsStoryListFilter`, which route Unread to the hide-read toggle and the others to `StorySettings`. The Mac honours the settings but has no controls yet.
+The timelines refetch on `StoriesListFilterDidChange`; while Followed Topics is on, on `TopicsDidChange` and `StoryTopicsDidChange`; while Saved is on, on `SavedStoriesDidChange`; all through the same path as `StoriesDidChange`. On iOS the controls use `SceneCoordinator.storyListFilter`, `setStoryListFilter(_:isOn:)` and `supportsStoryListFilter`, which route Hide Opened to the hide-read toggle and the others to `StorySettings`. The Mac honours the settings but has no controls yet.
 
 ## Screens
 

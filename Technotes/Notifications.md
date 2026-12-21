@@ -135,3 +135,7 @@ With notifications off in the system (or alerts off), everything runs the same: 
 - After a digest is delivered while the app is not running, the next one is scheduled only when the app next runs or refreshes.
 - A combined notification due in the same second as an evaluation may become a record before the system delivers it; it is then listed but its banner is not shown.
 - iOS keeps at most 64 pending local notifications per app; there are at most a few story ones (one per kind, one per saved story in a cooldown, and the digest).
+
+## On the Mac
+
+The settings are the Notifications pane of the Settings window (`Mac/Preferences/Notifications/`), after Topics; `NotificationsPreferences.show()` opens it from anywhere. The pane is a SwiftUI form in a hosting controller at a fixed size. It has a checkbox and a waiting-time pop-up for each kind, the Morning Digest with its time field (7:00 when first turned on), and Feeds That Always Notify, chosen in a sheet that lists every feed by account. Turning a feed on there checks the permission first, as the feed inspector does. When the system has notifications off for Wireloom, the pane's first row says so and has a button to System Settings. The pane reads the settings again on `StoryNotificationsDidChange` and asks the system for the permission again whenever the app becomes active. Its strings are in `NotificationsPreferencesStrings.swift`. The choice of which new stories light the sidebar's dot is in the Stories pane.

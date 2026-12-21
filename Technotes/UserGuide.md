@@ -36,7 +36,7 @@ With a keyboard, Command-1 to Command-5 open Stories, Coverage Gaps, Starred, To
 The **Mark as Read** setting decides when articles are marked as read without you marking them. It is in Settings > General, on the Mac and on iPhone and iPad.
 
 - **When opened or shown in the Timeline** (the default). An article is marked as read when you open it. An unread row is also marked as read once at least half of it has been visible in the Timeline for one second, and its unread dot fades out. The row stays in the Timeline. A row that leaves the screen before the second is up starts again when it comes back.
-- **When selected.** An article is marked as read when you open it.
+- **When opened.** An article is marked as read when you open it.
 - **Manually only.** Articles are marked as read only when you mark them.
 
 In Stories and Coverage Gaps, a story marked as read by being shown, or by being opened, has every source's article in that story marked as read. In other lists only the row's own article is marked. **Mark All as Read** in Stories and Coverage Gaps also marks every source's article in the stories it lists.

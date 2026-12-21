@@ -188,5 +188,4 @@ Disabled in the two lists, in the toolbar and in the menu: both validate through
 
 ## Not done
 
-- The screens: the dot, dimmed rows, the new-row indicator (Mac), the line and the capsule (iOS), Save, Notify Me of Updates, the Updated tag, the filter menu's Hide Opened and Saved, the scope setting.
 - Mark Above as Read and Mark Below as Read still work in the story lists.

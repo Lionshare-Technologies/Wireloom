@@ -121,6 +121,21 @@ iPad (the centred column, `iOSNavigation.md` "The iPad column"; not compiled or 
 - **Large text.** At the largest accessibility size the column is still about 700 pt wide and rows grow taller.
 - **Feeds list look.** The same grouped cards as on iPhone; a pressed or selected row is grey on both; a hardware keyboard's focus ring and the pointer behave as in Settings.
 
+## Wireloom 1.2: not started
+
+On `wireloom-alpha`. Written without a compiler for the app; the design is in `Wireloom12Design.md`. On iPhone, iPad and Mac unless it says otherwise:
+
+1. **Updating over 1.1.** No dot on Stories or Coverage Gaps, no notification about stories that already exist, no badge.
+2. **The dot.** A new story lights the tab's (the sidebar row's) dot; being at the top of the list clears it; the three choices in Settings > Stories.
+3. **Rows.** No unread dot, opened stories dimmed, scrolling marks nothing, opening marks the story read. iOS: the "new since your last visit" line and the "N new stories" capsule. Mac: the leading dot on new stories.
+4. **Filter.** Hide Opened and Saved with the others, the Filtered by line (a bar on the Mac), the empty screens.
+5. **Save.** From the article's toolbar, a row's swipe (iOS) and context menu; the Story saved message (iOS); Notify Me of Updates; the bookmark and the Updated tag; Starred shows the saved story's article and unstarring it there unsaves.
+6. **Notifications.** One per kind at once, the rest combined after the cooldown; quiet while the app is open; tapping one opens its story; the Morning Digest; a feed that always notifies.
+7. **The bell.** The list (a popover on the Mac), unseen dots, a combined row opening to its stories; the app icon's badge is the unseen count.
+8. **Settings > Notifications** on each platform, and with notifications turned off for Wireloom in the system.
+9. **Mac from 1.1.** Settings > Topics and its editor, a topic under an article opening it, Follow Topics in the introduction.
+10. **Feeds.** Unread counts, Mark All as Read and the Mark as Read setting as before, with When Opened the default.
+
 ## Wireloom 1.1: not started
 
 On `wireloom-alpha`. Written without a compiler for the app; the design is in `Wireloom11Design.md`. On iPhone and iPad:

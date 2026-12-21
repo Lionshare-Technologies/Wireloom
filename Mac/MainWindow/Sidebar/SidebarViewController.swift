@@ -118,6 +118,7 @@ extension Notification.Name {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleGrayscaleIconsDidChange(_:)), name: .grayscaleIconsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(feedSettingDidChange(_:)), name: .feedSettingDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(displayNameDidChange(_:)), name: .DisplayNameDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListVisitsDidChange(_:)), name: .StoryListVisitsDidChange, object: nil) // Wireloom: the new-stories dot
 		DistributedNotificationCenter.default().addObserver(self, selector: #selector(appleSideBarDefaultIconSizeChanged(_:)), name: .appleSideBarDefaultIconSizeChanged, object: nil)
 
 		if let clipView = outlineView.enclosingScrollView?.contentView {
@@ -197,6 +198,11 @@ extension Notification.Name {
 		if isReadFiltered {
 			rebuildTreeAndRestoreSelection()
 		}
+	}
+
+	/// Wireloom: Stories or Coverage Gaps gained its first new story, or its last was seen.
+	@objc func handleStoryListVisitsDidChange(_ note: Notification) {
+		applyToAvailableCells(configureUnreadCount)
 	}
 
 	@objc func unreadCountDidChange(_ note: Notification) {
@@ -1020,6 +1026,7 @@ private extension SidebarViewController {
 
 	func configureUnreadCount(_ cell: SidebarCell, _ node: Node) {
 		cell.unreadCount = unreadCountFor(node)
+		cell.showsNewStoriesDot = SmartFeedsController.shared.newStoriesDot(for: node.representedObject) ?? false
 	}
 
 	func configureFavicon(_ cell: SidebarCell, _ node: Node) {

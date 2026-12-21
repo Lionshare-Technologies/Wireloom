@@ -49,6 +49,19 @@ final class SidebarCell: NSTableCellView {
 		}
 	}
 
+	/// Wireloom: the Stories and Coverage Gaps rows show an accent dot where the unread count sits while they have new stories.
+	var showsNewStoriesDot: Bool {
+		get {
+			return unreadCountView.showsNewStoriesDot
+		}
+		set {
+			if unreadCountView.showsNewStoriesDot != newValue {
+				unreadCountView.showsNewStoriesDot = newValue
+				updateUnreadCountView()
+			}
+		}
+	}
+
 	var name: String {
 		get {
 			return titleView.stringValue
@@ -114,7 +127,7 @@ final class SidebarCell: NSTableCellView {
 	func updateUnreadCountView() {
 		unreadCountView.invalidateIntrinsicContentSize()
 		unreadCountView.needsDisplay = true
-		unreadCountView.isHidden = unreadCountView.unreadCountText == nil
+		unreadCountView.isHidden = unreadCountView.isEmpty
 		needsLayout = true
 	}
 
@@ -123,6 +136,10 @@ final class SidebarCell: NSTableCellView {
 			return name
 		}
 		return "\(name) \(unreadText)"
+	}
+
+	override func accessibilityValue() -> Any? {
+		showsNewStoriesDot ? MacStoryListStrings.newStoriesAccessibilityValue : nil
 	}
 }
 

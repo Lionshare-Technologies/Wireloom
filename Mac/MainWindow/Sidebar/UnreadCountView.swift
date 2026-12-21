@@ -61,6 +61,21 @@ final class UnreadCountView: NSView {
 		AppDefaults.unreadCountDisplay.showsDot(for: unreadCount)
 	}
 
+	/// Wireloom: Stories and Coverage Gaps show an accent dot, and no count, while they have new stories.
+	var showsNewStoriesDot = false {
+		didSet {
+			if showsNewStoriesDot != oldValue {
+				invalidateIntrinsicContentSize()
+				needsDisplay = true
+			}
+		}
+	}
+
+	/// True when the view draws nothing: no count, no dot.
+	var isEmpty: Bool {
+		!showsNewStoriesDot && unreadCountText == nil
+	}
+
 	var isSelected: Bool = false {
 		didSet {
 			needsDisplay = true
@@ -88,7 +103,7 @@ final class UnreadCountView: NSView {
 	override var intrinsicContentSize: NSSize {
 		if !intrinsicContentSizeIsValid {
 			var size = NSSize.zero
-			if showsDot {
+			if showsDot || showsNewStoriesDot {
 				// Same height as a count, so the row lays out the same either way.
 				size.width = UnreadIndicatorView.unreadCircleDimension + Appearance.padding.left + Appearance.padding.right
 				size.height = textSize(Self.digitForHeight).height + Appearance.padding.top + Appearance.padding.bottom
@@ -141,12 +156,19 @@ final class UnreadCountView: NSView {
 	private func drawDot() {
 		let dimension = UnreadIndicatorView.unreadCircleDimension
 		let r = NSRect(x: (bounds.maxX - Appearance.padding.right) - dimension, y: bounds.midY - (dimension / 2.0), width: dimension, height: dimension)
-		let color = isSelected ? NSColor.white : NSColor.secondaryLabelColor
+		var color = isSelected ? NSColor.white : NSColor.secondaryLabelColor
+		if showsNewStoriesDot && !isSelected {
+			color = NSColor.controlAccentColor
+		}
 		color.setFill()
 		NSBezierPath(ovalIn: r).fill()
 	}
 
 	override func draw(_ dirtyRect: NSRect) {
+		if showsNewStoriesDot {
+			drawDot()
+			return
+		}
 		if showsDot {
 			drawDot()
 			return

@@ -284,6 +284,9 @@ private extension StoryListVisits {
 
 	func inputsDidChange(postAtOnce: Bool) {
 		inputsRevision += 1
+		guard isStarted else {
+			return
+		}
 		if postAtOnce {
 			postIfChanged(force: true)
 		} else {

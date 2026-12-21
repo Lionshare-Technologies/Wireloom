@@ -29,6 +29,8 @@ struct GeneralSettingsView: View {
 					}
 				}
 				.pickerStyle(.menu)
+			} footer: {
+				Text("Mark as Read and Unread Counts apply to the Feeds tab. Stories and Coverage Gaps mark a story read when you open it.", comment: "Settings, General: explains that Mark as Read and Unread Counts are for the Feeds tab")
 			}
 			Section {
 				Toggle(String(localized: "Open Links in Wireloom", comment: "Open Links in Wireloom"), isOn: Binding(get: { !model.useSystemBrowser }, set: { AppDefaults.useSystemBrowser = !$0 }))

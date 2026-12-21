@@ -43,8 +43,10 @@ public enum StoryNotificationKind: String, Codable, CaseIterable, Sendable {
 			.oneHour
 		case .followedTopics:
 			.twoHours
-		case .coverageGap, .bigStory:
-			.fourHours
+		case .bigStory:
+			.threeHours
+		case .coverageGap:
+			.sixHours
 		case .digest:
 			.oncePerDay
 		}
@@ -52,12 +54,15 @@ public enum StoryNotificationKind: String, Codable, CaseIterable, Sendable {
 }
 
 /// How long after a notification of a kind (of a story, for saved stories)
-/// more of the kind are held, to arrive together at its end.
+/// more of the kind are held, to arrive together at its end. In order of
+/// length; the raw values are stored in settings.
 public enum StoryNotificationCooldown: Int, Codable, CaseIterable, Sendable {
 	case thirtyMinutes
 	case oneHour
 	case twoHours
+	case threeHours
 	case fourHours
+	case sixHours
 	case oncePerDay
 
 	public var timeInterval: TimeInterval {
@@ -68,8 +73,12 @@ public enum StoryNotificationCooldown: Int, Codable, CaseIterable, Sendable {
 			60 * 60
 		case .twoHours:
 			2 * 60 * 60
+		case .threeHours:
+			3 * 60 * 60
 		case .fourHours:
 			4 * 60 * 60
+		case .sixHours:
+			6 * 60 * 60
 		case .oncePerDay:
 			24 * 60 * 60
 		}

@@ -244,6 +244,26 @@ private func evaluate(_ state: inout StoryNotificationState, _ context: StoryNot
 		#expect(outcome.immediate.map(\.storyIDs) == [["e"]])
 	}
 
+	@Test func cooldownChoicesAreInOrderOfLength() {
+		let intervals = StoryNotificationCooldown.allCases.map(\.timeInterval)
+		#expect(intervals == [0.5, 1, 2, 3, 4, 6, 24].map { $0 * hour })
+	}
+
+	@Test func defaultCooldowns() {
+		#expect(StoryNotificationKind.savedStoryUpdate.defaultCooldown == .oneHour)
+		#expect(StoryNotificationKind.followedTopics.defaultCooldown == .twoHours)
+		#expect(StoryNotificationKind.bigStory.defaultCooldown == .threeHours)
+		#expect(StoryNotificationKind.coverageGap.defaultCooldown == .sixHours)
+	}
+
+	@Test func defaultCooldownHoldsUntilItsEnd() {
+		var state = seeded()
+		var stories = [candidate("a", sourceCount: 4, gap: strongGap())]
+		_ = evaluate(&state, context(stories, hours: 0))
+		stories.append(candidate("b", sourceCount: 4, gap: strongGap()))
+		#expect(evaluate(&state, context(stories, hours: 1)).pending.first?.date == at(hours: 6))
+	}
+
 	@Test func longAbsenceEndsTheCooldown() {
 		var cooldown = StoryNotificationCooldownState(kind: .bigStory)
 		let item = StoryNotificationItem(storyID: "a", headline: "A", sourceCount: 5, date: at(hours: 0))

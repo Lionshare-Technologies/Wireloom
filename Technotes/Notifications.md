@@ -18,11 +18,11 @@ A story is a candidate when it is a multi-source story or a saved story. Sources
 |---|---|---|---|
 | Updates to Saved Stories (`savedStoryUpdate`) | A saved story with Notify Me of Updates on has a source it did not have when it was saved, or at its last update | 1 hour | story |
 | Stories in Followed Topics (`followedTopics`) | The story has a followed topic (`TopicStore.topics(for:)`) and at least 3 sources | 2 hours | kind |
-| Strong Coverage Gaps (`coverageGap`) | Coverage Gaps is unlocked and the story's listed gap (`StoryCoordinator.coverageGap(for:)`) is open and Strong | 4 hours | kind |
-| Big Stories (`bigStory`) | The story has at least 5 sources, and at least half as many as the reader's feeds that published in the last 7 days (`SourceActivityIndex.didPublish`) | 4 hours | kind |
+| Strong Coverage Gaps (`coverageGap`) | Coverage Gaps is unlocked and the story's listed gap (`StoryCoordinator.coverageGap(for:)`) is open and Strong | 6 hours | kind |
+| Big Stories (`bigStory`) | The story has at least 5 sources, and at least half as many as the reader's feeds that published in the last 7 days (`SourceActivityIndex.didPublish`) | 3 hours | kind |
 | Morning Digest (`digest`) | See below | none | — |
 
-The design gives Big Stories 3 hours and Coverage Gaps 6 hours, which are not among the cooldown choices (30 minutes, 1, 2, 4 hours, once a day); both default to 4 hours until the owner decides.
+The cooldown choices are 30 minutes, 1, 2, 3, 4 and 6 hours, and once a day (24 hours), in that order (`StoryNotificationCooldown.allCases`); a setting stores the choice's raw value.
 
 **Newly qualifies.** A kind notifies about a story only when the story starts to qualify for it: `StoryNotificationState.observed` keeps, per kind, every story seen qualifying, whether it notified or not. A story that qualified once and stops (a big story whose share falls) never notifies again under that kind. Time alone can make a story qualify: a gap reaches Strong when its hold ends, and `StoryCoordinator` posts `StoriesDidChange` then.
 
@@ -37,7 +37,7 @@ The design gives Big Stories 3 hours and Coverage Gaps 6 hours, which are not am
 - Coverage Gaps at the evaluation that finds Coverage Gaps newly unlocked;
 - a saved story's sources when it is saved, when Notify Me of Updates is turned on, or while Updates to Saved Stories is off (so turning it on sends nothing old).
 
-Before the stories have been restored at all (`StoryCoordinator.snapshotVersion` is 0), an evaluation only ends cooldowns and delivers the digest; nothing about stories changes.
+Before the stories have been restored at all (`StoryCoordinator.snapshotVersion` is 0), and until the read statuses have been loaded after launch (`StoryOpenedState.hasLoaded`; until then every story looks unopened), an evaluation only ends cooldowns and delivers the digest; nothing about stories changes. While only the read statuses are missing, the center looks again a second later, since their loading posts nothing.
 
 ## When it runs
 

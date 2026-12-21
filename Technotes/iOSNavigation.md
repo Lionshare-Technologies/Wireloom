@@ -62,6 +62,7 @@ Written 16 December 2026, not compiled or run when written.
 | Caller | Tab | Action |
 |---|---|---|
 | Notification (`handle(_ response:)`) | Feeds | `handle(_:)`, the article in its feed |
+| Story notification (`handle(_ response:)`, identifier `story.`) | Stories, or Coverage Gaps for a gap; Feeds when hidden | `open(_:)` (`SceneRouter+StoryNotifications.swift`): `showPinnedList(articleUserInfo:)`, or `showArticle(withPath:)` in Feeds; a combined one calls `StoryNotificationCenter.openNotificationsList` (`Notifications.md`) |
 | Handoff, Spotlight (`handle(_ activity:)`) | Stories or Coverage Gaps when the activity names that smart feed and the tab is shown, else Feeds | `showPinnedList(articleUserInfo:)`, or `handle(_:)` (select feed, next unread, read article; Add Feed only presents its sheet) |
 | Quick actions | Feeds (First Unread, Add), Search (Show Search) | `selectFirstUnreadInAllUnread`, `showAddFeed`, `activateSearch` |
 | `feed:` and `feeds:` URLs | Feeds | `showAddFeed(initialFeed:initialFeedName:)` |

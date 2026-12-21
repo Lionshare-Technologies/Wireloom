@@ -1094,7 +1094,7 @@ private extension MainTimelineViewController {
 				let cell = collectionView.dequeueReusableCell(withReuseIdentifier: MainTimelineCell.reuseIdentifier, for: indexPath) as! MainTimelineCell
 				cell.cellData = self.configure(article: article)
 				// Wireloom: Show Coverage Gap, wherever the row shows a badge or the gap line.
-				cell.accessibilityCustomActions = self.coverageGapAccessibilityActions(for: article)
+				cell.rowAccessibilityCustomActions = self.coverageGapAccessibilityActions(for: article)
 				return cell
 			})
 		// UIKit requires creating the registration before the provider runs, not inside it.

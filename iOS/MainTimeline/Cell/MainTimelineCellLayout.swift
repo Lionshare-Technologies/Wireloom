@@ -83,6 +83,25 @@ extension MainTimelineCellLayout {
 		return r
 	}
 
+	/// The title and, under it, the summary. Wireloom: the last of them leaves `cellData.trailingTextReserve`
+	/// clear at its trailing end, for a saved story’s bookmark.
+	static func rectsForTitleAndSummary(_ cellData: MainTimelineCellData, _ point: CGPoint, _ textAreaWidth: CGFloat) -> (titleRect: CGRect, summaryRect: CGRect) {
+		let reserve = cellData.trailingTextReserve
+		var (titleRect, linesUsed) = rectForTitle(cellData, point, textAreaWidth)
+		var summaryPoint = point
+		if titleRect != CGRect.zero {
+			summaryPoint.y = titleRect.maxY + MainTimelineDefaultCellLayout.titleBottomMargin
+		}
+		var summaryRect = rectForSummary(cellData, summaryPoint, textAreaWidth - reserve, linesUsed)
+		if reserve > 0 && summaryRect.height == 0 && titleRect != CGRect.zero {
+			// No summary: the title is the last text.
+			(titleRect, linesUsed) = rectForTitle(cellData, point, textAreaWidth - reserve)
+			summaryPoint.y = titleRect.maxY + MainTimelineDefaultCellLayout.titleBottomMargin
+			summaryRect = rectForSummary(cellData, summaryPoint, textAreaWidth - reserve, linesUsed)
+		}
+		return (titleRect, summaryRect)
+	}
+
 	static func rectForFeedName(_ cellData: MainTimelineCellData, _ point: CGPoint, _ textAreaWidth: CGFloat) -> CGRect {
 		var r = CGRect.zero
 		r.origin = point
@@ -188,13 +207,12 @@ struct MainTimelineDefaultCellLayout: MainTimelineCellLayout {
 		let titleOriginY = currentPoint.y
 		self.iconImageRect = iconRect
 
-		let (titleRect, numberOfLinesForTitle) = Self.rectForTitle(cellData, currentPoint, textAreaWidth)
+		let (titleRect, summaryRect) = Self.rectsForTitleAndSummary(cellData, currentPoint, textAreaWidth)
 		self.titleRect = titleRect
-
+		self.summaryRect = summaryRect
 		if self.titleRect != CGRect.zero {
 			currentPoint.y = self.titleRect.maxY + Self.titleBottomMargin
 		}
-		self.summaryRect = Self.rectForSummary(cellData, currentPoint, textAreaWidth, numberOfLinesForTitle)
 
 		if !cellData.feedNameAndDateAboveTitle {
 			var y = [self.titleRect, self.summaryRect].maxY()
@@ -292,13 +310,9 @@ struct MainTimelineAccessibilityCellLayout: MainTimelineCellLayout {
 			currentPoint.y = dateRect.maxY + MainTimelineDefaultCellLayout.feedNameAndDateBottomMargin
 		}
 
-		let (titleRect, numberOfLinesForTitle) = Self.rectForTitle(cellData, currentPoint, textAreaWidth)
+		let (titleRect, summaryRect) = Self.rectsForTitleAndSummary(cellData, currentPoint, textAreaWidth)
 		self.titleRect = titleRect
-
-		if self.titleRect != CGRect.zero {
-			currentPoint.y = self.titleRect.maxY + MainTimelineDefaultCellLayout.titleBottomMargin
-		}
-		self.summaryRect = Self.rectForSummary(cellData, currentPoint, textAreaWidth, numberOfLinesForTitle)
+		self.summaryRect = summaryRect
 
 		if !cellData.feedNameAndDateAboveTitle {
 			currentPoint.y = [self.titleRect, self.summaryRect].maxY()

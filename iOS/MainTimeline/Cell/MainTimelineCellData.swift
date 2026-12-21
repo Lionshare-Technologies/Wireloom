@@ -41,6 +41,12 @@ import Images
 	let thumbnailSlotShowsIcon: Bool // Wireloom: the article has no picture, and the feed’s icon is drawn in the thumbnail’s slot instead
 	var coverage: CoverageSummary? // Wireloom: set when the article’s story has two or more sources
 	var coverageStyle = TimelineCoverageStyle.standard // Wireloom: the Coverage Gaps list’s line, or the bar and badge
+	var storyRow: StoryRowState? // Wireloom: set for every row of the Stories and Coverage Gaps lists. See MainTimelineStoryRowLayout.swift.
+
+	/// Wireloom: the room the row’s last text leaves clear at its trailing end, for a saved story’s bookmark.
+	var trailingTextReserve: CGFloat {
+		(storyRow?.isSaved ?? false) ? StoryRowMetrics.savedGlyphReserve : 0.0
+	}
 
 	/// With `showsFullTitles`, the title gets up to `fullTitleMaximumNumberOfLines` lines and there’s no summary.
 	/// An article with no title gets up to `fullTitleSummaryOnlyMaximumNumberOfLines` lines of summary instead.

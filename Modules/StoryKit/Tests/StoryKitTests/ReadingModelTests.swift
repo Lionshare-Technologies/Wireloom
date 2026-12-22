@@ -206,54 +206,64 @@ private func nothingOpened(_ storyID: String) -> Bool {
 
 @Suite struct SavedStoriesStateTests {
 
-	private func savedState(_ story: Story, starring articleKey: ArticleKey, forSave: Bool = true, at minutes: Double = 0) -> SavedStoriesState {
+	private func savedState(_ story: Story, at minutes: Double = 0) -> SavedStoriesState {
 		var state = SavedStoriesState()
-		state.save(story, starredArticleKeys: [articleKey], articleKeysStarredForSave: forSave ? [articleKey] : [], now: date(minutes))
+		state.save(story, now: date(minutes))
 		return state
 	}
 
-	@Test func savingRecordsTheStarAndTheSources() throws {
+	private func update(_ state: inout SavedStoriesState, stories: [Story], at minutes: Double) -> Bool {
+		state.update(lookup: SavedStoryLookup(stories: stories), now: date(minutes))
+	}
+
+	@Test func savingRecordsTheSourcesAndASyncedRecord() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		let state = savedState(saved, starring: key("s-1"))
+		let state = savedState(saved)
 		let record = try #require(state.record(forStoryID: "s"))
 		#expect(state.isSaved(storyID: "s"))
-		#expect(record.starredArticleKeys == [key("s-1")])
-		#expect(record.articleKeysStarredForSave == [key("s-1")])
 		#expect(record.seenSourceIDs == ["f1", "f2"])
 		#expect(!record.hasUpdate(saved))
-		#expect(state.storyID(starredFor: key("s-1")) == "s")
-		#expect(state.storyID(starredFor: key("s-0")) == nil)
+		#expect(record.saveIDs.count == 1)
+		let saveID = try #require(record.saveIDs.first)
+		#expect(state.syncRecords[saveID]?.isLive == true)
+		#expect(state.pendingSaveIDs.isEmpty)
 	}
 
-	@Test func anArticleStarredBeforeTheSaveStaysStarred() throws {
+	@Test func savingAgainChangesNothing() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		var state = savedState(saved, starring: key("s-1"), forSave: false)
-		let unsaved = state.unsave(storyID: "s")
-		let record = try #require(unsaved)
-		#expect(record.articleKeysStarredForSave.isEmpty)
-		#expect(!state.isSaved(storyID: "s"))
-	}
-
-	@Test func savingAgainAddsTheStarWithoutChangingTheRest() throws {
-		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		var state = savedState(saved, starring: key("s-1"))
+		var state = savedState(saved)
 		state.setNotifiesOfUpdates(true, storyID: "s")
-		let changedBySecondSave = state.save(saved, starredArticleKeys: [key("s-0")], articleKeysStarredForSave: [], now: date(50))
-		#expect(changedBySecondSave)
+		let changed = state.save(saved, now: date(50))
+		#expect(!changed)
 		let record = try #require(state.record(forStoryID: "s"))
-		#expect(record.starredArticleKeys == [key("s-0"), key("s-1")])
 		#expect(record.notifiesOfUpdates)
 		#expect(record.savedAt == date(0))
-		let changedByThirdSave = state.save(saved, starredArticleKeys: [key("s-0")], articleKeysStarredForSave: [], now: date(60))
-		#expect(!changedByThirdSave)
+	}
+
+	@Test func unsavingLeavesATombstone() throws {
+		let saved = try #require(story("s", feeds: ["f1", "f2"]))
+		var state = savedState(saved)
+		let saveID = try #require(state.record(forStoryID: "s")?.saveIDs.first)
+		let changed = state.unsave(storyID: "s", lookup: SavedStoryLookup(stories: [saved]), now: date(5))
+		#expect(changed)
+		#expect(!state.isSaved(storyID: "s"))
+		#expect(state.syncRecords[saveID]?.isTombstone == true)
+		// The tombstone does not save it back.
+		let changedByTombstone = update(&state, stories: [saved], at: 6)
+		#expect(!changedByTombstone)
+		#expect(!state.isSaved(storyID: "s"))
+		// Saving again uses the same record, dated after the tombstone.
+		state.save(saved, now: date(7))
+		#expect(state.record(forStoryID: "s")?.saveIDs == [saveID])
+		#expect(state.syncRecords[saveID]?.isLive == true)
 	}
 
 	@Test func aNewSourceIsAnUpdateUntilOpened() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		var state = savedState(saved, starring: key("s-1"))
+		var state = savedState(saved)
 		// The story gains an article from f3 (same IDs, one more member), and another from f1.
 		let grown = try #require(story("s", feeds: ["f1", "f2", "f3", "f1"]))
-		let changed = state.update(storyWithID: { $0 == "s" ? grown : nil }, storyContaining: { _ in nil }, now: date(30))
+		let changed = update(&state, stories: [grown], at: 30)
 		#expect(changed)
 		let record = try #require(state.record(forStoryID: "s"))
 		#expect(record.hasUpdate(grown))
@@ -268,60 +278,64 @@ private func nothingOpened(_ storyID: String) -> Bool {
 
 	@Test func anotherArticleFromAKnownSourceIsNotAnUpdate() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		let state = savedState(saved, starring: key("s-1"))
+		let state = savedState(saved)
 		let grown = try #require(story("s", feeds: ["f1", "f2", "f2"]))
 		#expect(state.record(forStoryID: "s")?.hasUpdate(grown) == false)
 	}
 
 	@Test func theSaveFollowsAMergedStory() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		var state = savedState(saved, starring: key("s-1"))
+		var state = savedState(saved)
+		let saveIDs = try #require(state.record(forStoryID: "s")?.saveIDs)
 		// "s" was absorbed by "t", which now holds s's articles.
 		let survivor = try #require(Story(id: "t", members: saved.members + [makeMember("t-0", feed: "f3", title: "t", hours: 1)]))
-		let changed = state.update(storyWithID: { $0 == "t" ? survivor : nil }, storyContaining: { survivor.contains($0) ? survivor : nil }, now: date(40))
+		let changed = update(&state, stories: [survivor], at: 40)
 		#expect(changed)
 		#expect(!state.isSaved(storyID: "s"))
 		let record = try #require(state.record(forStoryID: "t"))
-		#expect(record.starredArticleKeys == [key("s-1")])
+		#expect(record.saveIDs == saveIDs)
 		#expect(record.hasUpdate(survivor))
-		#expect(state.storyID(starredFor: key("s-1")) == "t")
 	}
 
 	@Test func twoSavesThatMergeBecomeOne() throws {
 		let first = try #require(story("a", feeds: ["f1", "f2"]))
 		let second = try #require(story("b", feeds: ["f2", "f3"]))
 		var state = SavedStoriesState()
-		state.save(first, starredArticleKeys: [key("a-1")], articleKeysStarredForSave: [key("a-1")], now: date(5))
-		state.save(second, starredArticleKeys: [key("b-1")], articleKeysStarredForSave: [], now: date(1))
+		state.save(first, now: date(5))
+		state.save(second, now: date(1))
 		state.setNotifiesOfUpdates(true, storyID: "b")
 		let merged = try #require(Story(id: "a", members: first.members + second.members))
-		state.update(storyWithID: { $0 == "a" ? merged : nil }, storyContaining: { merged.contains($0) ? merged : nil }, now: date(9))
+		_ = update(&state, stories: [merged], at: 9)
 		#expect(state.savedStoryIDs == ["a"])
 		let record = try #require(state.record(forStoryID: "a"))
-		#expect(record.starredArticleKeys == [key("a-1"), key("b-1")])
-		#expect(record.articleKeysStarredForSave == [key("a-1")])
+		// Both synced records stay: other devices may still have two stories.
+		#expect(record.saveIDs.count == 2)
 		#expect(record.notifiesOfUpdates)
 		#expect(record.savedAt == date(1))
 		// Sources seen in both saves only.
 		#expect(record.seenSourceIDs == ["f2"])
+		// Unsaving removes both.
+		state.unsave(storyID: "a", lookup: SavedStoryLookup(stories: [merged]), now: date(10))
+		let allRemoved = state.syncRecords.values.allSatisfy { $0.isTombstone }
+		#expect(allRemoved)
 	}
 
 	@Test func aSaveWhoseStoryIsGoneIsKept() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		var state = savedState(saved, starring: key("s-1"))
-		let changed = state.update(storyWithID: { _ in nil }, storyContaining: { _ in nil }, now: date(5))
+		var state = savedState(saved)
+		let changed = update(&state, stories: [], at: 5)
 		#expect(!changed)
 		#expect(state.isSaved(storyID: "s"))
 	}
 
 	@Test func theSaveStaysWithTheStoryWhenItsLeadChanges() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		var state = savedState(saved, starring: key("s-1"))
-		// A newer article becomes the lead; the save and its star stay as they were.
+		var state = savedState(saved)
+		let saveIDs = state.record(forStoryID: "s")?.saveIDs
 		let grown = try #require(Story(id: "s", members: saved.members + [makeMember("s-new", feed: "f1", title: "s", hours: 5)]))
-		state.update(storyWithID: { $0 == "s" ? grown : nil }, storyContaining: { _ in nil }, now: date(5))
+		_ = update(&state, stories: [grown], at: 5)
 		#expect(state.isSaved(storyID: "s"))
-		#expect(state.record(forStoryID: "s")?.starredArticleKeys == [key("s-1")])
+		#expect(state.record(forStoryID: "s")?.saveIDs == saveIDs)
 	}
 
 	@Test func notifyOnlyWhileSaved() {
@@ -332,8 +346,34 @@ private func nothingOpened(_ storyID: String) -> Bool {
 
 	@Test func stateRoundTripsThroughJSON() throws {
 		let saved = try #require(story("s", feeds: ["f1", "f2"]))
-		let state = savedState(saved, starring: key("s-1"))
+		var state = savedState(saved)
+		state.accountDidChange(now: date(1))
+		state.hasSyncedWithAccount = true
 		let decoded = try JSONDecoder().decode(SavedStoriesState.self, from: JSONEncoder().encode(state))
 		#expect(decoded == state)
+	}
+
+	/// A SavedStories.json written by a 1.2 alpha, when saves were stars.
+	@Test func aVersion1FileLoadsWithoutItsStars() throws {
+		let saved = try #require(story("s", feeds: ["f1", "f2"]))
+		let savedAt = date(0).timeIntervalSinceReferenceDate
+		let text = """
+		{"version":1,"recordsByStoryID":{"s":{"storyID":"s","savedAt":\(savedAt),\
+		"starredArticleKeys":[{"accountID":"local","articleID":"s-1"}],\
+		"articleKeysStarredForSave":[{"accountID":"local","articleID":"s-1"}],\
+		"notifiesOfUpdates":true,"seenSourceIDs":["f1"],"sourceFirstSeenAt":{"f1":\(savedAt)},\
+		"articleKeys":[{"accountID":"local","articleID":"s-0"},{"accountID":"local","articleID":"s-1"}]}}}
+		"""
+		var state = try JSONDecoder().decode(SavedStoriesState.self, from: Data(text.utf8))
+		#expect(state.version == SavedStoriesState.currentVersion)
+		let record = try #require(state.record(forStoryID: "s"))
+		#expect(record.notifiesOfUpdates)
+		#expect(record.saveIDs.isEmpty)
+		#expect(record.hasUpdate(saved))
+		// Once the story is found, the save gets a synced record.
+		let changed = update(&state, stories: [saved], at: 1)
+		#expect(changed)
+		let saveID = try #require(state.record(forStoryID: "s")?.saveIDs.first)
+		#expect(state.syncRecords[saveID]?.isLive == true)
 	}
 }

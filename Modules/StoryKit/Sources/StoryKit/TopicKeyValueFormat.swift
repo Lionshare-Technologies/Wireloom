@@ -17,12 +17,11 @@ public enum TopicKeyValueFormat {
 	/// Followed by a custom topic's ID; one value per custom topic, a JSON record.
 	public static let customTopicKeyPrefix = "topics.custom."
 
-	// The store's limits are 1 MB in all, 1 MB a value and 1,024 keys;
-	// keys are at most 64 bytes. A little is kept back.
-	public static let maximumKeyBytes = 64
-	public static let maximumTotalBytes = 1_000_000
-	public static let maximumValueBytes = 1_000_000
-	public static let maximumKeyCount = 1_024
+	// The store's limits, shared with saved stories (KeyValueStoreBudget).
+	public static let maximumKeyBytes = KeyValueStoreBudget.maximumKeyBytes
+	public static let maximumTotalBytes = KeyValueStoreBudget.storeLimits.byteCount
+	public static let maximumValueBytes = KeyValueStoreBudget.maximumValueBytes
+	public static let maximumKeyCount = KeyValueStoreBudget.storeLimits.keyCount
 
 	public static func isTopicKey(_ key: String) -> Bool {
 		key == followsKey || key.hasPrefix(customTopicKeyPrefix)
@@ -68,7 +67,8 @@ public enum TopicKeyValueFormat {
 	/// - Parameters:
 	///   - pushing: the records this device may send.
 	///   - remote: the store's current topic keys and values.
-	///   - otherKeyCount: how many keys the store holds besides topic keys.
+	///   - otherKeyCount: how many keys the store holds besides topic keys
+	///     (saved stories' among them).
 	///   - otherByteCount: the bytes those keys and their values take.
 	///
 	/// What is written is the merge of the store's records and `pushing`, so a
@@ -80,8 +80,7 @@ public enum TopicKeyValueFormat {
 		let desired = remoteState.merged(with: pushing).pruned(now: now)
 
 		var plan = TopicKeyValuePlan()
-		var keyCount = otherKeyCount + remote.count
-		var byteCount = otherByteCount + remote.reduce(0) { $0 + $1.key.utf8.count + $1.value.count }
+		var budget = KeyValueStoreBudget(ownValues: remote, otherKeyCount: otherKeyCount, otherByteCount: otherByteCount)
 
 		// Tombstones old enough to forget.
 		for (id, _) in remoteState.customTopics where desired.customTopics[id] == nil {
@@ -89,8 +88,7 @@ public enum TopicKeyValueFormat {
 				continue
 			}
 			plan.removals.append(key)
-			keyCount -= 1
-			byteCount -= key.utf8.count + data.count
+			budget.remove(key: key, existing: data)
 		}
 		plan.removals.sort()
 
@@ -109,17 +107,11 @@ public enum TopicKeyValueFormat {
 		}
 
 		for candidate in candidates {
-			let existing = remote[candidate.key]
-			let size = candidate.key.utf8.count + candidate.data.count
-			let newKeyCount = keyCount + (existing == nil ? 1 : 0)
-			let newByteCount = byteCount - (existing.map { candidate.key.utf8.count + $0.count } ?? 0) + size
-			guard candidate.data.count <= maximumValueBytes, newKeyCount <= maximumKeyCount, newByteCount <= maximumTotalBytes else {
+			guard budget.admit(key: candidate.key, data: candidate.data, existing: remote[candidate.key]) else {
 				plan.skippedKeys.append(candidate.key)
 				continue
 			}
 			plan.writes[candidate.key] = candidate.data
-			keyCount = newKeyCount
-			byteCount = newByteCount
 		}
 		return plan
 	}

@@ -15,7 +15,8 @@
 //
 //  A save belongs to the story: it stays when the lead article changes, and
 //  follows the story when it merges into another. Saved stories are never
-//  deleted for age (StoryProcessor's retained stories).
+//  deleted for age (StoryProcessor's retained stories), and the accounts'
+//  article cleanup keeps their articles (Account.setProtectedArticleIDs).
 //
 
 import Foundation
@@ -40,6 +41,8 @@ import StoriesDatabase
 	@ObservationIgnored private var cachedIndex: (snapshotVersion: Int, index: SavedStoryIndex)?
 	/// Set while saves sync: the app has an iCloud account and is not running unit tests.
 	@ObservationIgnored private var cloudStore: SavedStoriesCloudStore?
+	/// What the accounts were last told to keep.
+	@ObservationIgnored private var protectedArticleIDsByAccountID = [String: Set<String>]()
 
 	private static let file = StoryReadingFile<SavedStoriesState>(fileName: "SavedStories.json")
 	private static let logger = Logger(subsystem: Logger.nnwSubsystem, category: "SavedStories")
@@ -57,6 +60,22 @@ import StoriesDatabase
 		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidAddAccount, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidDeleteAccount, object: nil)
 		updateCloudSync()
+	}
+
+	// MARK: - Protected articles
+
+	/// The app delegates call this first, before `AccountManager.shared` is
+	/// used: each account then knows the articles of saved stories before its
+	/// startup cleanup, and cleanup never deletes them.
+	static func protectArticlesFromCleanup() {
+		Account.protectedArticleIDsProvider = { accountID in
+			SavedStories.shared.protectedArticleIDs(accountID: accountID)
+		}
+	}
+
+	/// The account's articles in saved stories, which its cleanup keeps.
+	func protectedArticleIDs(accountID: String) -> Set<String> {
+		state.protectedArticleIDsByAccountID[accountID] ?? []
 	}
 
 	// MARK: - API
@@ -362,9 +381,23 @@ private extension SavedStories {
 		cloudStore.push(state.pushableSyncRecords)
 	}
 
+	/// Tells the accounts which articles to keep, when that changed: saves
+	/// were made or removed, or saved stories gained articles.
+	func updateProtectedArticles() {
+		let articleIDsByAccountID = state.protectedArticleIDsByAccountID
+		guard articleIDsByAccountID != protectedArticleIDsByAccountID else {
+			return
+		}
+		protectedArticleIDsByAccountID = articleIDsByAccountID
+		for account in AccountManager.shared.accounts {
+			account.setProtectedArticleIDs(articleIDsByAccountID[account.accountID] ?? [])
+		}
+	}
+
 	func didChange(savedStoryIDsChanged: Bool) {
 		revision += 1
 		Self.file.save(state)
+		updateProtectedArticles()
 		if savedStoryIDsChanged {
 			StoryCoordinator.shared.savedStoryIDsDidChange()
 		}

@@ -126,6 +126,8 @@ let appName = "Wireloom"
 		// Register before window restoration, which happens before applicationDidFinishLaunching.
 		AppDefaults.registerDefaults()
 
+		// Wireloom: before the accounts are made, so their cleanup keeps the articles of saved stories.
+		SavedStories.protectArticlesFromCleanup()
 		AccountManager.shared.start()
 
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: AccountManager.shared)

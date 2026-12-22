@@ -211,6 +211,19 @@ public struct SavedStoriesState: Sendable, Hashable, Codable {
 		recordsByStoryID[storyID] != nil
 	}
 
+	/// The articles of every saved story on this device (all those ever seen
+	/// in it), article IDs by account ID: the articles the accounts' cleanup
+	/// keeps. Unsaving a story releases them.
+	public var protectedArticleIDsByAccountID: [String: Set<String>] {
+		var articleIDsByAccountID = [String: Set<String>]()
+		for record in recordsByStoryID.values {
+			for articleKey in record.articleKeys {
+				articleIDsByAccountID[articleKey.accountID, default: []].insert(articleKey.articleID)
+			}
+		}
+		return articleIDsByAccountID
+	}
+
 	/// Live records no story here stands for yet.
 	public var pendingSaveIDs: Set<String> {
 		let attached = Set(recordsByStoryID.values.flatMap(\.saveIDs))

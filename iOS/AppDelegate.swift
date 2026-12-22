@@ -51,6 +51,8 @@ import Images
 		super.init()
 		appDelegate = self
 
+		// Wireloom: before the accounts are made, so their cleanup keeps the articles of saved stories.
+		SavedStories.protectArticlesFromCleanup()
 		AccountManager.shared.start()
 
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)

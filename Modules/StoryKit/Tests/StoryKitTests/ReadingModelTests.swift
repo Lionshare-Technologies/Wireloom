@@ -338,6 +338,18 @@ private func nothingOpened(_ storyID: String) -> Bool {
 		#expect(state.record(forStoryID: "s")?.saveIDs == saveIDs)
 	}
 
+	@Test func savedStoriesProtectTheirArticlesUntilUnsaved() throws {
+		let saved = try #require(story("s", feeds: ["f1", "f2"]))
+		var state = savedState(saved)
+		#expect(state.protectedArticleIDsByAccountID == ["local": ["s-0", "s-1"]])
+		// A member that joins later is protected too.
+		let grown = try #require(Story(id: "s", members: saved.members + [makeMember("s-new", feed: "f3", title: "s", hours: 5, account: "feedbin")]))
+		_ = update(&state, stories: [grown], at: 5)
+		#expect(state.protectedArticleIDsByAccountID == ["local": ["s-0", "s-1"], "feedbin": ["s-new"]])
+		state.unsave(storyID: "s", lookup: SavedStoryLookup(stories: [grown]), now: date(6))
+		#expect(state.protectedArticleIDsByAccountID.isEmpty)
+	}
+
 	@Test func notifyOnlyWhileSaved() {
 		var state = SavedStoriesState()
 		let changed = state.setNotifiesOfUpdates(true, storyID: "nothing")

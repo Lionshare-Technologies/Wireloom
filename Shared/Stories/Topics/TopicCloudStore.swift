@@ -4,8 +4,9 @@
 //
 //  Reads and writes the reader's topic records in iCloud key-value storage.
 //  What to write is worked out by StoryKit (TopicKeyValueFormat); TopicStore
-//  decides when. With iCloud signed out the store only keeps a local copy,
-//  which does no harm. See Technotes/Topics.md, Sync.
+//  decides when. The store is shared with saved stories (CloudKeyValueStore).
+//  With iCloud signed out the store only keeps a local copy, which does no
+//  harm. See Technotes/Topics.md, Sync.
 //
 
 import Foundation
@@ -19,20 +20,18 @@ import StoryKit
 	/// written until the next launch; the records stay on this device.
 	private(set) var isWritingSuspended = false
 
-	private let store = NSUbiquitousKeyValueStore.default
+	private let store = CloudKeyValueStore.shared
 	private static let logger = Logger(subsystem: Logger.nnwSubsystem, category: "TopicCloudStore")
 
 	/// Asks iCloud for changes made elsewhere. They arrive later, with
 	/// `NSUbiquitousKeyValueStore.didChangeExternallyNotification`.
 	func synchronize() {
-		if !store.synchronize() {
-			Self.logger.info("TopicCloudStore: key-value storage is not available")
-		}
+		store.synchronize()
 	}
 
 	/// The records in the store.
 	func remoteState() -> TopicSyncState {
-		TopicKeyValueFormat.decode(contents().topicValues)
+		TopicKeyValueFormat.decode(contents().ownValues)
 	}
 
 	/// Writes the records of `pushing` the store does not have yet, merged
@@ -42,7 +41,7 @@ import StoryKit
 			return
 		}
 		let contents = contents()
-		let plan = TopicKeyValueFormat.plan(pushing: pushing, remote: contents.topicValues, otherKeyCount: contents.otherKeyCount, otherByteCount: contents.otherByteCount, now: Date())
+		let plan = TopicKeyValueFormat.plan(pushing: pushing, remote: contents.ownValues, otherKeyCount: contents.otherKeyCount, otherByteCount: contents.otherByteCount, now: Date())
 		for key in plan.removals {
 			store.removeObject(forKey: key)
 		}
@@ -62,32 +61,7 @@ import StoryKit
 
 private extension TopicCloudStore {
 
-	struct Contents {
-		var topicValues = [String: Data]()
-		var otherKeyCount = 0
-		var otherByteCount = 0
-	}
-
-	func contents() -> Contents {
-		var contents = Contents()
-		for (key, value) in store.dictionaryRepresentation {
-			if TopicKeyValueFormat.isTopicKey(key), let data = value as? Data {
-				contents.topicValues[key] = data
-			} else {
-				contents.otherKeyCount += 1
-				contents.otherByteCount += key.utf8.count + Self.estimatedSize(of: value)
-			}
-		}
-		return contents
-	}
-
-	static func estimatedSize(of value: Any) -> Int {
-		if let data = value as? Data {
-			return data.count
-		}
-		if let string = value as? String {
-			return string.utf8.count
-		}
-		return 64
+	func contents() -> CloudKeyValueStore.Contents {
+		store.contents(isOwnKey: TopicKeyValueFormat.isTopicKey)
 	}
 }

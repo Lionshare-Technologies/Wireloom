@@ -267,14 +267,6 @@ enum TopicValidationError: LocalizedError, Sendable, Hashable {
 		updateCloudSync()
 	}
 
-	// Posted on a background thread.
-	@objc nonisolated func cloudStoreDidChangeExternally(_ note: Notification) {
-		let reason = (note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? NSNumber)?.intValue
-		Task { @MainActor in
-			self.cloudStoreDidChange(reason: reason ?? NSUbiquitousKeyValueStoreServerChange)
-		}
-	}
-
 	// NSCalendarDayChanged isn't guaranteed to arrive on the main thread.
 	@objc nonisolated func calendarDayDidChange(_ note: Notification) {
 		Task { @MainActor in
@@ -439,14 +431,14 @@ private extension TopicStore {
 			let cloudStore = TopicCloudStore()
 			self.cloudStore = cloudStore
 			Self.logger.info("TopicStore: topic sync started")
-			NotificationCenter.default.addObserver(self, selector: #selector(cloudStoreDidChangeExternally(_:)), name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default)
+			CloudKeyValueStore.shared.addObserver(self)
 			cloudStore.synchronize()
 			mergeFromCloud()
 		} else {
 			guard cloudStore != nil else {
 				return
 			}
-			NotificationCenter.default.removeObserver(self, name: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default)
+			CloudKeyValueStore.shared.removeObserver(self)
 			cloudStore = nil
 			Self.logger.info("TopicStore: topic sync stopped")
 			// While stopped, the reader may sign in to another Apple Account;
@@ -456,7 +448,7 @@ private extension TopicStore {
 		}
 	}
 
-	func cloudStoreDidChange(reason: Int) {
+	func cloudStoreDidChange(reason: Int, changedKeys: [String]?) {
 		// A notification sent before sync stopped.
 		guard cloudStore != nil else {
 			return
@@ -466,6 +458,10 @@ private extension TopicStore {
 			if !userData.hasSyncedWithAccount {
 				userData.hasSyncedWithAccount = true
 				save()
+			}
+			// Only saved stories changed (the store is shared with them).
+			if reason == NSUbiquitousKeyValueStoreServerChange, let changedKeys, !changedKeys.contains(where: TopicKeyValueFormat.isTopicKey) {
+				return
 			}
 		case NSUbiquitousKeyValueStoreQuotaViolationChange:
 			cloudStore?.suspendWriting()
@@ -542,6 +538,13 @@ private extension TopicStore {
 		storyCountsByTopicID = storyCounts
 		assignmentRevision += 1
 		NotificationCenter.default.post(name: .StoryTopicsDidChange, object: self)
+	}
+}
+
+extension TopicStore: CloudKeyValueStoreObserver {
+
+	func cloudKeyValueStoreDidChange(reason: Int, changedKeys: [String]?) {
+		cloudStoreDidChange(reason: reason, changedKeys: changedKeys)
 	}
 }
 

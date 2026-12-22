@@ -251,8 +251,9 @@ private extension TopicsScreen {
 
 // MARK: - Row
 
-/// A topic in the list: its name, what it has, and the follow control. The
-/// control toggles at once; the rest of the row opens the topic.
+/// A topic in the list: its name, what it has, the bell of a followed topic
+/// (its notification setting, Technotes/Wireloom12Design.md, section 7) and
+/// the follow control. The controls act at once; the rest of the row opens the topic.
 private struct TopicRow: View {
 
 	let topic: StoryKit.Topic
@@ -279,22 +280,28 @@ private struct TopicRow: View {
 			}
 			.buttonStyle(.plain)
 
-			Button {
-				followTapCount += 1
-				store.setFollowed(!isFollowed, for: topic)
-			} label: {
-				Image(systemName: isFollowed ? "checkmark.circle.fill" : "plus.circle")
-					.font(.system(size: 26))
-					.foregroundStyle(isFollowed ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-					.frame(width: 44, height: 44)
-					.contentShape(Rectangle())
+			// The bell and the follow control, each a 44 pt target, side by side without overlapping.
+			HStack(spacing: 0) {
+				if isFollowed {
+					TopicNotificationLevelMenu(topic: topic)
+				}
+				Button {
+					followTapCount += 1
+					store.setFollowed(!isFollowed, for: topic)
+				} label: {
+					Image(systemName: isFollowed ? "checkmark.circle.fill" : "plus.circle")
+						.font(.system(size: 26))
+						.foregroundStyle(isFollowed ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+						.frame(width: 44, height: 44)
+						.contentShape(Rectangle())
+				}
+				.buttonStyle(.borderless)
+				.accessibilityLabel(isFollowed ? TopicStrings.unfollowAccessibilityLabel(topic.name) : TopicStrings.followAccessibilityLabel(topic.name))
+				.sensoryFeedback(.impact(weight: .light), trigger: followTapCount)
 			}
-			.buttonStyle(.borderless)
-			// A 44 pt target in a row no taller than its text needs.
+			// 44 pt targets in a row no taller than its text needs.
 			.padding(.vertical, -7)
 			.padding(.trailing, -9)
-			.accessibilityLabel(isFollowed ? TopicStrings.unfollowAccessibilityLabel(topic.name) : TopicStrings.followAccessibilityLabel(topic.name))
-			.sensoryFeedback(.impact(weight: .light), trigger: followTapCount)
 		}
 	}
 

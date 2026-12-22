@@ -13,6 +13,7 @@ import AppKit
 import UserNotifications
 import RSCore
 import Account
+import StoryKit
 
 /// One feed in the Feeds That Always Notify sheet.
 struct NotifyingFeedRow: Identifiable, Hashable {

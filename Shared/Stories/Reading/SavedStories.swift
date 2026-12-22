@@ -285,8 +285,10 @@ private extension SavedStories {
 		}
 		change { state in
 			var changed = false
-			for story in stories where state.markSeen(story) {
-				changed = true
+			for story in stories {
+				if state.markSeen(story) {
+					changed = true
+				}
 			}
 			return changed
 		}

@@ -32,7 +32,7 @@ struct FollowedTopicsNotificationSettingsView: View {
 			Section {
 				Picker(selection: cooldownBinding) {
 					ForEach(StoryNotificationCooldown.allCases, id: \.self) { choice in
-						Text(verbatim: StoryNotificationUIStrings.cooldownChoice(choice))
+						Text(verbatim: StoryNotificationUIStrings.cooldownValue(choice))
 							.tag(choice)
 					}
 				} label: {

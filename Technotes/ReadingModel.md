@@ -2,7 +2,7 @@
 
 Wireloom 1.2 replaces unread counts in Stories and Coverage Gaps with *new* stories, marks a story read only when it is opened, and lets the reader save stories. The design is `Wireloom12Design.md`, sections 1, 3 and 5. This note is how it is built. Feeds is unchanged: unread counts, the unread dot, Mark All as Read and the Mark as Read setting all still apply there.
 
-Status, 21 December 2026: the engine is written; the screens (dot, dimmed rows, the line, the capsule, Save) are not. Saved stories sync through iCloud key-value storage (Sync, below). StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run.
+Status, 21 December 2026: the engine and the screens on iPhone, iPad and Mac are written. Saved stories sync through iCloud key-value storage (Sync, below). StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run.
 
 ## Where the code is
 
@@ -270,4 +270,3 @@ Disabled in the two lists, in the toolbar and in the menu: both validate through
 
 ## Not done
 
-- Mark Above as Read and Mark Below as Read still work in the story lists.

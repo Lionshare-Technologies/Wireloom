@@ -207,7 +207,7 @@ The introduction has four pages, each shown once: Welcome to Wireloom, AI Summar
 Showing the page turns nothing on. Under **What to know** it says:
 
 - Apple encrypts your iCloud data in transit and on its servers. Apple holds the keys for this data, so it is not end-to-end encrypted.
-- Your feed list, your read and starred status, and your starred articles are stored in your own iCloud account, not on any Wireloom server.
+- Your feed list, your read and starred status, your starred articles, your topics and your saved stories are stored in your own iCloud account, not on any Wireloom server.
 - iCloud is Apple’s service. Apple controls it and its terms, and can change either at any time.
 - Lean labels, your AI summary choice and your API key are not synced. They stay on this device.
 

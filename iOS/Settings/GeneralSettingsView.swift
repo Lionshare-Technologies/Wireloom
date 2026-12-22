@@ -39,7 +39,7 @@ struct GeneralSettingsView: View {
 				Button {
 					openSystemSettings()
 				} label: {
-					Text("Notifications and System Settings", comment: "Settings, General: row that opens the system’s Settings for Wireloom")
+					Text("System Settings for Wireloom", comment: "Settings, General: row that opens the system’s Settings for Wireloom")
 						.foregroundStyle(Color.primary)
 				}
 			}

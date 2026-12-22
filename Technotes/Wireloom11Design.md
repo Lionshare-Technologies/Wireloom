@@ -48,7 +48,7 @@ Screens:
 
 | Screen | Contains, in order |
 |---|---|
-| General | Mark as Read; Confirm Mark All as Read; Unread Counts; Badge Count (with its footer); Open Links in Wireloom; then, in its own section, Notifications and System Settings (opens the system's Settings for the app) |
+| General | Mark as Read; Confirm Mark All as Read; Unread Counts; Badge Count (with its footer); Open Links in Wireloom; then, in its own section, System Settings for Wireloom (opens the system's Settings for the app) |
 | Stories | Group Articles Published Within (with its footer) |
 | Coverage Gaps | Coverage Gap Sensitivity; Include Closed Gaps (with their footers); then Feed Lean Labels (with its footer) |
 | Topics | The Topics screen (section 5) |

@@ -216,7 +216,7 @@ Nothing else that reads stories changes: the Top Stories widget, the Mac's Debug
 
 Mark All as Read does nothing in these two lists since 1.2 (`ReadingModel.md`). `StoryReadMarking.articlesForMarkingListRead` still adds the other unread articles of a story when its row is opened.
 
-The timelines refetch on `StoriesListFilterDidChange`; while Followed Topics is on, on `TopicsDidChange` and `StoryTopicsDidChange`; while Saved is on, on `SavedStoriesDidChange`; all through the same path as `StoriesDidChange`. On iOS the controls use `SceneCoordinator.storyListFilter`, `setStoryListFilter(_:isOn:)` and `supportsStoryListFilter`, which route Hide Opened to the hide-read toggle and the others to `StorySettings`. The Mac honours the settings but has no controls yet.
+The timelines refetch on `StoriesListFilterDidChange`; while Followed Topics is on, on `TopicsDidChange` and `StoryTopicsDidChange`; while Saved is on, on `SavedStoriesDidChange`; all through the same path as `StoriesDidChange`. On iOS the controls use `SceneCoordinator.storyListFilter`, `setStoryListFilter(_:isOn:)` and `supportsStoryListFilter`, which route Hide Opened to the hide-read toggle and the others to `StorySettings`. The Mac's controls are the toolbar's filter menu and View > Filter Stories (`ReadingModel.md`, The Mac).
 
 ## Screens
 
@@ -281,6 +281,5 @@ The design is `Wireloom12Design.md`, section 6. Written 21 December 2026 without
 ## Not done
 
 - A Topics command in the Mac's menus.
-- The Mac's filter controls.
 - Built-in topics in languages other than English. Matching works for other languages; the catalog is English only.
 - Stemming beyond regular plurals, and exclusion keywords (a keyword that stops a topic matching).

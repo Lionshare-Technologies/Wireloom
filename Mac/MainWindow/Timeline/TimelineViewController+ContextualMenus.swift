@@ -191,10 +191,11 @@ private extension TimelineViewController {
 				menu.addItem(markUnstarredMenuItem(articles))
 			}
 		}
-		if let first = articles.first, self.articles.articlesAbove(article: first).canMarkAllAsRead() {
+		// Wireloom: in Stories and Coverage Gaps only opening a story marks it read.
+		if !isStoryList, let first = articles.first, self.articles.articlesAbove(article: first).canMarkAllAsRead() {
 			menu.addItem(markAboveReadMenuItem(articles))
 		}
-		if let last = articles.last, self.articles.articlesBelow(article: last).canMarkAllAsRead() {
+		if !isStoryList, let last = articles.last, self.articles.articlesBelow(article: last).canMarkAllAsRead() {
 			menu.addItem(markBelowReadMenuItem(articles))
 		}
 

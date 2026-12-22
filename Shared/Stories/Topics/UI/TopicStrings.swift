@@ -203,6 +203,42 @@ enum TopicStrings {
 		NSLocalizedString("Keep Editing", comment: "Topics: the confirmation’s button that goes back to the editor")
 	}
 
+	// MARK: - The Mac's Settings pane
+
+	static var selectTopic: String {
+		NSLocalizedString("Select a topic", comment: "Topics, Mac Settings: shown at the right while no topic is selected in the list")
+	}
+
+	static var revert: String {
+		NSLocalizedString("Revert", comment: "Topics, Mac Settings: the button that puts back the topic as it was last saved")
+	}
+
+	static var deleteTopicEllipsis: String {
+		NSLocalizedString("Delete Topic…", comment: "Topics, Mac Settings: the button that deletes one of the reader’s topics, after asking")
+	}
+
+	/// "Save changes to “Harbor Barrier”?"
+	static func unsavedChangesTitle(_ name: String) -> String {
+		let format = NSLocalizedString("Save changes to “%@”?", comment: "Topics, Mac Settings: title of the alert shown when leaving a topic with unsaved changes; %@ is the topic’s name")
+		return String.localizedStringWithFormat(format, name)
+	}
+
+	static var unsavedChangesMessage: String {
+		NSLocalizedString("Your changes will be lost if you don’t save them.", comment: "Topics, Mac Settings: text of the alert shown when leaving a topic with unsaved changes")
+	}
+
+	static var addKeyword: String {
+		NSLocalizedString("Add Keyword", comment: "Topics, Mac Settings: accessibility label and tooltip of the button that adds the keyword typed in the field")
+	}
+
+	static var removeKeyword: String {
+		NSLocalizedString("Remove Keyword", comment: "Topics, Mac Settings: accessibility label and tooltip of the button that removes the selected keywords")
+	}
+
+	static var searchTopics: String {
+		NSLocalizedString("Search topics", comment: "Topics, Mac Settings: accessibility label of the search field above the list of topics")
+	}
+
 	// MARK: - On an article
 
 	/// VoiceOver, for a followed topic's chip under an article: "Climate, followed".

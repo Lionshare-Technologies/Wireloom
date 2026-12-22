@@ -2,8 +2,9 @@
 //  SceneCoordinator+StoryListFilter.swift
 //  Wireloom
 //
-//  The Stories and Coverage Gaps list filter as one value: Today and
-//  Followed Topics are StorySettings, Unread is the list's hide-read state.
+//  The Stories and Coverage Gaps list filter as one value: Today, Followed
+//  Topics and Saved are StorySettings, Hide Opened (`.unread`) is the list's
+//  hide-read state.
 //  The filter's controls use only these, and need not know which is which.
 //  Technotes/Topics.md describes the filter.
 //
@@ -12,6 +13,12 @@ import Foundation
 import StoryKit
 
 extension SceneCoordinator {
+
+	/// False in Stories and Coverage Gaps, where only opening a story marks it
+	/// read: Mark All as Read and its keyboard commands do nothing there.
+	var canMarkAllAsReadInTimeline: Bool {
+		!SmartFeedsController.shared.isStoryFeed(timelineFeed)
+	}
 
 	/// True for the Stories and Coverage Gaps tabs, false elsewhere.
 	var supportsStoryListFilter: Bool {
@@ -30,9 +37,9 @@ extension SceneCoordinator {
 		return filter
 	}
 
-	/// Turns options on or off. Unread toggles the hide-read state; Today and
-	/// Followed Topics change the setting, whose notification refetches every
-	/// story list showing it.
+	/// Turns options on or off. Hide Opened toggles the hide-read state; Today,
+	/// Followed Topics and Saved change the setting, whose notification
+	/// refetches every story list showing it.
 	func setStoryListFilter(_ option: StoryListFilter, isOn: Bool) {
 		guard let kind = pinnedStoryFeedKind else {
 			return
@@ -61,7 +68,7 @@ extension SceneCoordinator {
 
 	// MARK: - Notifications
 
-	/// Today or Followed Topics was turned on or off, or the day changed.
+	/// Today, Followed Topics or Saved was turned on or off, or the day changed.
 	@objc func handleStoriesListFilterDidChange(_ notification: Notification) {
 		guard SmartFeedsController.shared.storyFeedKind(of: timelineFeed) != nil else {
 			return
@@ -76,6 +83,14 @@ extension SceneCoordinator {
 			return
 		}
 		// The same refetch as when stories change.
+		handleStoriesDidChange(notification)
+	}
+
+	/// A story was saved or unsaved: a list filtered by Saved may list other stories.
+	@objc func handleSavedStoriesDidChange(_ notification: Notification) {
+		guard let kind = SmartFeedsController.shared.storyFeedKind(of: timelineFeed), kind.isListFilteredBySaved else {
+			return
+		}
 		handleStoriesDidChange(notification)
 	}
 }

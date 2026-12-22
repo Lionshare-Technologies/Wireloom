@@ -43,21 +43,45 @@ struct StoryArticlesTable: DatabaseTable {
 	/// Stories whose newest member is on or after `date`, rebuilt from their members.
 	func fetchStories(endingOnOrAfter date: Date, in database: FMDatabase) -> [Story] {
 		let sql = "SELECT a.* FROM \(name) a JOIN \(DatabaseTableName.stories) s ON a.\(DatabaseKey.storyID) = s.\(DatabaseKey.storyID) WHERE s.\(DatabaseKey.endDate) >= ?;"
-		guard let resultSet = database.executeQuery(sql, withArgumentsIn: [date.timeIntervalSinceReferenceDate]) else {
-			return []
+		var membersByStoryID = [String: [StoryMember]]()
+		addMembers(sql: sql, arguments: [date.timeIntervalSinceReferenceDate], to: &membersByStoryID, in: database)
+		return stories(from: membersByStoryID)
+	}
+
+	/// The stories with these IDs, rebuilt from their members, whatever their dates.
+	func fetchStories(withIDs storyIDs: [String], in database: FMDatabase) -> [Story] {
+		var membersByStoryID = [String: [StoryMember]]()
+		for chunk in storyIDs.chunked(into: maximumParametersPerStatement) {
+			let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ", ")
+			let sql = "SELECT * FROM \(name) WHERE \(DatabaseKey.storyID) IN (\(placeholders));"
+			addMembers(sql: sql, arguments: chunk, to: &membersByStoryID, in: database)
+		}
+		return stories(from: membersByStoryID)
+	}
+
+	func articleCount(in database: FMDatabase) -> Int {
+		numberWithSQLAndParameters("SELECT count(*) FROM \(name);", [], in: database)
+	}
+}
+
+private extension StoryArticlesTable {
+
+	func addMembers(sql: String, arguments: [Any], to membersByStoryID: inout [String: [StoryMember]], in database: FMDatabase) {
+		guard let resultSet = database.executeQuery(sql, withArgumentsIn: arguments) else {
+			return
 		}
 		defer {
 			resultSet.close()
 		}
-
-		var membersByStoryID = [String: [StoryMember]]()
 		while resultSet.next() {
 			guard let storyID = resultSet.swiftString(forColumn: DatabaseKey.storyID), let storyMember = member(from: resultSet) else {
 				continue
 			}
 			membersByStoryID[storyID, default: []].append(storyMember)
 		}
+	}
 
+	func stories(from membersByStoryID: [String: [StoryMember]]) -> [Story] {
 		var stories = [Story]()
 		stories.reserveCapacity(membersByStoryID.count)
 		for (storyID, members) in membersByStoryID {
@@ -67,13 +91,6 @@ struct StoryArticlesTable: DatabaseTable {
 		}
 		return stories
 	}
-
-	func articleCount(in database: FMDatabase) -> Int {
-		numberWithSQLAndParameters("SELECT count(*) FROM \(name);", [], in: database)
-	}
-}
-
-private extension StoryArticlesTable {
 
 	func rowDictionary(for member: StoryMember, storyID: String) -> DatabaseDictionary {
 		var row: DatabaseDictionary = [

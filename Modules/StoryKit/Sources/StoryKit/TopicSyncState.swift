@@ -126,8 +126,9 @@ public struct TopicSyncState: Sendable, Hashable {
 	}
 }
 
-private extension TopicSyncState {
+extension TopicSyncState {
 
+	/// For each ID, the record that wins. Also merges saved stories' records.
 	static func mergeRecords<Record: TopicSyncRecord>(_ lhs: [String: Record], _ rhs: [String: Record]) -> [String: Record] {
 		var merged = lhs
 		for (id, record) in rhs {

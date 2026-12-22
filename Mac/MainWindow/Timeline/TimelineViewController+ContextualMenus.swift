@@ -178,16 +178,24 @@ private extension TimelineViewController {
 		if articles.anyArticleIsReadAndCanMarkUnread() {
 			menu.addItem(markUnreadMenuItem(articles))
 		}
-		if articles.anyArticleIsUnstarred() {
-			menu.addItem(markStarredMenuItem(articles))
+		if isStoryList {
+			// Wireloom: Stories and Coverage Gaps save the story instead of starring the article.
+			for saveItem in storySaveMenuItems(for: articles) {
+				menu.addItem(saveItem)
+			}
+		} else {
+			if articles.anyArticleIsUnstarred() {
+				menu.addItem(markStarredMenuItem(articles))
+			}
+			if articles.anyArticleIsStarred() {
+				menu.addItem(markUnstarredMenuItem(articles))
+			}
 		}
-		if articles.anyArticleIsStarred() {
-			menu.addItem(markUnstarredMenuItem(articles))
-		}
-		if let first = articles.first, self.articles.articlesAbove(article: first).canMarkAllAsRead() {
+		// Wireloom: in Stories and Coverage Gaps only opening a story marks it read.
+		if !isStoryList, let first = articles.first, self.articles.articlesAbove(article: first).canMarkAllAsRead() {
 			menu.addItem(markAboveReadMenuItem(articles))
 		}
-		if let last = articles.last, self.articles.articlesBelow(article: last).canMarkAllAsRead() {
+		if !isStoryList, let last = articles.last, self.articles.articlesBelow(article: last).canMarkAllAsRead() {
 			menu.addItem(markBelowReadMenuItem(articles))
 		}
 

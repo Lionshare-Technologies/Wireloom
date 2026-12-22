@@ -31,6 +31,23 @@ final class MainTimelineCell: UICollectionViewListCell {
 	/// Wireloom: with large thumbnails, the faint fill behind the image, as wide as the widest images.
 	private let thumbnailBackingView = UIView()
 	private let coverageLineView = TimelineCoverageLineView() // Wireloom
+	// Wireloom 1.2: what a Stories or Coverage Gaps row adds (MainTimelineStoryRowLayout.swift).
+	private let newSinceLineView = StoryNewSinceLineView()
+	private let updatedTagView = StoryUpdatedTagView()
+	private let savedGlyphView = UIImageView()
+	/// The row itself for VoiceOver while the cell also holds the “New since your last visit” line: the cell is
+	/// then a container of the line, read as a header, and this. Activating it taps the row.
+	private lazy var rowAccessibilityElement = UIAccessibilityElement(accessibilityContainer: self)
+
+	/// Wireloom: the row’s VoiceOver custom actions, whichever element stands for the row.
+	var rowAccessibilityCustomActions: [UIAccessibilityCustomAction]? {
+		didSet {
+			accessibilityCustomActions = rowAccessibilityCustomActions
+			if showsNewSinceLine {
+				rowAccessibilityElement.accessibilityCustomActions = rowAccessibilityCustomActions
+			}
+		}
+	}
 	/// Lines up the system separator with the text.
 	private lazy var separatorLeadingConstraint = separatorLayoutGuide.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
 
@@ -38,6 +55,10 @@ final class MainTimelineCell: UICollectionViewListCell {
 		didSet {
 			if let oldValue, shouldFadeUnreadIndicator(from: oldValue) {
 				fadeOutUnreadIndicator()
+			}
+			if showsNewSinceLine != (oldValue?.storyRow?.showsNewSinceLine ?? false) {
+				// The row’s background leaves the line out.
+				setNeedsUpdateConfiguration()
 			}
 			updateSubviews()
 		}
@@ -94,7 +115,16 @@ final class MainTimelineCell: UICollectionViewListCell {
 		thumbnailView.setFrameIfNotEqual(layout.thumbnailRect.aspectFitRect(for: thumbnailView.image?.size ?? .zero))
 		thumbnailBackingView.setFrameIfNotEqual(layout.thumbnailRect)
 		indicatorView.setFrameIfNotEqual(cellData.starred ? layout.starRect : layout.unreadIndicatorRect)
-		if let coverageLayout = layout as? MainTimelineCoverageCellLayout {
+		if let storyRowLayout = layout as? MainTimelineStoryRowCellLayout {
+			coverageLineView.setFrameIfNotEqual(storyRowLayout.coverageRect)
+			newSinceLineView.setFrameIfNotEqual(storyRowLayout.newSinceLineRect)
+			updatedTagView.setFrameIfNotEqual(storyRowLayout.updatedTagRect)
+			savedGlyphView.setFrameIfNotEqual(storyRowLayout.savedGlyphRect)
+			// With no room for it before the time, the tag is left out.
+			updatedTagView.isHidden = storyRowLayout.updatedTagRect.width <= 0.0
+			let rowOriginY = storyRowLayout.newSinceLineRect.maxY
+			rowAccessibilityElement.accessibilityFrameInContainerSpace = CGRect(x: 0.0, y: rowOriginY, width: bounds.width, height: max(0.0, bounds.height - rowOriginY))
+		} else if let coverageLayout = layout as? MainTimelineCoverageCellLayout {
 			coverageLineView.setFrameIfNotEqual(coverageLayout.coverageRect)
 		}
 		if separatorLeadingConstraint.constant != layout.separatorRect.minX {
@@ -121,6 +151,10 @@ final class MainTimelineCell: UICollectionViewListCell {
 
 		if isPreview {
 			backgroundConfig.backgroundColor = traitCollection.userInterfaceStyle == .dark ? .secondarySystemBackground : .white
+		}
+		if showsNewSinceLine {
+			// Wireloom: the selection and the swipe colour cover the row, not the line above it.
+			backgroundConfig.backgroundInsets = NSDirectionalEdgeInsets(top: StoryRowMetrics.newSinceLineHeight, leading: 0, bottom: 0, trailing: 0)
 		}
 		backgroundConfiguration = backgroundConfig
 
@@ -172,6 +206,14 @@ private extension MainTimelineCell {
 		contentView.addSubview(coverageLineView)
 		coverageLineView.isAccessibilityElement = false
 		coverageLineView.isHidden = true
+		savedGlyphView.contentMode = .center
+		savedGlyphView.tintColor = Assets.Colors.primaryAccent
+		savedGlyphView.isAccessibilityElement = false
+		let storyRowViews: [UIView] = [newSinceLineView, updatedTagView, savedGlyphView]
+		for view in storyRowViews {
+			contentView.addSubview(view)
+			view.isHidden = true
+		}
 	}
 
 	func updatedLayout(width: CGFloat) -> MainTimelineCellLayout {
@@ -186,10 +228,37 @@ private extension MainTimelineCell {
 			standardLayout = MainTimelineDefaultCellLayout(width: width, insets: .zero, cellData: cellData)
 		}
 		// Wireloom: room for the coverage line when the article’s story has two or more sources.
-		guard let coverage = cellData.coverage else {
-			return standardLayout
+		var layout = standardLayout
+		var coverageRect = CGRect.zero
+		if let coverage = cellData.coverage {
+			// A coverage line on the date’s line ends before a saved story’s Updated tag.
+			var updatedTagReserve: CGFloat = 0.0
+			if cellData.storyRow?.hasUpdate ?? false {
+				updatedTagReserve = StoryRowMetrics.updatedTagSize.width + StoryRowMetrics.updatedTagSpacing
+			}
+			let coverageLayout = MainTimelineCoverageCellLayout(standard: standardLayout, summary: coverage, style: cellData.coverageStyle, isAccessibilityCategory: isAccessibilityCategory, takesPlaceOfFeedName: cellData.showFeedName == .none, hasSmallThumbnail: cellData.showThumbnail && cellData.thumbnailsDisplay == .small, updatedTagReserve: updatedTagReserve)
+			coverageRect = coverageLayout.coverageRect
+			layout = coverageLayout
 		}
-		return MainTimelineCoverageCellLayout(standard: standardLayout, summary: coverage, style: cellData.coverageStyle, isAccessibilityCategory: isAccessibilityCategory, takesPlaceOfFeedName: cellData.showFeedName == .none, hasSmallThumbnail: cellData.showThumbnail && cellData.thumbnailsDisplay == .small)
+		// Wireloom 1.2: the line above the row, the Updated tag and the bookmark.
+		guard let storyRow = cellData.storyRow, storyRow.showsNewSinceLine || storyRow.hasUpdate || storyRow.isSaved else {
+			return layout
+		}
+		return MainTimelineStoryRowCellLayout(base: layout, coverageRect: coverageRect, width: width, state: storyRow, isAccessibilityCategory: isAccessibilityCategory)
+	}
+
+	/// Wireloom: true when the “New since your last visit” line is drawn in this cell, above its row.
+	var showsNewSinceLine: Bool {
+		guard let cellData else {
+			return false
+		}
+		return cellData.storyRow?.showsNewSinceLine ?? false
+	}
+
+	/// Wireloom: the views dimmed in the row of a story the reader has opened. The line above the row and the
+	/// bookmark are not among them.
+	var storyRowContentViews: [UIView] {
+		[titleView, summaryView, dateView, feedNameView, iconView, thumbnailView, thumbnailBackingView, coverageLineView, updatedTagView]
 	}
 
 	/// Lays out again, since the thumbnail view is sized to the image. The placeholder color shows until there’s an image.
@@ -292,6 +361,20 @@ private extension MainTimelineCell {
 		coverageLineView.summary = cellData.coverage
 		coverageLineView.isHidden = cellData.coverage == nil
 
+		let storyRow = cellData.storyRow
+		newSinceLineView.isHidden = !(storyRow?.showsNewSinceLine ?? false)
+		if !newSinceLineView.isHidden {
+			newSinceLineView.updateText()
+		}
+		updatedTagView.isHidden = !(storyRow?.hasUpdate ?? false)
+		if !updatedTagView.isHidden {
+			updatedTagView.updateText()
+		}
+		savedGlyphView.isHidden = !(storyRow?.isSaved ?? false)
+		if !savedGlyphView.isHidden && savedGlyphView.image == nil {
+			savedGlyphView.image = StoryRowMetrics.savedGlyphImage
+		}
+
 		updateColors()
 		updateIndicatorView()
 		updateFading(isSelected: configurationState.isSelected)
@@ -308,6 +391,12 @@ private extension MainTimelineCell {
 
 	func updateIndicatorView() {
 		guard cellData != nil else {
+			indicatorView.isHidden = true
+			return
+		}
+		// Wireloom 1.2: a Stories or Coverage Gaps row shows no unread dot, and a bookmark in place of a star.
+		guard cellData.storyRow == nil else {
+			stopUnreadIndicatorFade()
 			indicatorView.isHidden = true
 			return
 		}
@@ -363,21 +452,76 @@ private extension MainTimelineCell {
 
 	/// Fades the content view, not the background, so the selection highlight stays full strength.
 	/// The selected row never fades, since selecting an article marks it read.
+	///
+	/// Wireloom 1.2: a Stories or Coverage Gaps row fades when its story has been opened, whatever the Fade Read
+	/// Articles setting, and fades its text, meta line and image rather than the content view, which also holds
+	/// the “New since your last visit” line and the bookmark.
 	func updateFading(isSelected: Bool) {
 		var alpha: CGFloat = 1.0
-		if let cellData, cellData.fadesReadArticles, cellData.read, !isSelected {
-			alpha = Self.readArticleAlpha
+		var storyRowAlpha: CGFloat = 1.0
+		if let cellData, !isSelected {
+			if let storyRow = cellData.storyRow {
+				if storyRow.isOpened {
+					storyRowAlpha = Self.readArticleAlpha
+				}
+			} else if cellData.fadesReadArticles, cellData.read {
+				alpha = Self.readArticleAlpha
+			}
 		}
 		if contentView.alpha != alpha {
 			contentView.alpha = alpha
 		}
+		for view in storyRowContentViews where view.alpha != storyRowAlpha {
+			view.alpha = storyRowAlpha
+		}
 	}
 
 	func updateAccessibilityLabel() {
-		let starredStatus = cellData.starred ? "\(NSLocalizedString("Starred", comment: "Starred")), " : ""
-		let unreadStatus = cellData.read ? "" : "\(NSLocalizedString("Unread", comment: "Unread")), "
+		let label = rowAccessibilityLabel
+		guard showsNewSinceLine else {
+			accessibilityElements = nil
+			newSinceLineView.isAccessibilityElement = false
+			isAccessibilityElement = true
+			accessibilityLabel = label
+			return
+		}
+		// Wireloom: the line is read as a header, then the row.
+		isAccessibilityElement = false
+		accessibilityLabel = nil
+		newSinceLineView.isAccessibilityElement = true
+		rowAccessibilityElement.accessibilityLabel = label
+		rowAccessibilityElement.accessibilityCustomActions = rowAccessibilityCustomActions
+		rowAccessibilityElement.accessibilityTraits = configurationState.isSelected ? .selected : []
+		accessibilityElements = [newSinceLineView, rowAccessibilityElement]
+	}
+
+	var rowAccessibilityLabel: String {
+		var statuses = [String]()
+		if let storyRow = cellData.storyRow {
+			// Wireloom 1.2: a story row says new, saved, updated and opened, not starred and unread.
+			if storyRow.isNew {
+				statuses.append(StoryReadingStrings.newRowStatus)
+			}
+			if storyRow.isSaved {
+				statuses.append(StoryReadingStrings.savedRowStatus)
+			}
+			if storyRow.hasUpdate {
+				statuses.append(StoryReadingStrings.updatedRowStatus)
+			}
+			if storyRow.isOpened {
+				statuses.append(StoryReadingStrings.openedRowStatus)
+			}
+		} else {
+			if cellData.starred {
+				statuses.append(NSLocalizedString("Starred", comment: "Starred"))
+			}
+			if !cellData.read {
+				statuses.append(NSLocalizedString("Unread", comment: "Unread"))
+			}
+		}
+		let statusDescription = statuses.map { "\($0), " }.joined()
 		let coverageDescription = cellData.coverage.map { ", " + Self.coverageAccessibilityDescription($0, style: cellData.coverageStyle) } ?? ""
 		let feedNameDescription = cellData.feedName.isEmpty ? "" : "\(cellData.feedName), " // Wireloom: a story row has no feed name
-		accessibilityLabel = starredStatus + unreadStatus + feedNameDescription + "\(cellData.title), \(cellData.summary), \(cellData.dateString)" + coverageDescription
+		return statusDescription + feedNameDescription + "\(cellData.title), \(cellData.summary), \(cellData.dateString)" + coverageDescription
 	}
 }

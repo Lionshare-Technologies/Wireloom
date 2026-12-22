@@ -92,4 +92,4 @@ See `StoryPipelinePerformance.md` for detail. In short:
 
 - Stories from the last 30 days, with each article's title and up to 400 characters of text, are kept in memory.
 - Once an hour, maintenance loads every tracked article (up to 30 days of them) from the articles databases to check it still exists.
-- The Stories and Coverage Gaps unread counts load the listed article of every story, for each account, whenever stories change.
+- Whether a story is opened is answered from each account's unread article IDs, all read into memory at launch and again whenever articles arrive (`StoryOpenedState`, `ReadingModel.md`).

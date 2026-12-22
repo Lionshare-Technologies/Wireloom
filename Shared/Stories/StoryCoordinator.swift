@@ -88,6 +88,9 @@ struct StoryCounts: Sendable, Hashable {
 	private var gapTransitionTask: Task<Void, Never>?
 	private var scheduledGapTransition: Date?
 	private var isStoriesDidChangePending = false
+	/// True once the stored stories have been restored, so the snapshot is
+	/// what was there before this launch (`StoryListVisits` seeds from it).
+	private(set) var hasRestoredSnapshot = false
 
 	private static let logger = Logger(subsystem: Logger.nnwSubsystem, category: "StoryCoordinator")
 	private static let databaseFileName = "Stories.sqlite3"
@@ -137,11 +140,15 @@ struct StoryCounts: Sendable, Hashable {
 
 		suggestions?.applySuggestedLabels(to: allFeeds())
 		TopicStore.shared.start()
+		StoryOpenedState.shared.start()
+		SavedStories.shared.start()
+		StoryListVisits.shared.start()
 
 		isStarting = true
 		Task {
 			let restored = await processor.start()
 			self.update(restored)
+			self.hasRestoredSnapshot = true
 			await self.backfillIfNeeded(processor)
 			self.isStarting = false
 			await self.performMaintenance()
@@ -155,6 +162,12 @@ struct StoryCounts: Sendable, Hashable {
 	/// do not include them.
 	var isBusy: Bool {
 		!pendingInputs.isEmpty || flushTask != nil || activeFlushCount > 0
+	}
+
+	/// True while stories are restored from the database or articles already
+	/// downloaded are backfilled into them: what changes then is not news.
+	var isRestoring: Bool {
+		isStarting
 	}
 
 	/// Groups the waiting articles now, without the usual batching delay, and
@@ -199,6 +212,22 @@ struct StoryCounts: Sendable, Hashable {
 	/// are cached in it.
 	var storiesDatabase: StoriesDatabase? {
 		processor?.database
+	}
+
+	/// Stories that ended before this are kept only while saved.
+	var retentionCutoff: Date {
+		Date().addingTimeInterval(-StoryProcessor.defaultRetention)
+	}
+
+	/// Call when the saved stories change: they are kept whatever their age.
+	func savedStoryIDsDidChange() {
+		guard let processor else {
+			return
+		}
+		let savedStoryIDs = SavedStories.shared.savedStoryIDs
+		Task {
+			await processor.setRetainedStoryIDs(savedStoryIDs)
+		}
 	}
 
 	/// Stories with articles from at least two sources, newest activity first.
@@ -424,7 +453,7 @@ private extension StoryCoordinator {
 		let embedderChoice = StoryEmbedderChoice.current
 		var configuration = embedderChoice.configuration
 		configuration.window = StorySettings.clusteringWindow.timeInterval
-		return StoryProcessor(database: database, configuration: configuration, embedder: embedderChoice.makeEmbedder())
+		return StoryProcessor(database: database, configuration: configuration, embedder: embedderChoice.makeEmbedder(), retainedStoryIDs: SavedStories.shared.savedStoryIDs)
 	}
 
 	/// Replaces the processor with one that uses the current settings, once
@@ -706,6 +735,9 @@ private extension StoryCoordinator {
 		isStoriesDidChangePending = true
 		Task {
 			self.isStoriesDidChangePending = false
+			// Saves follow merged stories, and new stories are dated, before anything reads the lists again.
+			SavedStories.shared.storiesDidChange()
+			StoryListVisits.shared.storiesDidChange()
 			NotificationCenter.default.post(name: .StoriesDidChange, object: self)
 		}
 	}

@@ -354,8 +354,9 @@ struct SidebarItemNode: Hashable, Sendable {
 		}
 	}
 
+	/// Wireloom: never in Stories and Coverage Gaps, which show no unread count.
 	private var isTimelineUnreadCountSubtitleShown: Bool {
-		timelineFeed != nil && timelineUnreadCount > 0 && AppDefaults.unreadCountDisplay == .count
+		timelineFeed != nil && timelineUnreadCount > 0 && AppDefaults.unreadCountDisplay == .count && !SmartFeedsController.shared.isStoryFeed(timelineFeed)
 	}
 
 	/// Wireloom: one coordinator per tab. It makes its tab’s screens from the storyboard and its navigation
@@ -421,6 +422,7 @@ struct SidebarItemNode: Hashable, Sendable {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoriesListFilterDidChange(_:)), name: .StoriesListFilterDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleTopicsDidChange(_:)), name: .TopicsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleTopicsDidChange(_:)), name: .StoryTopicsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleSavedStoriesDidChange(_:)), name: .SavedStoriesDidChange, object: nil)
 
 		NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
 			Task { @MainActor in
@@ -1216,6 +1218,10 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func unreadCountFor(_ node: Node) -> Int {
+		// Wireloom: Stories and Coverage Gaps show no unread count.
+		if SmartFeedsController.shared.isStoryFeed(node.representedObject) {
+			return 0
+		}
 		// The coordinator supplies the unread count for the currently selected feed
 		if node.representedObject === timelineFeed as AnyObject {
 			return timelineUnreadCount
@@ -1523,8 +1529,9 @@ struct SidebarItemNode: Hashable, Sendable {
 		showArticle(animated: true)
 
 		// Mark article as read before navigating to it, so the read status does not flash unread/read on display
-		// Wireloom: in Stories and Coverage Gaps opening a row marks every source’s article in its story, as Mark All as Read does.
-		if markingRead, AppDefaults.markReadBehavior != .manual, let article {
+		// Wireloom: in Stories and Coverage Gaps opening a row marks every source’s article in its story, whatever
+		// the Mark as Read setting: opening is the only thing that marks a story read there.
+		if markingRead, AppDefaults.markReadBehavior != .manual || isArticleShownFromStoryList, let article {
 			markArticles(Set(StoryReadMarking.articlesForMarkingListRead([article], isStoryFeed: isArticleShownFromStoryList)), statusKey: .read, flag: true)
 		}
 
@@ -1807,6 +1814,10 @@ struct SidebarItemNode: Hashable, Sendable {
 	}
 
 	func markAsReadAndShowSidebar(_ articlesToMark: [Article], completion: (() -> Void)? = nil) {
+		// Wireloom: Mark All as Read does nothing in Stories and Coverage Gaps.
+		guard canMarkAllAsReadInTimeline else {
+			return
+		}
 		// Wireloom: only the Feeds tab has a feeds list to go back to.
 		guard role.isFeeds else {
 			markAllAsReadInTimeline(articlesToMark, completion: completion)

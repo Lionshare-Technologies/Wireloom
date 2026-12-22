@@ -693,6 +693,10 @@ final class MainFeedCollectionViewController: UICollectionViewController, Undoab
 	}
 
 	@objc func markAllAsRead(_ sender: Any) {
+		// Wireloom: does nothing in Stories and Coverage Gaps.
+		guard coordinator.canMarkAllAsReadInTimeline else {
+			return
+		}
 		guard let indexPath = collectionView.indexPathsForSelectedItems?.first, let contentView = collectionView.cellForItem(at: indexPath)?.contentView else {
 			return
 		}

@@ -13,6 +13,7 @@ import Account
 import os
 import Images
 import RSWeb
+import StoryKit
 
 @MainActor protocol TimelineDelegate: AnyObject {
 	func timelineSelectionDidChange(_: TimelineViewController, selectedArticles: [Article]?)
@@ -36,6 +37,14 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	let coverageGapsTipController = CoverageGapsTipController()
 	/// Wireloom: the locked or empty screen laid over the list, while there is one.
 	weak var coverageGapsOverlayView: NSView?
+	/// Wireloom: the story list the reading model was last told is showing, and whether at its top.
+	/// See TimelineViewController+StoryListVisits.swift.
+	var visitedStoryListKind: StoryFeedKind?
+	var isStoryListAtTop = false
+	/// Wireloom: the app went to the background, so the next look at the list is a new visit.
+	var storyListVisitEndsOnActivation = false
+	/// Wireloom: the Filtered-by bar above a filtered story list. See TimelineViewController+StoryFilterBar.swift.
+	let storyFilterBarController = StoryFilterBarController()
 
 	var sharingServicePickerDelegate: NSSharingServicePickerDelegate?
 
@@ -90,6 +99,9 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 					}
 					updateUnreadCount()
 				}
+				// Wireloom: another list is another visit, and has its own filter.
+				updateCoverageGapsOverlay()
+				updateStoryListVisit()
 			}
 		}
 	}
@@ -136,6 +148,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 				updateUnreadCount()
 				updateCoverageGapsOverlay() // Wireloom: see TimelineViewController+CoverageGaps.swift
 				updateRowsShown()
+				updateStoryListVisit() // Wireloom: a list that was scrolled can now be at its top
 			}
 
 			if articles == oldValue {
@@ -403,6 +416,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .StoriesListFilterDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .TopicsDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .StoryTopicsDidChange, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryListFilterInputsDidChange(_:)), name: .SavedStoriesDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleMarkReadBehaviorDidChange(_:)), name: .markReadBehaviorDidChange, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 			if let scrollView = tableView.enclosingScrollView {
@@ -411,6 +425,12 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			NotificationCenter.default.addObserver(self, selector: #selector(handleApplicationActiveDidChange(_:)), name: NSApplication.didBecomeActiveNotification, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleApplicationActiveDidChange(_:)), name: NSApplication.didResignActiveNotification, object: nil)
 			NotificationCenter.default.addObserver(self, selector: #selector(handleWindowOcclusionStateDidChange(_:)), name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+			// Wireloom: the reading model's visits, and the rows' marks. See TimelineViewController+StoryListVisits.swift.
+			NotificationCenter.default.addObserver(self, selector: #selector(handleWindowKeyDidChangeForStoryList(_:)), name: NSWindow.didBecomeKeyNotification, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleWindowKeyDidChangeForStoryList(_:)), name: NSWindow.didResignKeyNotification, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleApplicationDidResignActiveForStoryList(_:)), name: NSApplication.didResignActiveNotification, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryRowMarksDidChange(_:)), name: .StoryListVisitsDidChange, object: nil)
+			NotificationCenter.default.addObserver(self, selector: #selector(handleStoryRowMarksDidChange(_:)), name: .SavedStoriesDidChange, object: nil)
 			didRegisterForNotifications = true
 		}
 
@@ -421,6 +441,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		sharingServiceDelegate = SharingServiceDelegate(self.view.window)
 		updateCoverageGapsOverlay() // Wireloom: put back what viewDidDisappear took away
 		updateRowsShown()
+		updateStoryListVisit()
 	}
 
 	override func viewDidDisappear() {
@@ -429,6 +450,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		// would stay behind, over the search results, when the list is swapped out.
 		removeCoverageGapsOverlayAndTip()
 		stopTrackingRowsShown()
+		endStoryListVisit()
 	}
 
 	override func viewDidLayout() {
@@ -445,7 +467,16 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		representedObjects?.count == 1 && SmartFeedsController.shared.isStoryFeed(representedObjects?.first)
 	}
 
+	/// Wireloom: true when Stories or Coverage Gaps is among what the timeline shows. Only opening a story marks it
+	/// read there: Mark All as Read does nothing, and scrolling past marks nothing, whatever the Mark as Read setting.
+	private var showsAStoryFeed: Bool {
+		representedObjects?.contains { SmartFeedsController.shared.isStoryFeed($0) } ?? false
+	}
+
 	func markAllAsRead(completion: (() -> Void)? = nil) {
+		guard !showsAStoryFeed else {
+			return
+		}
 		// Wireloom: in Stories and Coverage Gaps this also marks the other sources’ articles in the listed stories.
 		let articlesToMark = StoryReadMarking.articlesForMarkingListRead(articles, isStoryFeed: showsOnlyAStoryFeed)
 		markAllAsReadInTimeline(articlesToMark, completion: completion)
@@ -483,6 +514,9 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	}
 
 	func canMarkAllAsRead() -> Bool {
+		guard !showsAStoryFeed else {
+			return false
+		}
 		return articles.canMarkAllAsRead()
 	}
 
@@ -992,11 +1026,13 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 
 	@objc func handleBoundsDidChange(_ notification: Notification) {
 		updateRowsShown()
+		updateStoryListVisit()
 	}
 
 	/// Rows are shown only while the app is active.
 	@objc func handleApplicationActiveDidChange(_ notification: Notification) {
 		updateRowsShown()
+		updateStoryListVisit()
 	}
 
 	/// The window was miniaturized, hidden, covered, or moved to another space, or back.
@@ -1005,6 +1041,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 			return
 		}
 		updateRowsShown()
+		updateStoryListVisit()
 	}
 
 	@objc func handleTimelineIconSizeDidChange(_ notification: Notification) {
@@ -1118,13 +1155,27 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 	/// Wireloom: a status change doesn’t change a row’s height, so a visible row’s cell is updated in place,
 	/// which lets its unread dot fade out (see TimelineTableCellView). Column layout reloads as before.
 	private func updateVisibleCellsForStatusChange(_ articleIDs: Set<String>) {
+		updateVisibleCellsInPlace(articleIDs)
+	}
+
+	/// Wireloom: a story row's marks changed (new, saved, updated). Nothing about its height did.
+	func refreshVisibleRowsInPlace() {
+		updateVisibleCellsInPlace(nil)
+	}
+
+	/// The visible rows of `articleIDs`, or with nil every visible row.
+	private func updateVisibleCellsInPlace(_ articleIDs: Set<String>?) {
 		guard layout == .standard else {
-			reloadVisibleCells(for: articleIDs)
+			if let articleIDs {
+				reloadVisibleCells(for: articleIDs)
+			} else {
+				reloadVisibleCells()
+			}
 			return
 		}
 		var indexesToReload = IndexSet()
 		tableView.enumerateAvailableRowViews { rowView, row in
-			guard let article = articles.articleAtRow(row), articleIDs.contains(article.articleID) else {
+			guard let article = articles.articleAtRow(row), articleIDs?.contains(article.articleID) ?? true else {
 				return
 			}
 			if let cell = rowView.view(atColumn: 0) as? TimelineTableCellView {
@@ -1204,6 +1255,7 @@ final class TimelineViewController: NSViewController, UndoableCommandRunner, Unr
 		var cellData = TimelineCellData(article: article, showFeedName: rowLayout.showsFeedName ? showFeedNames : .none, feedName: article.feed?.nameForDisplay, byline: article.byline(), iconImage: iconImage, showIcon: rowLayout.showsLogo, thumbnail: thumbnail, showThumbnail: rowLayout.showsPictureSlot, thumbnailIsLeading: rowLayout.pictureIsLeading, thumbnailSlotShowsIcon: rowLayout.pictureSlotShowsLogo)
 		cellData.coverage = StoryCoverageProvider.shared.timelineSummary(for: article)
 		cellData.coverageStyle = isCoverageGapsList ? .coverageGap : .standard
+		cellData.storyRow = storyRowState(for: article) // Wireloom: new, opened, saved, updated
 		return cellData
 	}
 
@@ -1593,13 +1645,15 @@ extension TimelineViewController: NSTableViewDelegate {
 
 		if !isRestoringSelection {
 			markSingleSelectedArticleReadIfNeeded()
+			selectedStoryRowWasOpened() // Wireloom: a saved story's update is seen
 		}
 
 		selectionDidChange(selectedArticles)
 	}
 
 	private func markSingleSelectedArticleReadIfNeeded() {
-		guard markReadBehavior != .manual, selectedArticles.count == 1, let article = selectedArticles.first else {
+		// Wireloom: in Stories and Coverage Gaps opening marks the story read whatever the Mark as Read setting.
+		guard markReadBehavior != .manual || showsOnlyAStoryFeed, selectedArticles.count == 1, let article = selectedArticles.first else {
 			return
 		}
 		// Wireloom: in Stories and Coverage Gaps every source’s article in the opened story, as Mark All as Read does,
@@ -1642,7 +1696,8 @@ extension TimelineViewController: NSTableViewDelegate {
 	/// The selected row never fades, since selecting an article marks it read.
 	private func applyReadFading(to cellView: NSView, row: Int) {
 		var alphaValue: CGFloat = 1.0
-		if fadesReadArticles, let article = articles.articleAtRow(row), article.status.read, !tableView.isRowSelected(row) {
+		// Wireloom: in Stories and Coverage Gaps opened stories are dimmed whatever the setting.
+		if let article = articles.articleAtRow(row), !tableView.isRowSelected(row), rowIsDimmed(article, fadesReadArticles: fadesReadArticles) {
 			alphaValue = Self.readArticleAlphaValue
 		}
 		if cellView.alphaValue != alphaValue {
@@ -1697,6 +1752,17 @@ extension TimelineViewController: NSTableViewDelegate {
 			return [action]
 
 		case .trailing:
+			// Wireloom: in Stories and Coverage Gaps the row is a story, and the action saves it.
+			if let story = storyForRow(article) {
+				let isSaved = SavedStories.shared.isSaved(story)
+				let action = NSTableViewRowAction(style: .regular, title: isSaved ? StoryReadingStrings.unsaveTitle : StoryReadingStrings.saveTitle) { (_, _) in
+					SavedStories.shared.setSaved(!isSaved, for: story)
+					tableView.rowActionsVisible = false
+				}
+				action.backgroundColor = NSColor.controlAccentColor
+				action.image = NSImage(systemSymbolName: isSaved ? StorySavingStrings.saveSymbolName : StorySavingStrings.savedSymbolName, accessibilityDescription: nil)
+				return [action]
+			}
 			let action = NSTableViewRowAction(style: .regular, title: article.status.starred ? "Unstar" : "Star") { (_, _) in
 				self.toggleArticleStarred(article)
 				tableView.rowActionsVisible = false
@@ -1825,7 +1891,7 @@ private extension TimelineViewController {
 	/// shown for `MarkReadWhenShown.interval`. Called on scrolling, when the articles change, and when the
 	/// list comes into view; one scheduled check covers a list that stays still.
 	func updateRowsShown() {
-		guard markReadBehavior == .selectionAndShown, isListInView else {
+		guard markReadBehavior == .selectionAndShown, !showsAStoryFeed, isListInView else {
 			stopTrackingRowsShown()
 			return
 		}

@@ -107,7 +107,7 @@ Removing a built-in topic from the catalog removes it from the app; it is no lon
 
 Follows and custom topics are synced between the reader's devices through iCloud key-value storage (`NSUbiquitousKeyValueStore`), only while Wireloom has an iCloud account (`AccountManager.shared.hasiCloudAccount`: **Use iCloud** in the introduction, or an iCloud account added in Settings). Without one, the store is neither read nor written and nothing listens to it: everything stays on the device. There is no switch of its own and nothing is shown: with iCloud signed out, or key-value storage unavailable, everything stays on the device and no error appears.
 
-The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`, `$(TeamIdentifierPrefix)$(ORGANIZATION_IDENTIFIER).$(APP_NAME)` in both the iOS and the Mac entitlements, so iPhone, iPad and Mac share it. Nothing else in the app uses key-value storage.
+The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`, `$(TeamIdentifierPrefix)$(ORGANIZATION_IDENTIFIER).$(APP_NAME)` in both the iOS and the Mac entitlements, so iPhone, iPad and Mac share it. Saved stories use it too, under `saved.` keys (`ReadingModel.md`, Sync); nothing else in the app does.
 
 ### Keys
 
@@ -118,7 +118,7 @@ The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`,
 
 All values are UTF-8 JSON as `Data`. One key per custom topic keeps each write small, and two devices editing different topics never write the same key. The follows are small (about 70 bytes a topic), so they share one key.
 
-Limits are 1 MB in all, 1 MB a value, 1,024 keys and 64-byte keys. A custom topic ID may be at most 50 bytes, so its key fits (`user.` and a UUID is 41). A custom topic with 100 keywords of about 14 characters is about 1.7 KB, so 400 of them, all followed, take about 700 KB and 401 keys (tested). Before writing, `TopicKeyValueFormat.plan` checks the limits (with a little kept back) and leaves out writes that would break them: the follows first, then custom topics newest first. If iCloud still reports the quota exceeded (`NSUbiquitousKeyValueStoreQuotaViolationChange`), nothing more is written until the next launch; everything stays on the device and is logged.
+Limits are 1 MB in all, 1 MB a value, 1,024 keys and 64-byte keys, shared with saved stories. Saved stories may take at most 300 KB and 500 keys (`SavedStoryKeyValueFormat.shareLimits`), so topics always have at least 700 KB and 524 keys; topics have no share of their own and may use whatever is free. Both planners count the whole store with `KeyValueStoreBudget` (StoryKit), each seeing the other's keys as used, so together they stay within the limits. A custom topic ID may be at most 50 bytes, so its key fits (`user.` and a UUID is 41). A custom topic with 100 keywords of about 14 characters is about 1.7 KB, so 400 of them, all followed, take about 700 KB and 401 keys (tested). Before writing, `TopicKeyValueFormat.plan` checks the limits (with a little kept back) and leaves out writes that would break them: the follows first, then custom topics newest first. If iCloud still reports the quota exceeded (`NSUbiquitousKeyValueStoreQuotaViolationChange`), nothing more is written until the next launch; everything stays on the device and is logged.
 
 ### Records
 
@@ -147,9 +147,9 @@ For each topic ID separately, the record with the later `modified` wins. On the 
 ### When
 
 - At launch, `TopicStore` init reads the file only. Sync starts in `TopicStore.start()` (once the story pipeline has started, after the accounts are loaded) if there is an iCloud account: `synchronize()`, merge the store into the file, save and show anything that changed, then write to the store what it lacks. The store is always written as the merge of what it has and what the device has, so a write never removes another device's record.
-- When the iCloud account is added (`UserDidAddAccount`), sync starts the same way at once, without a relaunch. When it is deleted (`UserDidDeleteAccount`), sync stops: the store observer is removed, and everything stays on the device.
+- When the iCloud account is added (`UserDidAddAccount`), sync starts the same way at once, without a relaunch. When it is deleted (`UserDidDeleteAccount`), sync stops: `TopicStore` stops listening, and everything stays on the device.
 - On every local change (follow, unfollow, add, edit, delete): save the file, then write the changed records.
-- On `NSUbiquitousKeyValueStore.didChangeExternallyNotification`, for every reason: merge again and write back what the store lacks. A merge that changes anything updates `customTopics` and `followedTopicIDs`, rematches stories when definitions changed, and posts `TopicsDidChange`, as a local edit does. The notification arrives on a background thread; `TopicStore` hops to the main actor.
+- On `NSUbiquitousKeyValueStore.didChangeExternallyNotification`, for every reason: merge again and write back what the store lacks. A server change that touched only saved-story keys is skipped (after noting that data arrived). The notification has one observer, `CloudKeyValueStore`, which tells `TopicStore` and `SavedStories` of each change once, while each syncs; it also coalesces their `synchronize()` calls. A merge that changes anything updates `customTopics` and `followedTopicIDs`, rematches stories when definitions changed, and posts `TopicsDidChange`, as a local edit does. The notification arrives on a background thread; `CloudKeyValueStore` hops to the main actor.
 
 ### Account change
 
@@ -198,28 +198,29 @@ An article's topics (`topics(for: Article)`) come from its story member when it 
 
 ## The Stories list filter
 
-Three options, any combination, a story listed only when it passes every option that is on:
+Four options, any combination, a story listed only when it passes every option that is on:
 
 - **Today**: the story's newest article is dated on or after the start of the current day in the device's calendar and time zone. The list is refetched when the day changes.
-- **Unread**: the list's existing hide-read state (`HidingReadArticlesState`), the same as the filter button before. Not stored with the others.
+- **Hide Opened** (1.1's Unread, renamed in 1.2; `StoryListFilter.unread`, same raw value): the list's existing hide-read state (`HidingReadArticlesState`), the same as the filter button before. Since a list shows each story's lead article, it hides stories whose lead article is read, which are the opened ones (`ReadingModel.md`). Not stored with the others.
 - **Followed Topics**: the story has at least one followed topic. With nothing followed, the list is empty.
+- **Saved** (1.2, `StoryListFilter.saved`): the story is saved. In Stories this lists every saved story, however old; in Coverage Gaps, saved stories with a listed gap. With nothing saved, the list is empty.
 
-Stories and Coverage Gaps each have their own setting (`StorySettings.storiesListFilter`, `coverageGapsListFilter`, in UserDefaults, empty by default, so both lists behave as before until the reader changes them). Changing one posts `StoriesListFilterDidChange`.
+Stories and Coverage Gaps each have their own setting (`StorySettings.storiesListFilter`, `coverageGapsListFilter`, in UserDefaults, empty by default, so both lists behave as before until the reader changes them; they store Today, Followed Topics and Saved). Changing one posts `StoriesListFilterDidChange`.
 
 `StoryFeedKind` (`Shared/SmartFeeds/StoryFeedDelegates.swift`) keeps two lists:
 
-- `stories`: every story of the feed. The unread count, the tab badge and the sidebar count use it, so they count every unread story whatever the filter.
-- `listedStories`: `stories` passing Today and Followed Topics (`StoryListFilter.filteredStories`, a dictionary lookup per story). `fetchType`, `fetchArticles` and `fetchArticlesAsync`, which fill the list, use it. Unread is applied on top by the timeline's hide-read state, as before.
+- `stories`: every story of the feed, without saved stories past the 30-day retention. The dot and the new stories are worked out from it (`ReadingModel.md`). The two lists have no unread count.
+- `listedStories`: `stories` passing Today, Followed Topics and Saved (`StoryListFilter.filteredStories`, a dictionary lookup per story); with Saved on, the saved stories, however old, passing the others. `fetchType`, `fetchArticles` and `fetchArticlesAsync`, which fill the list, use it. Hide Opened is applied on top by the timeline's hide-read state, as before.
 
 Nothing else that reads stories changes: the Top Stories widget, the Mac's Debug counts, search and the Coverage section read `StoryCoordinator` directly. Search within the list searches the articles listed.
 
-Mark All as Read marks what is listed: `StoryReadMarking.articlesForMarkingListRead` starts from the timeline's articles, which are the filtered list, and adds the other unread articles of those same stories. Stories hidden by the filter are not marked.
+Mark All as Read does nothing in these two lists since 1.2 (`ReadingModel.md`). `StoryReadMarking.articlesForMarkingListRead` still adds the other unread articles of a story when its row is opened.
 
-The timelines refetch on `StoriesListFilterDidChange`, and, while Followed Topics is on, on `TopicsDidChange` and `StoryTopicsDidChange`, through the same path as `StoriesDidChange`. On iOS the controls use `SceneCoordinator.storyListFilter`, `setStoryListFilter(_:isOn:)` and `supportsStoryListFilter`, which route Unread to the hide-read toggle and the others to `StorySettings`. The Mac honours the settings but has no controls yet.
+The timelines refetch on `StoriesListFilterDidChange`; while Followed Topics is on, on `TopicsDidChange` and `StoryTopicsDidChange`; while Saved is on, on `SavedStoriesDidChange`; all through the same path as `StoriesDidChange`. On iOS the controls use `SceneCoordinator.storyListFilter`, `setStoryListFilter(_:isOn:)` and `supportsStoryListFilter`, which route Hide Opened to the hide-read toggle and the others to `StorySettings`. The Mac's controls are the toolbar's filter menu and View > Filter Stories (`ReadingModel.md`, The Mac).
 
 ## Screens
 
-The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without a compiler; not built or run. iPhone and iPad only: the SwiftUI files are inside `#if os(iOS)`, so the Mac target compiles them to nothing. The Mac renders the Topics block on an article, and a tap on a chip there does nothing yet.
+The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without a compiler; not built or run. These files are for iPhone and iPad: they are inside `#if os(iOS)`, so the Mac target compiles them to nothing, except the strings and the wrapping layout, which both platforms use. The Mac's own screens are under "On the Mac" below.
 
 | What | Where |
 |---|---|
@@ -248,14 +249,37 @@ The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without
 
 **Stories Now** lists up to five current multi-source stories with the topic, newest first (`TopicStore.currentStories(for:limit:)`). The rows are buttons only where the environment has a `topicStoryOpener`. The sheet sets one: it closes the sheet and opens the story's lead article in the Stories tab through `handleTopStoriesWidgetLink`, exactly as a story in the Top Stories widget opens. So it has that path's limits: if the Stories list's filter hides the story, the list is shown and no article opens. Pushed from Settings there is no opener, and the rows are plain text.
 
-**On an article.** `ArticleTopicsSection` builds a `<section id="wireloomTopics">` of chips from `TopicStore.topics(for: article)`. `ArticleRenderer` adds it, and its CSS, just before the Coverage section wherever it adds that (`includesCoverage`), whether or not the article has a Coverage section. A chip is a link with the Coverage section's scheme, `wireloom-coverage://topic?id=<topic ID>`, so the web views' existing interception catches it: on iOS `WebViewController.showArticleForCoverageLink` calls `coordinator.showTopics(topicID:)`; on the Mac the link is swallowed. Topic names are HTML-escaped and IDs percent-encoded.
+**On an article.** `ArticleTopicsSection` builds a `<section id="wireloomTopics">` of chips from `TopicStore.topics(for: article)`. `ArticleRenderer` adds it, and its CSS, just before the Coverage section wherever it adds that (`includesCoverage`), whether or not the article has a Coverage section. A chip is a link with the Coverage section's scheme, `wireloom-coverage://topic?id=<topic ID>`, so the web views' existing interception catches it: on iOS `WebViewController.showArticleForCoverageLink` calls `coordinator.showTopics(topicID:)`; on the Mac `DetailWebViewController.showArticleForCoverageLink` calls `TopicsPreferences.show(topicID:)`. Topic names are HTML-escaped and IDs percent-encoded.
 
 - In place updates: `updateCoverageInPage` on both platforms runs `ArticleTopicsSection.updateScript` after the Coverage section's. It replaces, removes or adds the block by its signature; a new block goes just before the Coverage section, or at the end when there is none. The web views also run it on `TopicsDidChange` and `StoryTopicsDidChange`.
 - Colours: greys are mixed from the theme's text colour, as in the Coverage section. A followed chip is filled with the theme's `--primary-accent-color`, or with its link colour when the theme has no such variable, and its text is white.
 
+### On the Mac
+
+The design is `Wireloom12Design.md`, section 6. Written 21 December 2026 without a compiler; not built or run. Topics are a pane of the Settings window, after Stories, 720 by 520 points.
+
+| What | Where |
+|---|---|
+| Opening Settings on Topics: `TopicsPreferences.show(topicID:)` | `Mac/Preferences/Topics/TopicsPreferences.swift` |
+| The pane's view controller (a hosting controller in a view of a fixed size) | `Mac/Preferences/Topics/TopicsPreferencesViewController.swift` |
+| Selection, the draft, the questions | `Mac/Preferences/Topics/TopicsPreferencesModel.swift` |
+| The list column and its rows | `Mac/Preferences/Topics/TopicsPreferencesView.swift` |
+| A Wireloom topic, and the editor | `Mac/Preferences/Topics/TopicsPreferencesDetailViews.swift` |
+| The search field, the list box, + and −, the chip | `Mac/Preferences/Topics/TopicsPreferencesParts.swift` |
+| The pane's toolbar item, `showTopicsPane(topicID:)`, `windowShouldClose` | `Mac/Preferences/PreferencesWindowController.swift` |
+| The introduction's Follow Topics sheet | `Shared/Stories/StoryTopicsIntroductionPage.swift` |
+
+- **The list** has the reader's topics and Wireloom's, each row with a follow checkbox that toggles at once, and the number of current stories trailing (nothing for none). The search field filters both sections by name. + starts a new topic, which shows as a row of its own (`TopicsPreferencesModel.newTopicID`) until it is saved; − deletes the reader's selected topic after asking, and is disabled for Wireloom's.
+- **A Wireloom topic** shows every keyword as a chip (there is no "N more"), Duplicate to My Topics, which starts a new topic from a copy, and Stories Now as plain text.
+- **The editor** is in the pane, not a sheet. It edits a draft with the iOS editor's rules (splitting, repeats, the maximum, the pop-up's options, the debounced count, when messages show), and Save and Revert are at the bottom right. Follow is not part of the draft on the Mac: it changes at once, as the list's checkbox does. Delete in the keywords list, or −, removes the selected keywords. Return in the add field adds the keyword; Save is the default button everywhere else.
+- **Unsaved changes.** Selecting another topic, +, Duplicate, a topic opened from an article and closing the window all go through `TopicsPreferencesModel.request(_:)`, which asks Save / Discard / Cancel while the draft has changed. Closing asks from `PreferencesWindowController.windowShouldClose`, which shows the Topics pane first. Switching to another pane does not ask: the pane keeps its draft. Quitting the app does not ask either, and the draft is lost.
+- A topic deleted on another device while selected is deselected; one changed there is reloaded unless the draft has changes, in which case Save writes the draft over it.
+- **A topic under an article** opens Settings on Topics with that topic selected. `TopicsPreferences.show` goes through `AppDelegate.showPreferences` and finds the window's controller among the app's windows.
+- **The introduction** has the Follow Topics page on the Mac too (`StoryIntroduction.includesTopicsPage` is true for both): a sheet like the AI Summaries one, with the topics as chips in a scroll view and one button, "Follow N Topics" or "Done". Someone who finished the introduction before is not shown it alone (`pendingPages`).
+- There is no Topics command in the menus: the main menu is a xib, and nothing adds Wireloom's commands to it in code.
+
 ## Not done
 
-- The Mac's screens: following topics, managing custom topics, and a tap on a topic chip on an article.
-- The Mac's filter controls.
+- A Topics command in the Mac's menus.
 - Built-in topics in languages other than English. Matching works for other languages; the catalog is English only.
 - Stemming beyond regular plurals, and exclusion keywords (a keyword that stops a topic matching).

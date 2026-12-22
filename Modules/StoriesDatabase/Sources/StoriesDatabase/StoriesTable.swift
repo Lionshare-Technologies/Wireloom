@@ -35,6 +35,22 @@ struct StoriesTable: DatabaseTable {
 		database.executeUpdate("DELETE FROM \(name) WHERE \(DatabaseKey.endDate) < ?;", withArgumentsIn: [date.timeIntervalSinceReferenceDate])
 	}
 
+	func storyIDs(endingBefore date: Date, in database: FMDatabase) -> [String] {
+		guard let resultSet = database.executeQuery("SELECT \(DatabaseKey.storyID) FROM \(name) WHERE \(DatabaseKey.endDate) < ?;", withArgumentsIn: [date.timeIntervalSinceReferenceDate]) else {
+			return []
+		}
+		defer {
+			resultSet.close()
+		}
+		var storyIDs = [String]()
+		while resultSet.next() {
+			if let storyID = resultSet.swiftString(forColumn: DatabaseKey.storyID) {
+				storyIDs.append(storyID)
+			}
+		}
+		return storyIDs
+	}
+
 	func storyCount(in database: FMDatabase) -> Int {
 		numberWithSQLAndParameters("SELECT count(*) FROM \(name);", [], in: database)
 	}

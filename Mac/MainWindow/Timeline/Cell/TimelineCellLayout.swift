@@ -26,6 +26,8 @@ import RSCore
 	let separatorRect: NSRect
 	let paddingBottom: CGFloat
 	var coverageRect = NSRect.zero // Wireloom: see TimelineCellLayout+Coverage.swift
+	var savedMarkRect = NSRect.zero // Wireloom: see TimelineStoryRow.swift
+	var updatedTagRect = NSRect.zero // Wireloom: see TimelineStoryRow.swift
 
 	init(width: CGFloat, height: CGFloat, feedNameRect: NSRect, dateRect: NSRect, titleRect: NSRect, numberOfLinesForTitle: Int, summaryRect: NSRect, textRect: NSRect, unreadIndicatorRect: NSRect, starRect: NSRect, iconImageRect: NSRect, thumbnailRect: NSRect, separatorRect: NSRect, paddingBottom: CGFloat) {
 

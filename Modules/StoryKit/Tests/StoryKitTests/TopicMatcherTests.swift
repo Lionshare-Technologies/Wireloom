@@ -293,7 +293,10 @@ private func matches(_ keywords: [String], _ text: String) -> Bool {
 	}
 
 	@Test func optionsAreDistinct() {
-		#expect(StoryListFilter.all.rawValue == 7)
+		// Hide Opened keeps the raw value Unread had, so stored state carries over.
+		#expect(StoryListFilter.unread.rawValue == 2)
+		#expect(StoryListFilter.saved.rawValue == 8)
+		#expect(StoryListFilter.all.rawValue == 15)
 		#expect(StoryListFilter([.today, .followedTopics]).contains(.today))
 		#expect(!StoryListFilter.today.contains(.unread))
 	}

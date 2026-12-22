@@ -59,8 +59,7 @@ import Account
 		tabBarController.selectedTab = tabBarController.tabs.first
 
 		NotificationCenter.default.addObserver(self, selector: #selector(sidebarSmartFeedsVisibilityDidChange(_:)), name: .sidebarSmartFeedsVisibilityDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(storyListVisitsDidChange(_:)), name: .StoryListVisitsDidChange, object: nil)
 		updateBadges()
 	}
 
@@ -70,6 +69,8 @@ import Account
 	func start(in window: UIWindow) {
 		feedsCoordinator.loadSavedFeedsListState()
 		window.rootViewController = tabBarController
+		// Wireloom: a notification of several stories opens the Notifications list (SceneCoordinator+Notifications).
+		installNotificationsListOpener()
 	}
 
 	// MARK: - Scene Lifecycle
@@ -206,6 +207,11 @@ import Account
 	// MARK: - External Actions
 
 	func handle(_ response: UNNotificationResponse) {
+		// Wireloom: a story notification opens its story, or the Notifications list (SceneRouter+StoryNotifications).
+		if let target = StoryNotificationCenter.shared.target(for: response) {
+			open(target)
+			return
+		}
 		show(.feeds) { coordinator in
 			coordinator.handle(response)
 		}
@@ -471,23 +477,26 @@ private extension SceneRouter {
 
 	// MARK: Badges
 
-	@objc func unreadCountDidChange(_ note: Notification) {
-		guard SmartFeedsController.shared.isStoryFeed(note.object) else {
+	@objc func storyListVisitsDidChange(_ note: Notification) {
+		updateBadges()
+	}
+
+	/// Wireloom 1.2: Stories and Coverage Gaps show no unread count. Their tabs, which are also their rows in
+	/// the iPad sidebar, show a dot and no number while their lists have new stories
+	/// (`StoryListVisits.hasNewStories(in:)`, posted as `StoryListVisitsDidChange`). The dot is the badge the
+	/// Unread Counts setting's Dot style uses, whatever that setting is.
+	func updateBadges() {
+		let visits = StoryListVisits.shared
+		let dot = UnreadCountDisplay.dot.text(for: 1)
+		setBadgeValue(visits.hasNewStories(in: .stories) ? dot : nil, of: tabs[.stories])
+		setBadgeValue(visits.hasNewStories(in: .coverageGaps) ? dot : nil, of: tabs[.coverageGaps])
+	}
+
+	func setBadgeValue(_ badgeValue: String?, of tab: UITab?) {
+		guard let tab, tab.badgeValue != badgeValue else {
 			return
 		}
-		updateBadges()
-	}
-
-	@objc func unreadCountDisplaySettingDidChange(_ note: Notification) {
-		updateBadges()
-	}
-
-	/// Stories and Coverage Gaps show their unread counts as the sidebar does: a number, a dot, or nothing.
-	func updateBadges() {
-		let unreadCountDisplay = AppDefaults.unreadCountDisplay
-		let smartFeeds = SmartFeedsController.shared
-		tabs[.stories]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.storiesFeed.unreadCount)
-		tabs[.coverageGaps]?.badgeValue = unreadCountDisplay.text(for: smartFeeds.coverageGapsFeed.unreadCount)
+		tab.badgeValue = badgeValue
 	}
 
 	func tab(for uiTab: UITab) -> Tab? {

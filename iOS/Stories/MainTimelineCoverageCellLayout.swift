@@ -39,9 +39,11 @@ struct MainTimelineCoverageCellLayout: MainTimelineCellLayout {
 	/// - Parameters:
 	///   - takesPlaceOfFeedName: True when the row shows no feed name, so the coverage line goes on the date’s line.
 	///   - hasSmallThumbnail: True when the row has a small thumbnail, which at regular text sizes is beside the text.
-	init(standard: MainTimelineCellLayout, summary: CoverageSummary, style: TimelineCoverageStyle, isAccessibilityCategory: Bool, takesPlaceOfFeedName: Bool, hasSmallThumbnail: Bool) {
+	///   - updatedTagReserve: The room a coverage line on the date’s line leaves before the date, for a saved story’s
+	///     Updated tag and the space after it (MainTimelineStoryRowLayout.swift).
+	init(standard: MainTimelineCellLayout, summary: CoverageSummary, style: TimelineCoverageStyle, isAccessibilityCategory: Bool, takesPlaceOfFeedName: Bool, hasSmallThumbnail: Bool, updatedTagReserve: CGFloat = 0.0) {
 		if takesPlaceOfFeedName && !isAccessibilityCategory {
-			self.init(standardWithCoverageLineOnDateLine: standard, summary: summary, style: style)
+			self.init(standardWithCoverageLineOnDateLine: standard, summary: summary, style: style, updatedTagReserve: updatedTagReserve)
 		} else {
 			self.init(standardWithCoverageLineUnderDate: standard, summary: summary, style: style, isAccessibilityCategory: isAccessibilityCategory, thumbnailIsBesideText: hasSmallThumbnail && !isAccessibilityCategory)
 		}
@@ -96,9 +98,9 @@ struct MainTimelineCoverageCellLayout: MainTimelineCellLayout {
 	/// The standard layout, with the coverage line on the date’s line, from the text’s left edge
 	/// to the date, as the feed name is when it is shown. The date keeps its full width, and the
 	/// coverage line truncates to what is left.
-	private init(standardWithCoverageLineOnDateLine standard: MainTimelineCellLayout, summary: CoverageSummary, style: TimelineCoverageStyle) {
+	private init(standardWithCoverageLineOnDateLine standard: MainTimelineCellLayout, summary: CoverageSummary, style: TimelineCoverageStyle, updatedTagReserve: CGFloat) {
 		let lineOriginX = standard.separatorRect.minX
-		let lineWidth = max(0.0, floor(standard.dateRect.minX - MainTimelineDefaultCellLayout.feedRightMargin - lineOriginX))
+		let lineWidth = max(0.0, floor(standard.dateRect.minX - MainTimelineDefaultCellLayout.feedRightMargin - updatedTagReserve - lineOriginX))
 		let lineLayout = TimelineCoverageLineLayout(summary: summary, style: style, width: lineWidth, isAccessibilityCategory: false)
 		let lineOriginY = floor(standard.dateRect.midY - (lineLayout.height / 2.0))
 		let coverageRect = lineWidth > 0.0 ? CGRect(x: lineOriginX, y: lineOriginY, width: lineWidth, height: lineLayout.height) : CGRect.zero

@@ -24,8 +24,12 @@ final class ArticlesTable: DatabaseTable, Sendable {
 	private let searchTable: SearchTable
 	private let retentionStyle: ArticlesDatabase.RetentionStyle
 	private let articlesCache = Mutex([String: Article]())
+	/// Articles cleanup keeps (`ArticlesDatabase.setProtectedArticleIDs`).
+	private let protectedArticleIDs = Mutex(Set<String>())
 
 	private static let logger = Logger(subsystem: Logger.nnwSubsystem, category: "ArticlesTable")
+	/// SQLite takes at most 32,766 values in one statement (999 before 3.32).
+	private static let deletionBatchSize = 500
 	private static let signposter = OSSignposter(subsystem: Logger.nnwSubsystem, category: .pointsOfInterest)
 
 	// TODO: update articleCutoffDate as time passes and based on user preferences.
@@ -216,9 +220,19 @@ final class ArticlesTable: DatabaseTable, Sendable {
 		return names.joined(separator: " ")
 	}
 
+	// MARK: - Protected Articles
+
+	func setProtectedArticleIDs(_ articleIDs: Set<String>) {
+		protectedArticleIDs.withLock { $0 = articleIDs }
+	}
+
+	var currentProtectedArticleIDs: Set<String> {
+		protectedArticleIDs.withLock { $0 }
+	}
+
 	// MARK: - Updating and Deleting
 
-	func update(_ parsedItems: Set<ParsedItem>, _ feedID: String, _ deleteOlder: Bool, _ completion: @escaping UpdateArticlesCompletionBlock) {
+	func update(_ parsedItems: Set<ParsedItem>, _ feedID: String, _ deleteOlder: Bool, now: Date = Date(), _ completion: @escaping UpdateArticlesCompletionBlock) {
 		precondition(retentionStyle == .feedBased)
 		if parsedItems.isEmpty {
 			callUpdateArticlesCompletionBlock(nil, nil, nil, completion)
@@ -261,12 +275,14 @@ final class ArticlesTable: DatabaseTable, Sendable {
 			let newArticles = self.findAndSaveNewArticles(incomingArticles, fetchedArticlesDictionary, database) // 5
 			let updatedArticles = self.findAndSaveUpdatedArticles(incomingArticles, fetchedArticlesDictionary, database) // 6
 
-			// Articles to delete are 1) not starred and 2) older than 30 days and 3) no longer in feed.
+			// Articles to delete are 1) not starred and 2) older than 30 days and 3) no longer in feed
+			// and 4) not protected.
 			let articlesToDelete: Set<Article>
 			if deleteOlder {
-				let cutoffDate = Date().bySubtracting(days: 30)
+				let cutoffDate = now.bySubtracting(days: 30)
+				let protectedArticleIDs = self.currentProtectedArticleIDs
 				articlesToDelete = fetchedArticles.filter { (article) -> Bool in
-					return !article.status.starred && article.status.dateArrived < cutoffDate && !articleIDs.contains(article.articleID)
+					return !article.status.starred && article.status.dateArrived < cutoffDate && !articleIDs.contains(article.articleID) && !protectedArticleIDs.contains(article.articleID)
 				}
 			} else {
 				articlesToDelete = Set<Article>()
@@ -596,17 +612,31 @@ final class ArticlesTable: DatabaseTable, Sendable {
 	/// Repeat for successively more-recent dates.
 	///
 	/// Returns `true` if it deleted old articles all the way up to the 90 day cutoff date.
-	func deleteOldArticles() {
+	func deleteOldArticles(now: Date = Date()) {
 		precondition(retentionStyle == .syncSystem)
 
+		let protectedArticleIDs = currentProtectedArticleIDs
 		queue.runInTransaction { database in
 			func deleteOldArticles(cutoffDate: Date) {
-				let sql = "delete from articles where articleID in (select articleID from articles natural join statuses where dateArrived<? and read=1 and starred=0);"
 				let parameters = [cutoffDate] as [Any]
-				database.executeUpdate(sql, withArgumentsIn: parameters)
+				guard !protectedArticleIDs.isEmpty else {
+					let sql = "delete from articles where articleID in (select articleID from articles natural join statuses where dateArrived<? and read=1 and starred=0);"
+					database.executeUpdate(sql, withArgumentsIn: parameters)
+					return
+				}
+				// Protected articles stay: the candidates are fetched, the protected ones left out, the rest deleted in batches.
+				let sql = "select articleID from articles natural join statuses where dateArrived<? and read=1 and starred=0;"
+				guard let resultSet = database.executeQuery(sql, withArgumentsIn: parameters) else {
+					return
+				}
+				let articleIDs = resultSet.mapToSet { $0.swiftString(forColumn: DatabaseKey.articleID) }.subtracting(protectedArticleIDs)
+				for batch in Array(articleIDs).chunked(into: Self.deletionBatchSize) {
+					self.removeArticles(Set(batch), database)
+				}
 			}
 
 			let startTime = Date()
+			let cutoffBase = now
 			func tooMuchTimeHasPassed() -> Bool {
 				let timeElapsed = Date().timeIntervalSince(startTime)
 				return timeElapsed > 2.0
@@ -614,12 +644,12 @@ final class ArticlesTable: DatabaseTable, Sendable {
 
 			let dayIntervals = [365, 300, 225, 150]
 			for dayInterval in dayIntervals {
-				deleteOldArticles(cutoffDate: startTime.bySubtracting(days: dayInterval))
+				deleteOldArticles(cutoffDate: cutoffBase.bySubtracting(days: dayInterval))
 				if tooMuchTimeHasPassed() {
 					return
 				}
 			}
-			deleteOldArticles(cutoffDate: self.articleCutoffDate)
+			deleteOldArticles(cutoffDate: cutoffBase.bySubtracting(days: 90))
 		}
 	}
 

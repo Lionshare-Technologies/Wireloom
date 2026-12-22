@@ -15,7 +15,6 @@ struct GeneralSettingsView: View {
 
 	var body: some View {
 		List {
-			// Wireloom: the first section ends after Badge Count so that its note can be the section’s footer.
 			Section {
 				Picker(String(localized: "Mark as Read", comment: "Command"), selection: Binding(get: { model.markReadBehavior }, set: { AppDefaults.markReadBehavior = $0 })) {
 					ForEach(MarkReadBehavior.allCases, id: \.self) { markReadBehavior in
@@ -30,14 +29,8 @@ struct GeneralSettingsView: View {
 					}
 				}
 				.pickerStyle(.menu)
-				Picker(String(localized: "Badge Count", comment: "Setting that chooses the list whose unread count is the number on the app’s icon"), selection: Binding(get: { model.badgeCount }, set: { AppDefaults.badgeCount = $0 })) {
-					ForEach(BadgeCount.allCases, id: \.self) { badgeCount in
-						Text(badgeCount.title)
-					}
-				}
-				.pickerStyle(.menu)
 			} footer: {
-				Text("The number on Wireloom’s icon counts unread items in this list.", comment: "Badge Count setting: explains what the chosen list does")
+				Text("Mark as Read and Unread Counts apply to the Feeds tab. Stories and Coverage Gaps mark a story read when you open it.", comment: "Settings, General: explains that Mark as Read and Unread Counts are for the Feeds tab")
 			}
 			Section {
 				Toggle(String(localized: "Open Links in Wireloom", comment: "Open Links in Wireloom"), isOn: Binding(get: { !model.useSystemBrowser }, set: { AppDefaults.useSystemBrowser = !$0 }))
@@ -46,7 +39,7 @@ struct GeneralSettingsView: View {
 				Button {
 					openSystemSettings()
 				} label: {
-					Text("Notifications and System Settings", comment: "Settings, General: row that opens the system’s Settings for Wireloom")
+					Text("System Settings for Wireloom", comment: "Settings, General: row that opens the system’s Settings for Wireloom")
 						.foregroundStyle(Color.primary)
 				}
 			}
@@ -72,13 +65,11 @@ private extension GeneralSettingsView {
 	/// Has no notification: nothing else changes it while Settings is open.
 	private(set) var confirmMarkAllAsRead = AppDefaults.confirmMarkAllAsRead
 	private(set) var unreadCountDisplay = AppDefaults.unreadCountDisplay
-	private(set) var badgeCount = AppDefaults.badgeCount // Wireloom
 	private(set) var useSystemBrowser = AppDefaults.useSystemBrowser
 
 	init() {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleMarkReadBehaviorDidChange(_:)), name: .markReadBehaviorDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUseSystemBrowserDidChange(_:)), name: .useSystemBrowserDidChange, object: nil)
 	}
 
@@ -93,10 +84,6 @@ private extension GeneralSettingsView {
 
 	@objc func handleUnreadCountDisplaySettingDidChange(_ notification: Notification) {
 		unreadCountDisplay = AppDefaults.unreadCountDisplay
-	}
-
-	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
-		badgeCount = AppDefaults.badgeCount
 	}
 
 	@objc func handleUseSystemBrowserDidChange(_ notification: Notification) {

@@ -5,8 +5,9 @@
 //  The introduction on Mac: the pages it is given (see
 //  `StoryIntroduction.Page`), one sheet after another on the main window,
 //  in order: Welcome, AI Summaries (StorySummaryIntroductionSheet.swift),
-//  iCloud (CloudIntroductionPage) and Choose Your Sources
-//  (SourcePickerSheet.swift). Each sheet begins only once the one before it
+//  iCloud (CloudIntroductionPage), Choose Your Sources
+//  (SourcePickerSheet.swift) and Follow Topics
+//  (StoryTopicsIntroductionPage.swift). Each sheet begins only once the one before it
 //  has ended. At launch it shows the pages not completed yet; the Debug
 //  menu's Show Introduction shows them all. Each page is recorded as
 //  completed when its sheet ends through its own button, so a page that was
@@ -71,8 +72,8 @@ private extension StoryIntroductionSheet {
 		case .sources:
 			return SourcePickerSheet.makeSheetWindow(close: done)
 		case .topics:
-			// A placeholder, never shown while `StoryIntroduction.includesTopicsPage` is false.
-			return makeSheetWindow(rootView: StoryTopicsIntroductionPage(done: done).frame(width: welcomeSheetSize.width, height: welcomeSheetSize.height))
+			// Sized by its content, as the AI Summaries sheet is.
+			return makeSheetWindow(rootView: StoryTopicsIntroductionPage(done: done))
 		}
 	}
 

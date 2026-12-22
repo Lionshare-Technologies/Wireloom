@@ -5,8 +5,8 @@
 //  The introduction shown at launch: its pages, in this order: Welcome (what
 //  stories, coverage gaps and feeds are), AI Summaries (see
 //  `StorySummaryIntroduction`), iCloud (see `CloudIntroductionModel`),
-//  Choose Your Sources (the source picker) and, on iPhone and iPad only,
-//  Follow Topics (`includesTopicsPage`). Each page has its
+//  Choose Your Sources (the source picker) and Follow Topics
+//  (`includesTopicsPage`). Each page has its
 //  own flag, recorded when the reader leaves the page forwards through its
 //  own button, so a page is never lost by quitting, and someone who has
 //  completed some pages is shown only the others, in order, as one flow.
@@ -88,7 +88,7 @@ extension StoryIntroduction {
 		case summaries
 		case cloud
 		case sources
-		/// Follow Topics: left out while `includesTopicsPage` is false (on Mac).
+		/// Follow Topics: left out while `includesTopicsPage` is false.
 		case topics
 
 		/// True for pages the reader may skip without making a choice. Welcome
@@ -104,13 +104,10 @@ extension StoryIntroduction {
 	}
 
 	/// The one switch for the Follow Topics page. While false it is never
-	/// shown, at launch or in the Welcome Tour. The page is for iPhone and
-	/// iPad; the Mac's introduction does not have it.
-	#if os(iOS)
+	/// shown, at launch or in the Welcome Tour. Both apps have the page: on
+	/// iPhone and iPad StoryIntroductionTopicsPage, on Mac
+	/// StoryTopicsIntroductionPage, a sheet.
 	static let includesTopicsPage = true
-	#else
-	static let includesTopicsPage = false
-	#endif
 
 	/// The pages still to show, in order: those not in `completedPages`, the
 	/// iCloud page only when `showsCloudPage` is true, and the Topics page only

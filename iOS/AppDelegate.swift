@@ -51,12 +51,13 @@ import Images
 		super.init()
 		appDelegate = self
 
+		// Wireloom: before the accounts are made, so their cleanup keeps the articles of saved stories.
+		SavedStories.protectArticlesFromCleanup()
 		AccountManager.shared.start()
 
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(accountRefreshDidFinish(_:)), name: .AccountRefreshDidFinish, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
 	}
 
 	func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -94,6 +95,7 @@ import Images
 		UNUserNotificationCenter.current().delegate = self
 		UserNotificationManager.shared.start()
 		StoryCoordinator.shared.start()
+		StoryNotificationCenter.shared.start()
 
 		ArticleThemesManager.shared.start()
 		NetworkMonitor.shared.start()
@@ -140,11 +142,8 @@ import Images
 	}
 
 	private func updateBadge() {
-		assert(unreadCount == AccountManager.shared.unreadCount)
-		// Wireloom: the badge counts the smart feed the Badge Count setting names.
-		let badgeUnreadCount: Int = SmartFeedsController.shared.badgeUnreadCount(for: AppDefaults.badgeCount, allUnreadCount: unreadCount)
-		let badgeCount: Int = AppDefaults.unreadCountDisplay == .count ? badgeUnreadCount : 0
-		UNUserNotificationCenter.current().setBadgeCount(badgeCount)
+		// Wireloom 1.2: no unread count on the badge. It is the number of unseen story notifications; StoryNotificationCenter sets it.
+		StoryNotificationCenter.shared.updateBadge()
 	}
 
 	// MARK: Notifications
@@ -152,8 +151,6 @@ import Images
 	@objc func unreadCountDidChange(_ note: Notification) {
 		if note.object is AccountManager {
 			unreadCount = AccountManager.shared.unreadCount
-		} else if note.object is SmartFeed, SmartFeedsController.shared.isBadgeFeed(note.object, for: AppDefaults.badgeCount) {
-			updateBadge()
 		}
 	}
 
@@ -162,10 +159,6 @@ import Images
 	}
 
 	@objc func handleUnreadCountDisplaySettingDidChange(_ notification: Notification) {
-		updateBadge()
-	}
-
-	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
 		updateBadge()
 	}
 
@@ -227,6 +220,14 @@ import Images
 	}
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+		// Wireloom: while the app is in front, a story notification goes in the Notifications list with no banner or sound.
+		if StoryNotificationCenter.isStoryNotification(identifier: notification.request.identifier) {
+			Task { @MainActor in
+				StoryNotificationCenter.shared.notificationDidArrive()
+			}
+			completionHandler([])
+			return
+		}
 		completionHandler([.list, .banner, .badge, .sound])
     }
 
@@ -347,6 +348,8 @@ private extension AppDelegate {
 				// The story lists count their unread articles a moment after the stories change.
 				try? await Task.sleep(for: .seconds(1))
 			} else {
+				// Wireloom: story notifications for what the refresh brought, before the app is suspended.
+				await StoryNotificationCenter.shared.evaluateNow()
 				Self.logger.info("Refresh progress complete.")
 				return true
 			}
@@ -492,6 +495,10 @@ private extension AppDelegate {
 			let feeds = AccountManager.shared.activeAccounts.flatMap { $0.flattenedFeeds() }
 			IconImageCache.shared.prefetchImagesForFeeds(feeds)
 			let didRefresh = await AccountManager.shared.refreshAll(errorHandler: ErrorHandler.log)
+			if !Task.isCancelled {
+				// Wireloom: story notifications, once the new articles are grouped into stories.
+				await StoryNotificationCenter.shared.refreshDidFinish()
+			}
 			if !Task.isCancelled {
 				await WidgetDataEncoder.shared?.encodeAndWait()
 			}

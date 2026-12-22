@@ -24,6 +24,8 @@ struct SettingsView: View {
 		case aiSummaries
 		/// From the Coverage Gap panel.
 		case coverageGaps
+		/// The Notifications settings, for whoever opens them from outside Settings.
+		case notifications
 	}
 
 	/// Wireloom: nil opens the root list.
@@ -45,6 +47,7 @@ struct SettingsView: View {
 			List {
 				Section {
 					navigationRow(.general, destination: .general)
+					navigationRow(.notifications, destination: .notifications)
 				}
 				Section(SettingsSection.news.title) {
 					navigationRow(.stories, destination: .stories)
@@ -114,6 +117,8 @@ struct SettingsView: View {
 					path = [.aiSummaries]
 				case .coverageGaps:
 					path = [.coverageGaps]
+				case .notifications:
+					path = [.notifications]
 				}
 			}
 		}
@@ -296,6 +301,8 @@ private extension SettingsView {
 			}
 		case .general:
 			GeneralSettingsView()
+		case .notifications:
+			NotificationsSettingsView()
 		case .stories:
 			StoriesSettingsView()
 		case .coverageGaps:
@@ -559,6 +566,7 @@ private enum SettingsSection {
 
 @MainActor private enum SettingsRow {
 	case general
+	case notifications // Wireloom
 	case stories // Wireloom
 	case coverageGaps // Wireloom
 	case topics // Wireloom
@@ -585,6 +593,8 @@ private enum SettingsSection {
 		switch self {
 		case .general:
 			NSLocalizedString("General", comment: "Preferences")
+		case .notifications:
+			StoryNotificationUIStrings.title
 		case .stories:
 			NSLocalizedString("Stories", comment: "Stories smart feed title")
 		case .coverageGaps:
@@ -634,6 +644,8 @@ private enum SettingsSection {
 		switch self {
 		case .general:
 			Self.symbol("gearshape")
+		case .notifications:
+			Self.symbol("bell")
 		case .stories:
 			Self.symbol("square.stack.3d.up")
 		case .coverageGaps:
@@ -686,6 +698,7 @@ private enum SettingsSection {
 
 private enum SettingsDestination: Hashable {
 	case general
+	case notifications // Wireloom
 	case stories // Wireloom
 	case coverageGaps // Wireloom
 	case topics // Wireloom

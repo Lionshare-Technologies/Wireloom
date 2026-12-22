@@ -118,34 +118,3 @@ private extension SmartFeedsController {
 		return identifier
 	}
 }
-
-// MARK: - Badge Count
-
-extension SmartFeedsController {
-
-	/// Wireloom: the number for the app icon’s badge, which is the unread count
-	/// of the smart feed the Badge Count setting names. The smart feeds keep
-	/// their counts whether or not the sidebar shows them. All Unread is the
-	/// caller’s own total.
-	func badgeUnreadCount(for badgeCount: BadgeCount, allUnreadCount: Int) -> Int {
-		badgeCount.unreadCount(stories: storiesFeed.unreadCount, coverageGaps: coverageGapsFeed.unreadCount, today: todayFeed.unreadCount, allUnread: allUnreadCount)
-	}
-
-	/// True when the object is the smart feed whose unread count is the badge’s number.
-	/// Never true for All Unread: the app delegates track that count themselves.
-	func isBadgeFeed(_ object: Any?, for badgeCount: BadgeCount) -> Bool {
-		guard let smartFeed = object as? SmartFeed else {
-			return false
-		}
-		switch badgeCount {
-		case .stories:
-			return smartFeed === storiesFeed
-		case .coverageGaps:
-			return smartFeed === coverageGapsFeed
-		case .today:
-			return smartFeed === todayFeed
-		case .allUnread:
-			return false
-		}
-	}
-}

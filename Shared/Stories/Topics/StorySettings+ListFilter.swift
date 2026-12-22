@@ -2,9 +2,10 @@
 //  StorySettings+ListFilter.swift
 //  Wireloom
 //
-//  The Stories and Coverage Gaps list filters: Today and Followed Topics,
-//  one setting for each list. Unread is not stored here: it is the list's
-//  existing hide-read state. Technotes/Topics.md describes the filter.
+//  The Stories and Coverage Gaps list filters: Today, Followed Topics and
+//  Saved, one setting for each list. Hide Opened (`.unread`) is not stored
+//  here: it is the list's existing hide-read state. Technotes/Topics.md
+//  describes the filter.
 //
 
 import Foundation
@@ -22,7 +23,7 @@ extension StorySettings {
 	private static let coverageGapsListFilterKey = "coverageGapsListFilter"
 
 	/// The options a list filter setting stores.
-	static let storedListFilterOptions: StoryListFilter = [.today, .followedTopics]
+	static let storedListFilterOptions: StoryListFilter = [.today, .followedTopics, .saved]
 
 	/// The Stories list's filter. Empty by default; never contains `unread`.
 	static var storiesListFilter: StoryListFilter {

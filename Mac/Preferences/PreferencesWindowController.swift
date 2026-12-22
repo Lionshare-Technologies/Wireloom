@@ -16,9 +16,11 @@ private struct PreferencesToolbarItemSpec {
 	let makeViewController: @MainActor () -> NSViewController
 }
 
-final class PreferencesWindowController: NSWindowController, NSToolbarDelegate {
+final class PreferencesWindowController: NSWindowController, NSToolbarDelegate, NSWindowDelegate {
 
 	private static let storiesIdentifier = NSToolbarItem.Identifier("Stories") // Wireloom
+	private static let topicsIdentifier = NSToolbarItem.Identifier("Topics") // Wireloom
+	private static let notificationsIdentifier = NSToolbarItem.Identifier("Notifications") // Wireloom
 	private let minimumWindowWidth = CGFloat(512.0) // Panes that need more room widen the window
 	private var viewControllers = [NSToolbarItem.Identifier: NSViewController]()
 	private let toolbarItemSpecs = [
@@ -38,6 +40,14 @@ final class PreferencesWindowController: NSWindowController, NSToolbarDelegate {
 								   name: NSLocalizedString("Stories", comment: "Stories smart feed title"),
 								   image: NSImage(symbol: "square.stack.3d.up"),
 								   makeViewController: { StoriesPreferencesViewController() }),
+		PreferencesToolbarItemSpec(identifier: PreferencesWindowController.topicsIdentifier, // Wireloom
+								   name: TopicStrings.title,
+								   image: NSImage(symbol: "number"),
+								   makeViewController: { TopicsPreferencesViewController() }),
+		PreferencesToolbarItemSpec(identifier: PreferencesWindowController.notificationsIdentifier, // Wireloom
+								   name: NotificationsPreferencesStrings.title,
+								   image: NSImage(symbol: "bell"),
+								   makeViewController: { NotificationsPreferencesViewController() }),
 		PreferencesToolbarItemSpec(identifier: NSToolbarItem.Identifier("Accounts"),
 								   name: NSLocalizedString("Accounts", comment: "Preferences"),
 								   image: Assets.Images.preferencesToolbarAccounts,
@@ -74,12 +84,32 @@ final class PreferencesWindowController: NSWindowController, NSToolbarDelegate {
 
 	/// Wireloom: shows the window on the Stories pane, for the AI Summary panel’s Stories Settings.
 	func showStoriesPane() {
-		showWindow(self)
-		guard let storiesToolbarItemSpec = toolbarItemSpec(for: Self.storiesIdentifier) else {
-			return
+		showPane(Self.storiesIdentifier)
+	}
+
+	/// Wireloom: shows the window on the Topics pane, with a topic selected when `topicID` is not nil.
+	func showTopicsPane(topicID: String?) {
+		showPane(Self.topicsIdentifier)
+		if let topicID {
+			topicsViewController?.show(topicID: topicID)
 		}
-		window?.toolbar?.selectedItemIdentifier = storiesToolbarItemSpec.identifier
-		switchToView(for: storiesToolbarItemSpec)
+	}
+
+	/// Wireloom: shows the window on the Notifications pane.
+	func showNotificationsPane() {
+		showPane(Self.notificationsIdentifier)
+	}
+
+	// MARK: NSWindowDelegate
+
+	/// Wireloom: a topic with unsaved changes asks Save / Discard / Cancel before the window closes.
+	func windowShouldClose(_ sender: NSWindow) -> Bool {
+		guard let topicsViewController, topicsViewController.hasUnsavedChanges else {
+			return true
+		}
+		showPane(Self.topicsIdentifier)
+		topicsViewController.confirmClosingWindow()
+		return false
 	}
 
 	// MARK: Actions
@@ -125,6 +155,21 @@ private extension PreferencesWindowController {
 
 	var currentView: NSView? {
 		window?.contentView?.subviews.first
+	}
+
+	/// Wireloom: the Topics pane, once it has been shown.
+	var topicsViewController: TopicsPreferencesViewController? {
+		viewControllers[Self.topicsIdentifier] as? TopicsPreferencesViewController
+	}
+
+	/// Wireloom: shows the window on the pane with `identifier`.
+	func showPane(_ identifier: NSToolbarItem.Identifier) {
+		showWindow(self)
+		guard let toolbarItemSpec = toolbarItemSpec(for: identifier) else {
+			return
+		}
+		window?.toolbar?.selectedItemIdentifier = toolbarItemSpec.identifier
+		switchToView(for: toolbarItemSpec)
 	}
 
 	func toolbarItemSpec(for identifier: NSToolbarItem.Identifier) -> PreferencesToolbarItemSpec? {

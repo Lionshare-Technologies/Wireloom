@@ -110,6 +110,12 @@ import StoriesDatabase
 			return
 		}
 		didChange(savedStoryIDsChanged: false)
+		if notifies {
+			// The system asks only the first time; after that this changes nothing.
+			Task { @MainActor in
+				_ = await StoryNotificationCenter.shared.requestAuthorizationIfNeeded()
+			}
+		}
 	}
 
 	/// True when the story is saved and has a source the reader had not seen

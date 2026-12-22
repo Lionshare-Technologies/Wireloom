@@ -43,8 +43,6 @@ struct NotificationsPreferencesView: View {
 
 			Section {
 				digestRow
-			} header: {
-				Text(verbatim: NotificationsPreferencesStrings.digestHeader)
 			} footer: {
 				footer(NotificationsPreferencesStrings.digestFooter)
 			}

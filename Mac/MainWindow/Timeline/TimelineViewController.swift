@@ -1752,6 +1752,17 @@ extension TimelineViewController: NSTableViewDelegate {
 			return [action]
 
 		case .trailing:
+			// Wireloom: in Stories and Coverage Gaps the row is a story, and the action saves it.
+			if let story = storyForRow(article) {
+				let isSaved = SavedStories.shared.isSaved(story)
+				let action = NSTableViewRowAction(style: .regular, title: isSaved ? StoryReadingStrings.unsaveTitle : StoryReadingStrings.saveTitle) { (_, _) in
+					SavedStories.shared.setSaved(!isSaved, for: story)
+					tableView.rowActionsVisible = false
+				}
+				action.backgroundColor = NSColor.controlAccentColor
+				action.image = NSImage(systemSymbolName: isSaved ? StorySavingStrings.saveSymbolName : StorySavingStrings.savedSymbolName, accessibilityDescription: nil)
+				return [action]
+			}
 			let action = NSTableViewRowAction(style: .regular, title: article.status.starred ? "Unstar" : "Star") { (_, _) in
 				self.toggleArticleStarred(article)
 				tableView.rowActionsVisible = false

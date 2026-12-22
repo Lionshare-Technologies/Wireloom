@@ -59,7 +59,6 @@ enum NotificationsPreferencesStrings {
 
 	// MARK: Morning Digest
 
-	static let digestHeader = NSLocalizedString("Morning digest", comment: "Notifications settings: header of the Morning Digest setting")
 	static let digest = NSLocalizedString("Morning Digest", comment: "Notifications settings: checkbox that turns on the Morning Digest notification")
 	static let digestTime = NSLocalizedString("Morning Digest time", comment: "Notifications settings: accessibility label of the field with the time of the Morning Digest")
 	static let digestFooter = NSLocalizedString("One notification with the top stories since yesterday, at a time you choose.", comment: "Notifications settings: explains the Morning Digest")

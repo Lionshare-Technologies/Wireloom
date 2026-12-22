@@ -5,7 +5,8 @@
 //  The Notifications list as a sheet with Done: from the bell in Stories and
 //  Coverage Gaps, and from a tapped notification of several stories, where it
 //  opens at that notification (Technotes/Wireloom12Design.md, section 2).
-//  The gear pushes the Notifications settings inside the sheet.
+//  The gear pushes the Notifications settings inside the sheet. Before it,
+//  a menu has Mark All as Read and Delete All (Wireloom12Design.md, section 7).
 //
 
 import UIKit
@@ -123,7 +124,8 @@ private extension SceneCoordinator {
 	}
 }
 
-/// The list in its own navigation stack: the large title, Done, and the gear that pushes the Notifications settings.
+/// The list in its own navigation stack: the large title, Done, the menu with Mark All as Read and Delete All,
+/// and the gear that pushes the Notifications settings.
 private struct NotificationsSheetView: View {
 
 	let model: NotificationsSheetModel
@@ -132,6 +134,8 @@ private struct NotificationsSheetView: View {
 
 	@Environment(\.dismiss) private var dismiss
 	@Environment(\.openURL) private var openURL
+	/// What the menu's items do. The list shows Delete All's confirmation.
+	@State private var listActions = StoryNotificationsListActions()
 
 	var body: some View {
 		@Bindable var model = model
@@ -142,7 +146,8 @@ private struct NotificationsSheetView: View {
 				onOpenSettings: {
 					openSettings()
 				},
-				onChooseTopics: onChooseTopics
+				onChooseTopics: onChooseTopics,
+				actions: listActions
 			)
 			.navigationTitle(StoryNotificationUIStrings.title)
 			.navigationBarTitleDisplayMode(.large)
@@ -150,7 +155,12 @@ private struct NotificationsSheetView: View {
 				ToolbarItem(placement: .topBarLeading) {
 					doneButton
 				}
-				ToolbarItem(placement: .topBarTrailing) {
+				ToolbarItemGroup(placement: .topBarTrailing) {
+					Menu {
+						StoryNotificationsListMenuItems(actions: listActions)
+					} label: {
+						Label(StoryNotificationUIStrings.moreActions, systemImage: "ellipsis")
+					}
 					Button {
 						model.isShowingSettings = true
 					} label: {

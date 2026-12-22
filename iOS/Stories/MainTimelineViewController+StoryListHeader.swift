@@ -42,6 +42,31 @@ extension MainTimelineViewController {
 		coordinator?.supportsStoryListFilter ?? false
 	}
 
+	/// The Filter button's view in Stories and Coverage Gaps: the symbol, and the menu on a tap.
+	func makeStoryListFilterMenuButton() -> UIButton {
+		var configuration = UIButton.Configuration.plain()
+		configuration.image = Assets.Images.filter
+		configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(scale: .large)
+		configuration.baseForegroundColor = UIColor.label
+		let button = UIButton(configuration: configuration)
+		button.showsMenuAsPrimaryAction = true
+		button.preferredMenuElementOrder = .fixed
+		button.menu = makeStoryListFilterMenu()
+		button.accessibilityLabel = StoryListFilterStrings.filterTitle
+		button.showsLargeContentViewer = true
+		button.largeContentTitle = StoryListFilterStrings.filterTitle
+		button.isPointerInteractionEnabled = true
+		return button
+	}
+
+	/// Built each time the menu opens, so the checkmarks are current.
+	func makeStoryListFilterMenu() -> UIMenu {
+		let element = UIDeferredMenuElement.uncached { [weak self] completion in
+			completion(self?.storyListFilterMenuElements() ?? [])
+		}
+		return UIMenu(children: [element])
+	}
+
 	/// The Filter button as it is now: a menu and the options that are on in Stories and
 	/// Coverage Gaps, the read filter's toggle everywhere else. On is the filled symbol in the
 	/// accent colour, so the colour is not the only sign.
@@ -50,17 +75,17 @@ extension MainTimelineViewController {
 		if usesStoryListFilterMenu {
 			let filter = coordinator?.storyListFilter ?? []
 			isOn = !filter.isEmpty
-			if filterButton.menu == nil {
-				// Set once: setting it again would close a menu that is open.
+			let button = storyListFilterMenuButton
+			if filterButton.customView !== button {
 				filterButton.target = nil
 				filterButton.action = nil
-				filterButton.preferredMenuElementOrder = .fixed
-				filterButton.menu = makeStoryListFilterMenu()
+				filterButton.customView = button
 			}
-			// The title is not drawn beside the image; it names the button in the large content viewer.
-			filterButton.title = StoryListFilterStrings.filterTitle
-			filterButton.accLabelText = StoryListFilterStrings.filterTitle
-			filterButton.accessibilityValue = isOn ? StoryListFilterStrings.optionList(filter) : nil
+			var configuration = button.configuration ?? UIButton.Configuration.plain()
+			configuration.image = isOn ? Assets.Images.filterActive : Assets.Images.filter
+			configuration.baseForegroundColor = isOn ? Assets.Colors.primaryAccent : UIColor.label
+			button.configuration = configuration
+			button.accessibilityValue = isOn ? StoryListFilterStrings.optionList(filter) : nil
 		} else {
 			isOn = coordinator?.isReadArticlesFiltered ?? false
 			if isOn {
@@ -177,14 +202,6 @@ extension MainTimelineViewController {
 
 private extension MainTimelineViewController {
 
-	/// Built each time the menu opens, so the checkmarks are current.
-	func makeStoryListFilterMenu() -> UIMenu {
-		let element = UIDeferredMenuElement.uncached { [weak self] completion in
-			completion(self?.storyListFilterMenuElements() ?? [])
-		}
-		return UIMenu(children: [element])
-	}
-
 	/// Today, Hide Opened, Followed Topics, Saved, then Choose Topics under a divider.
 	func storyListFilterMenuElements() -> [UIMenuElement] {
 		let filter = coordinator?.storyListFilter ?? []
@@ -208,15 +225,20 @@ private extension MainTimelineViewController {
 	func storyListFilterAction(_ option: StoryListFilter, title: String, symbolName: String, filter: StoryListFilter) -> UIAction {
 		let image = UIImage(systemName: symbolName)
 		let state: UIMenuElement.State = filter.contains(option) ? .on : .off
-		return UIAction(title: title, image: image, attributes: [.keepsMenuPresented], state: state) { [weak self] action in
+		return UIAction(title: title, image: image, attributes: [.keepsMenuPresented], state: state) { [weak self] _ in
 			guard let self, let coordinator = self.coordinator else {
 				return
 			}
 			let isOn = !coordinator.storyListFilter.contains(option)
 			coordinator.setStoryListFilter(option, isOn: isOn)
-			// The menu is still open: its checkmark follows what the option now is.
-			action.state = coordinator.storyListFilter.contains(option) ? .on : .off
 			self.updateFilterButton()
+			// The menu is still open: it is drawn again with the checkmarks as they now are.
+			self.storyListFilterMenuButton.contextMenuInteraction?.updateVisibleMenu { [weak self] menu in
+				guard let self else {
+					return menu
+				}
+				return menu.replacingChildren(self.storyListFilterMenuElements())
+			}
 		}
 	}
 }

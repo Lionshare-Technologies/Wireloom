@@ -1,5 +1,22 @@
 # Wireloom release notes
 
+## 1.2 for iPhone, iPad and Mac
+
+**[Wireloom on the App Store](https://apps.apple.com/us/app/wireloom-news-reader/id6847161760)** (free). 1.2 arrives there once Apple has approved it.
+
+#### What's new
+
+- **Topics.** Follow subjects such as Economy, Climate or Sports, or make your own from words and phrases. Choose which topics notify you.
+- **Filters.** Show only today's stories, ones you haven't opened, ones in topics you follow, or ones you saved.
+- **What's new at a glance.** A dot shows new stories since your last visit, in place of unread counts, and stories you've opened are dimmed.
+- **Save stories.** Keep a story as long as you like, and hear when more sources cover it.
+- **Notifications.** Hear about your topics, big stories and strong coverage gaps, with extras gathered into one, or get a Morning Digest.
+- **Better story grouping.** Articles about one event are grouped more reliably, and daily briefings rarely land in the wrong story.
+- **A clearer start and simpler Settings**, now one tap away on every tab.
+- **On the Mac:** Topics and Notifications settings, the filter menu, the notifications bell and Save.
+
+Problems or ideas? Use the bug report and feature request forms in [Issues](https://github.com/Lionshare-Technologies/Wireloom/issues/new/choose).
+
 ## 1.0.1 for iPhone and iPad
 
 **[Download on the App Store](https://apps.apple.com/us/app/wireloom-news-reader/id6847161760)** (free).

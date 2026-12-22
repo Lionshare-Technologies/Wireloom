@@ -21,6 +21,17 @@ public struct StoryNotificationSource: Codable, Sendable, Hashable {
 	}
 }
 
+/// A followed topic, as a notification names it.
+public struct StoryNotificationTopic: Codable, Sendable, Hashable {
+	public let id: String
+	public let name: String
+
+	public init(id: String, name: String) {
+		self.id = id
+		self.name = name
+	}
+}
+
 /// The coverage gap a story has: the side its sources under-cover.
 public struct StoryNotificationGap: Codable, Sendable, Hashable {
 	public let side: LeanSide
@@ -108,13 +119,17 @@ public struct StoryNotificationDraft: Identifiable, Sendable, Hashable {
 	public let items: [StoryNotificationItem]
 	/// The digest: how many stories there were since yesterday (`items` are the top ones).
 	public let digestStoryCount: Int?
+	/// Followed Topics: the topic it is for. Nil only for a combined
+	/// notification held by 1.2's one cooldown for every topic.
+	public let topic: StoryNotificationTopic?
 
-	public init(id: String, kind: StoryNotificationKind, date: Date, items: [StoryNotificationItem], digestStoryCount: Int? = nil) {
+	public init(id: String, kind: StoryNotificationKind, date: Date, items: [StoryNotificationItem], digestStoryCount: Int? = nil, topic: StoryNotificationTopic? = nil) {
 		self.id = id
 		self.kind = kind
 		self.date = date
 		self.items = items.sorted(by: StoryNotificationItem.isOrderedBefore)
 		self.digestStoryCount = digestStoryCount
+		self.topic = topic
 	}
 
 	public var storyIDs: [String] {
@@ -152,7 +167,11 @@ public struct StoryNotificationWording: Sendable, Hashable {
 		case bigStory
 		/// "Saved Story · 4 More Sources"
 		case savedStory(newSourceCount: Int)
-		/// "Followed Topics · 3 New Stories"
+		/// "Economy · 3 New Stories": several stories in one followed topic.
+		case topicCombined(String, storyCount: Int)
+		/// "Big Stories · 3 New Stories". For Followed Topics only a
+		/// notification held by 1.2's one cooldown for every topic:
+		/// "Followed Topics · 3 New Stories".
 		case combined(StoryNotificationKind, storyCount: Int)
 		/// "Morning Digest"
 		case digest
@@ -206,7 +225,11 @@ public struct StoryNotificationWording: Sendable, Hashable {
 			return
 		}
 		if draft.items.count == 1 {
-			self = Self.single(kind: draft.kind, item: lead)
+			self = Self.single(kind: draft.kind, item: lead, topic: draft.topic)
+			return
+		}
+		if draft.kind == .followedTopics, let topic = draft.topic {
+			self.init(title: .topicCombined(topic.name, storyCount: draft.items.count), headline: .headline(lead.headline), detail: .moreStories(draft.items.count - 1))
 			return
 		}
 
@@ -219,13 +242,13 @@ public struct StoryNotificationWording: Sendable, Hashable {
 		}
 	}
 
-	static func single(kind: StoryNotificationKind, item: StoryNotificationItem) -> StoryNotificationWording {
+	static func single(kind: StoryNotificationKind, item: StoryNotificationItem, topic: StoryNotificationTopic? = nil) -> StoryNotificationWording {
 		let headline = Headline.headline(item.headline)
 		switch kind {
 		case .savedStoryUpdate:
 			return StoryNotificationWording(title: .savedStory(newSourceCount: item.newSources.count), headline: headline, detail: sourceNamesDetail(item.newSources))
 		case .followedTopics:
-			return StoryNotificationWording(title: .followedTopic(item.followedTopicNames.first), headline: headline, detail: .sourcesCovering(item.sourceCount))
+			return StoryNotificationWording(title: .followedTopic(topic?.name ?? item.followedTopicNames.first), headline: headline, detail: .sourcesCovering(item.sourceCount))
 		case .coverageGap:
 			guard let gap = item.gap else {
 				return StoryNotificationWording(title: .coverageGap, headline: headline, detail: nil)

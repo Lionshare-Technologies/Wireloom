@@ -2,7 +2,8 @@
 //  StoryNotificationCooldownState.swift
 //  StoryKit
 //
-//  One cooldown: a kind's (or, for saved stories, one story's). The first
+//  One cooldown: a kind's (for saved stories, one story's; for followed
+//  topics, one topic's). The first
 //  item is sent at once and starts the cooldown; items during it are held,
 //  and at its end are sent as one combined notification, which starts the
 //  next cooldown. Nothing is dropped. See Technotes/Notifications.md.
@@ -15,6 +16,12 @@ public struct StoryNotificationCooldownState: Codable, Sendable, Hashable {
 	public let kind: StoryNotificationKind
 	/// Set for saved-story updates, whose cooldown is per story.
 	public let storyID: String?
+	/// Set for Followed Topics, whose cooldown is per topic. Nil for Followed
+	/// Topics only in 1.2's one cooldown for every topic, kept until what it
+	/// held has been delivered.
+	public let topicID: String?
+	/// The topic's name when an item was last added, for the wording.
+	public var topicName: String?
 	/// When the current cooldown ends; nil when there is none.
 	public var endDate: Date?
 	/// Items waiting for the end of the cooldown.
@@ -24,9 +31,11 @@ public struct StoryNotificationCooldownState: Codable, Sendable, Hashable {
 	/// notification is replaced, not added to.
 	public var pendingID: String?
 
-	public init(kind: StoryNotificationKind, storyID: String? = nil, endDate: Date? = nil, held: [StoryNotificationItem] = [], pendingID: String? = nil) {
+	public init(kind: StoryNotificationKind, storyID: String? = nil, topicID: String? = nil, topicName: String? = nil, endDate: Date? = nil, held: [StoryNotificationItem] = [], pendingID: String? = nil) {
 		self.kind = kind
 		self.storyID = storyID
+		self.topicID = topicID
+		self.topicName = topicName
 		self.endDate = endDate
 		self.held = held
 		self.pendingID = pendingID
@@ -37,7 +46,21 @@ public struct StoryNotificationCooldownState: Codable, Sendable, Hashable {
 		guard let endDate, let pendingID, !held.isEmpty else {
 			return nil
 		}
-		return StoryNotificationDraft(id: pendingID, kind: kind, date: endDate, items: held)
+		return StoryNotificationDraft(id: pendingID, kind: kind, date: endDate, items: held, topic: topic)
+	}
+
+	/// The topic, for a followed topic's cooldown.
+	public var topic: StoryNotificationTopic? {
+		guard let topicID else {
+			return nil
+		}
+		return StoryNotificationTopic(id: topicID, name: topicName ?? "")
+	}
+
+	/// 1.2's one Followed Topics cooldown for every topic: what it holds is
+	/// delivered once, and then it ends.
+	public var isSharedTopicCooldown: Bool {
+		kind == .followedTopics && topicID == nil
 	}
 
 	/// True when nothing is held and the cooldown is over at `now`.
@@ -87,7 +110,7 @@ public struct StoryNotificationCooldownState: Codable, Sendable, Hashable {
 			return nil
 		}
 		endDate = now.addingTimeInterval(interval)
-		return StoryNotificationDraft(id: makeID(), kind: kind, date: now, items: Self.mergedByStory(items))
+		return StoryNotificationDraft(id: makeID(), kind: kind, date: now, items: Self.mergedByStory(items), topic: topic)
 	}
 
 	/// Drops held items whose story is in `storyIDs`.

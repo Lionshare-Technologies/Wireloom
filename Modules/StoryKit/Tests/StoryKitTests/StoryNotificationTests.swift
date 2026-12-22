@@ -239,13 +239,9 @@ private func evaluate(_ state: inout StoryNotificationState, _ context: StoryNot
 
 	@Test func storyInSeveralTopicsGoesToTheFirstThatQualifies() {
 		var state = seeded()
-		let settings = notifying(["Arts": .bigStories, "Economy": .allStories, "Health": .allStories])
+		// The store's order: by name, ignoring case.
 		let topics = [StoryNotificationTopic(id: "t-arts", name: "Arts"), StoryNotificationTopic(id: "t-econ", name: "economy"), StoryNotificationTopic(id: "t-health", name: "Health")]
-		var levels = [String: TopicNotificationLevel]()
-		for topic in topics {
-			levels[topic.id] = settings.level(forTopicID: topic.name == "economy" ? "Economy" : topic.name)
-		}
-		let byID = StoryNotificationSettings(topicLevels: levels)
+		let byID = notifying(["t-arts": .bigStories, "t-econ": .allStories, "t-health": .allStories])
 		let story = StoryNotificationCandidate(storyID: "a", headline: "A", sourceIDs: sources(4), startDate: start, followedTopicNames: topics.map(\.name), followedTopics: topics)
 		let outcome = evaluate(&state, context([story], hours: 0, settings: byID))
 		// Arts notifies only about big stories, so Economy has it; Health does not notify about it too.

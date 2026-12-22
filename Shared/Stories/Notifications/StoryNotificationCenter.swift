@@ -933,11 +933,7 @@ private extension StoryNotificationCenter {
 			settings.digestTime = DateComponents(hour: defaults.integer(forKey: Key.digestHour), minute: defaults.integer(forKey: Key.digestMinute))
 		}
 		if let rawLevels = defaults.dictionary(forKey: Key.topicLevels) as? [String: String] {
-			for (topicID, rawLevel) in rawLevels {
-				if let level = TopicNotificationLevel(rawValue: rawLevel), level != .none {
-					settings.topicLevels[topicID] = level
-				}
-			}
+			settings.topicLevels = rawLevels.compactMapValues { TopicNotificationLevel(rawValue: $0) }.filter { $0.value != .none }
 		}
 		return settings
 	}

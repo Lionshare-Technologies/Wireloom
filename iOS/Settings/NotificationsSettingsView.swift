@@ -8,7 +8,8 @@
 //  It is pushed from Settings and from the gear in the Notifications list, so
 //  it expects to be inside a NavigationStack and makes none.
 //
-//  A kind's own screen is NotificationKindSettingsView.swift.
+//  A kind's own screen is NotificationKindSettingsView.swift; Stories in
+//  Followed Topics has FollowedTopicsNotificationSettingsView.swift.
 //
 
 import SwiftUI
@@ -38,6 +39,9 @@ struct NotificationsSettingsView: View {
 		.settingsAccentTint()
 		.navigationTitle(StoryNotificationUIStrings.title)
 		.onAppear {
+			revision += 1
+		}
+		.onReceive(NotificationCenter.default.publisher(for: .StoryNotificationsDidChange)) { _ in
 			revision += 1
 		}
 	}
@@ -80,7 +84,11 @@ private extension NotificationsSettingsView {
 		Section {
 			ForEach(Self.kinds, id: \.self) { kind in
 				NavigationLink {
-					NotificationKindSettingsView(kind: kind)
+					if kind == .followedTopics {
+						FollowedTopicsNotificationSettingsView()
+					} else {
+						NotificationKindSettingsView(kind: kind)
+					}
 				} label: {
 					LabeledContent {
 						Text(verbatim: valueText(for: kind))
@@ -96,11 +104,15 @@ private extension NotificationsSettingsView {
 		}
 	}
 
-	/// "Every 2 hours", or "Off".
+	/// "Every 2 hours", or "Off". For Stories in Followed Topics, how many topics notify: "3 topics", or "None".
 	func valueText(for kind: StoryNotificationKind) -> String {
 		_ = revision
 		guard center.isEnabled(kind) else {
 			return StoryNotificationUIStrings.off
+		}
+		if kind == .followedTopics {
+			let count = center.notifyingTopicCount
+			return count > 0 ? StoryNotificationUIStrings.notifyingTopicCount(count) : StoryNotificationUIStrings.noTopicsNotify
 		}
 		return StoryNotificationUIStrings.cooldownValue(center.cooldown(for: kind))
 	}

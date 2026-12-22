@@ -3,7 +3,7 @@
 //  Wireloom
 //
 //  Every word the Notifications list and the Notifications settings show
-//  (Technotes/Wireloom12Design.md, sections 2 and 4). What a notification
+//  (Technotes/Wireloom12Design.md, sections 2, 4 and 7). What a notification
 //  itself says is in StoryNotificationStrings.swift. Typographic quotes and
 //  apostrophes as in the rest of the app.
 //
@@ -62,6 +62,53 @@ enum StoryNotificationUIStrings {
 		NSLocalizedString("Open Settings", comment: "Open Settings button")
 	}
 
+	// MARK: - A notification's actions
+
+	static var open: String {
+		NSLocalizedString("Open", comment: "Notifications list: command that opens a notification’s story, or shows its stories")
+	}
+
+	static var markAsRead: String {
+		NSLocalizedString("Mark as Read", comment: "Notifications list: command and swipe action that marks a notification read")
+	}
+
+	static var markAsUnread: String {
+		NSLocalizedString("Mark as Unread", comment: "Notifications list: command and swipe action that marks a notification unread")
+	}
+
+	static var delete: String {
+		NSLocalizedString("Delete", comment: "Notifications list: command and swipe action that deletes a notification")
+	}
+
+	/// "Turn Off Notifications for Economy".
+	static func turnOffNotifications(forTopicNamed name: String) -> String {
+		let format = NSLocalizedString("Turn Off Notifications for %@", comment: "Notifications list: command on a topic’s notification that sets the topic to notify about nothing; %@ is the topic’s name")
+		return String.localizedStringWithFormat(format, name)
+	}
+
+	// MARK: - The list's menu
+
+	static var markAllAsRead: String {
+		NSLocalizedString("Mark All as Read", comment: "Notifications list: command that marks every notification read")
+	}
+
+	static var deleteAll: String {
+		NSLocalizedString("Delete All", comment: "Notifications list: command that deletes every notification, and the confirmation’s button")
+	}
+
+	static var deleteAllConfirmationTitle: String {
+		NSLocalizedString("Delete All Notifications?", comment: "Notifications list: title of the confirmation before deleting every notification")
+	}
+
+	static var cancel: String {
+		NSLocalizedString("Cancel", comment: "Cancel")
+	}
+
+	/// The name of the button that opens the list's menu.
+	static var moreActions: String {
+		NSLocalizedString("More", comment: "Notifications list: accessibility label of the button that opens the menu with Mark All as Read and Delete All")
+	}
+
 	// MARK: - VoiceOver
 
 	/// The kind of a notification, read before its row.
@@ -80,8 +127,8 @@ enum StoryNotificationUIStrings {
 		}
 	}
 
-	static var accessibilityUnseen: String {
-		NSLocalizedString("Unseen", comment: "Notifications list, VoiceOver: read for a notification the reader has not seen in the list before")
+	static var accessibilityUnread: String {
+		NSLocalizedString("Unread", comment: "Notifications list, VoiceOver: read for a notification that is not read")
 	}
 
 	static var accessibilityExpanded: String {
@@ -182,7 +229,7 @@ enum StoryNotificationUIStrings {
 		case .savedStoryUpdate:
 			NSLocalizedString("For each saved story. When several sources add articles close together, you get one notification for the first, and one more when this time has passed, listing the rest.", comment: "Notifications settings: explains how often saved stories notify")
 		case .followedTopics:
-			NSLocalizedString("For all followed topics together. When several stories arrive close together, you get one notification for the first, and one more when this time has passed, listing the rest.", comment: "Notifications settings: explains how often stories in followed topics notify")
+			NSLocalizedString("For each topic separately. The first story in a topic notifies at once; more in that topic within this time arrive together.", comment: "Notifications settings: explains how often stories in followed topics notify")
 		case .bigStory:
 			NSLocalizedString("For all big stories together. When several arrive close together, you get one notification for the first, and one more when this time has passed, listing the rest.", comment: "Notifications settings: explains how often big stories notify")
 		case .coverageGap:
@@ -190,6 +237,39 @@ enum StoryNotificationUIStrings {
 		case .digest:
 			""
 		}
+	}
+
+	// MARK: - Settings: Stories in Followed Topics
+
+	/// Beside Stories in Followed Topics: how many topics notify. "3 topics", "1 topic".
+	static func notifyingTopicCount(_ count: Int) -> String {
+		if count == 1 {
+			return NSLocalizedString("1 topic", comment: "Notifications settings: beside Stories in Followed Topics when one followed topic notifies")
+		}
+		let format = NSLocalizedString("%lld topics", comment: "Notifications settings: beside Stories in Followed Topics, the number of followed topics that notify, such as “3 topics”")
+		return String.localizedStringWithFormat(format, count)
+	}
+
+	/// Beside Stories in Followed Topics when no followed topic notifies.
+	static var noTopicsNotify: String {
+		NSLocalizedString("None", comment: "Notifications settings: beside Stories in Followed Topics when no followed topic notifies")
+	}
+
+	/// The row that chooses how often a topic notifies at most.
+	static var atMost: String {
+		NSLocalizedString("At Most", comment: "Notifications settings, Stories in Followed Topics: label of the choice of how often a topic notifies, such as Every 2 Hours")
+	}
+
+	static var followedTopicsHeader: String {
+		NSLocalizedString("Followed topics", comment: "Notifications settings, Stories in Followed Topics: header of the followed topics with each one’s notification setting")
+	}
+
+	static var followedTopicsFooter: String {
+		NSLocalizedString("None: the topic is only in the Followed Topics filter. Big Stories: stories covered by at least half of your sources. All Stories: every story three of your sources are covering.", comment: "Notifications settings, Stories in Followed Topics: explains the three notification settings of a followed topic")
+	}
+
+	static var noFollowedTopics: String {
+		NSLocalizedString("You follow no topics.", comment: "Notifications settings, Stories in Followed Topics: shown when the reader follows no topics")
 	}
 
 	// MARK: - Settings: Morning Digest

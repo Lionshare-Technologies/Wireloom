@@ -195,6 +195,8 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 					StoryNotificationCenter.shared.openNotificationsList?(recordID)
 					return
 				}
+				// Opening its story reads the notification, and takes it out of Notification Center.
+				StoryNotificationCenter.shared.setRead(true, recordID: recordID)
 				self.showStoryNotificationDestination(destination)
 			}
 		}

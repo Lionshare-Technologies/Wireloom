@@ -5,8 +5,10 @@
 //  Story notifications on the main actor: gathers the stories for
 //  StoryKit's StoryNotificationEngine after stories change and at the end of
 //  a background refresh, sends what it decides as local notifications,
-//  keeps the Notifications list (records) and the badge, and holds the
-//  notification settings. See Technotes/Notifications.md.
+//  keeps the Notifications list (records, seen and read) and the badge,
+//  clears read notifications from Notification Center, and holds the
+//  notification settings, among them each followed topic's level. See
+//  Technotes/Notifications.md.
 //
 
 import Foundation
@@ -61,6 +63,16 @@ struct StoryNotificationDestination {
 		records.count(where: { !$0.isSeen })
 	}
 
+	/// Records not yet read: their story not opened, or not marked read.
+	var unreadCount: Int {
+		records.count(where: { !$0.isRead })
+	}
+
+	/// Followed topics whose notification level is not `.none`.
+	var notifyingTopicCount: Int {
+		TopicStore.shared.followedTopicIDs.count(where: { notificationLevel(forTopicID: $0) != .none })
+	}
+
 	/// Refreshed on start, on app activation and after requests.
 	private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
 
@@ -104,6 +116,8 @@ struct StoryNotificationDestination {
 	@ObservationIgnored private var wakeTask: Task<Void, Never>?
 	/// Kinds to record without notifying at the next evaluation.
 	@ObservationIgnored private var pendingBaselineKinds = Set<StoryNotificationKind>()
+	/// Topics whose level changed: their stories are recorded without notifying at the next evaluation.
+	@ObservationIgnored private var pendingBaselineTopicIDs = Set<String>()
 	/// The pending system notifications this run has scheduled, by request identifier.
 	@ObservationIgnored private var scheduledPending = [String: ScheduledPending]()
 
@@ -121,6 +135,8 @@ struct StoryNotificationDestination {
 		static let cooldownPrefix = "storyNotificationsCooldown."
 		static let digestHour = "storyNotificationsDigestHour"
 		static let digestMinute = "storyNotificationsDigestMinute"
+		/// Topic ID to the raw value of its `TopicNotificationLevel`; a topic not there is `.none`.
+		static let topicLevels = "storyNotificationsTopicLevels"
 	}
 
 	/// What was last scheduled for a pending notification, so it is replaced only when it changes.
@@ -149,6 +165,7 @@ struct StoryNotificationDestination {
 		NotificationCenter.default.addObserver(self, selector: #selector(topicsDidChange(_:)), name: .TopicsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(savedStoriesDidChange(_:)), name: .SavedStoriesDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(appDidBecomeActive(_:)), name: .appDidBecomeActive, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(statusesDidChange(_:)), name: .StatusesDidChange, object: nil)
 
 		updateBadge()
 		Task {
@@ -173,6 +190,48 @@ struct StoryNotificationDestination {
 		Task {
 			await self.schedulePending(self.state.pendingDrafts)
 		}
+	}
+
+	/// Marking a record read also marks it seen, and removes its delivered
+	/// notification from Notification Center. Marking it unread leaves both.
+	func setRead(_ isRead: Bool, recordID: String) {
+		setRead(isRead, recordIDs: [recordID])
+	}
+
+	/// Marks every record read and seen, and clears every delivered story
+	/// notification from Notification Center (per-feed article notifications stay).
+	func markAllRead() {
+		if records.contains(where: { !$0.isRead || !$0.isSeen }) {
+			updateRecords { records in
+				for index in records.indices {
+					records[index].isRead = true
+					records[index].isSeen = true
+				}
+			}
+		}
+		removeAllDeliveredStoryNotifications()
+	}
+
+	/// Removes the record, and its delivered notification from Notification Center.
+	func delete(recordID: String) {
+		guard let record = records.first(where: { $0.id == recordID }) else {
+			return
+		}
+		updateRecords { records in
+			records.removeAll { $0.id == recordID }
+		}
+		removeDelivered([record])
+	}
+
+	/// Removes every record, and every delivered story notification from
+	/// Notification Center. Pending notifications still arrive at their time.
+	func deleteAll() {
+		if !records.isEmpty {
+			updateRecords { records in
+				records.removeAll()
+			}
+		}
+		removeAllDeliveredStoryNotifications()
 	}
 
 	/// The record's stories that still exist, in the record's order.
@@ -216,6 +275,26 @@ struct StoryNotificationDestination {
 		}
 		settings.cooldowns[kind] = cooldown
 		UserDefaults.standard.set(cooldown.rawValue, forKey: Key.cooldownPrefix + kind.rawValue)
+		settingsDidChange()
+	}
+
+	/// A followed topic's notification level; `.none` for a topic not followed.
+	func notificationLevel(forTopicID topicID: String) -> TopicNotificationLevel {
+		guard TopicStore.shared.followedTopicIDs.contains(topicID) else {
+			return .none
+		}
+		return settings.level(forTopicID: topicID)
+	}
+
+	/// Does nothing for a topic not followed. The stories already in the
+	/// topic that now qualify do not notify: only those that qualify later.
+	func setNotificationLevel(_ level: TopicNotificationLevel, forTopicID topicID: String) {
+		guard TopicStore.shared.followedTopicIDs.contains(topicID), level != settings.level(forTopicID: topicID) else {
+			return
+		}
+		settings.topicLevels[topicID] = level == .none ? nil : level
+		saveTopicLevels()
+		pendingBaselineTopicIDs.insert(topicID)
 		settingsDidChange()
 	}
 
@@ -345,7 +424,30 @@ struct StoryNotificationDestination {
 	@objc func topicsDidChange(_ note: Notification) {
 		// Following a topic is not news about the stories already in it.
 		pendingBaselineKinds.insert(.followedTopics)
+		// Unfollowing a topic forgets its level.
+		let followedTopicIDs = TopicStore.shared.followedTopicIDs
+		let topicLevels = settings.topicLevels.filter { followedTopicIDs.contains($0.key) }
+		if topicLevels != settings.topicLevels {
+			settings.topicLevels = topicLevels
+			saveTopicLevels()
+			NotificationCenter.default.post(name: .StoryNotificationsDidChange, object: self)
+		}
 		scheduleEvaluation()
+	}
+
+	/// An article marked read may open a story: its unread records become read.
+	@objc func statusesDidChange(_ note: Notification) {
+		guard let account = note.object as? Account, let articleIDs = note.userInfo?[Account.UserInfoKey.articleIDs] as? Set<String> else {
+			return
+		}
+		guard let statusKey = note.userInfo?[Account.UserInfoKey.statusKey] as? ArticleStatus.Key, statusKey == .read, (note.userInfo?[Account.UserInfoKey.statusFlag] as? Bool) == true else {
+			return
+		}
+		let accountID = account.accountID
+		// StoryOpenedState applies the change in its own observer; look once it has.
+		Task {
+			self.markRecordsRead(openedArticleIDs: articleIDs, accountID: accountID)
+		}
 	}
 
 	@objc func savedStoriesDidChange(_ note: Notification) {
@@ -394,6 +496,7 @@ private extension StoryNotificationCenter {
 		state = outcome.state
 		if context.storiesAreAvailable {
 			pendingBaselineKinds.removeAll()
+			pendingBaselineTopicIDs.removeAll()
 		}
 
 		// While the app is in front, what qualifies is listed without a banner or a sound.
@@ -440,7 +543,7 @@ private extension StoryNotificationCenter {
 				// It posts nothing when it has loaded: look again shortly.
 				scheduleEvaluation()
 			}
-			return StoryNotificationContext(now: now, candidates: [], settings: settings, recentlyActiveSourceCount: 0, isCoverageGapsUnlocked: state.wasCoverageGapsUnlocked, storiesAreAvailable: false)
+			return StoryNotificationContext(now: now, candidates: [], settings: engineSettings, recentlyActiveSourceCount: 0, isCoverageGapsUnlocked: state.wasCoverageGapsUnlocked, storiesAreAvailable: false)
 		}
 
 		let savedStories = SavedStories.shared
@@ -463,12 +566,15 @@ private extension StoryNotificationCenter {
 			let notifiesOfUpdates = savedStories.isSaved(story) && savedStories.notifiesOfUpdates(story)
 			var topicNames = [String]()
 			var followedTopicNames = [String]()
+			var followedTopics = [StoryNotificationTopic]()
 			var gap: StoryNotificationGap?
 			// Only stories this big can qualify for a topic, a gap or a big story.
 			if story.sourceCount >= StoryNotificationEngine.followedTopicMinimumSourceCount {
 				let topics = topicStore.topics(for: story)
 				topicNames = topics.map(\.name)
-				followedTopicNames = topics.filter { followedTopicIDs.contains($0.id) }.map(\.name).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+				// The store lists followed topics first, by name.
+				followedTopics = topics.filter { followedTopicIDs.contains($0.id) }.map { StoryNotificationTopic(id: $0.id, name: $0.name) }
+				followedTopicNames = followedTopics.map(\.name)
 				if isUnlocked, let coverageGap = coordinator.coverageGap(for: story) {
 					gap = StoryNotificationGap(coverageGap)
 				}
@@ -480,7 +586,7 @@ private extension StoryNotificationCenter {
 				}
 				sourceNamesByID = feedNamesBySourceID ?? [:]
 			}
-			candidates.append(StoryNotificationCandidate(storyID: story.id, headline: Self.headline(for: story), sourceIDs: story.feedIDs, startDate: story.startDate, isOpened: coordinator.isOpened(story), topicNames: topicNames, followedTopicNames: followedTopicNames, gap: gap, notifiesOfUpdates: notifiesOfUpdates, sourceNamesByID: sourceNamesByID))
+			candidates.append(StoryNotificationCandidate(storyID: story.id, headline: Self.headline(for: story), sourceIDs: story.feedIDs, startDate: story.startDate, isOpened: coordinator.isOpened(story), topicNames: topicNames, followedTopicNames: followedTopicNames, followedTopics: followedTopics, gap: gap, notifiesOfUpdates: notifiesOfUpdates, sourceNamesByID: sourceNamesByID))
 		}
 
 		let activity = coordinator.activityIndex
@@ -488,7 +594,15 @@ private extension StoryNotificationCenter {
 		let sourceIDs = Set(feeds.map { StoryCoordinator.sourceID(for: $0) })
 		let recentlyActiveSourceCount = sourceIDs.count(where: { activity.didPublish($0, from: activityStart, through: now) })
 
-		return StoryNotificationContext(now: now, candidates: candidates, settings: settings, recentlyActiveSourceCount: recentlyActiveSourceCount, isCoverageGapsUnlocked: isUnlocked, storiesAreAvailable: true, isQuiet: coordinator.isRestoring, baselineKinds: pendingBaselineKinds)
+		return StoryNotificationContext(now: now, candidates: candidates, settings: engineSettings, recentlyActiveSourceCount: recentlyActiveSourceCount, isCoverageGapsUnlocked: isUnlocked, storiesAreAvailable: true, isQuiet: coordinator.isRestoring, baselineKinds: pendingBaselineKinds, baselineTopicIDs: pendingBaselineTopicIDs)
+	}
+
+	/// The settings, with the levels of followed topics only: a level kept for a topic not followed has no effect.
+	var engineSettings: StoryNotificationSettings {
+		var followedOnly = settings
+		let followedTopicIDs = TopicStore.shared.followedTopicIDs
+		followedOnly.topicLevels = settings.topicLevels.filter { followedTopicIDs.contains($0.key) }
+		return followedOnly
 	}
 
 	func scheduleWake(at date: Date?) {
@@ -548,17 +662,84 @@ private extension StoryNotificationCenter {
 
 	func record(for draft: StoryNotificationDraft) -> StoryNotificationRecord {
 		let text = StoryNotificationStrings.text(for: draft.wording)
-		return StoryNotificationRecord(id: draft.id, kind: draft.kind, date: draft.date, title: text.title, headline: text.headline, detail: text.detail, storyIDs: draft.storyIDs)
+		return StoryNotificationRecord(id: draft.id, kind: draft.kind, date: draft.date, title: text.title, headline: text.headline, detail: text.detail, storyIDs: draft.storyIDs, topicID: draft.topic?.id, requestIdentifier: Self.requestIdentifier(forDraftID: draft.id))
+	}
+
+	/// Every story notification's request identifier is its record's ID after the prefix; records kept from 1.2 too.
+	static func requestIdentifier(forDraftID draftID: String) -> String {
+		identifierPrefix + draftID
+	}
+
+	static func requestIdentifier(for record: StoryNotificationRecord) -> String {
+		record.requestIdentifier ?? requestIdentifier(forDraftID: record.id)
+	}
+
+	/// Changes the records; when that changes the unseen count, the pending notifications' badges follow.
+	func updateRecords(_ change: (inout [StoryNotificationRecord]) -> Void) {
+		let previousUnseenCount = unseenCount
+		var updatedRecords = records
+		change(&updatedRecords)
+		guard updatedRecords != records else {
+			return
+		}
+		records = updatedRecords
+		recordsDidChange()
+		if unseenCount != previousUnseenCount {
+			Task {
+				await self.schedulePending(self.state.pendingDrafts)
+			}
+		}
+	}
+
+	func setRead(_ isRead: Bool, recordIDs: [String]) {
+		let ids = Set(recordIDs)
+		let changed = records.filter { ids.contains($0.id) && ($0.isRead != isRead || (isRead && !$0.isSeen)) }
+		guard !changed.isEmpty else {
+			return
+		}
+		updateRecords { records in
+			for index in records.indices where ids.contains(records[index].id) {
+				records[index].isRead = isRead
+				if isRead {
+					records[index].isSeen = true
+				}
+			}
+		}
+		if isRead {
+			removeDelivered(changed)
+		}
+	}
+
+	/// The unread records whose stories the reader has just opened (their
+	/// lead articles are among `openedArticleIDs`) become read: a record of
+	/// one story at once, one of several once each is opened or gone.
+	func markRecordsRead(openedArticleIDs: Set<String>, accountID: String) {
+		let unreadStoryIDs = Set(records.filter { !$0.isRead }.flatMap(\.storyIDs))
+		guard !unreadStoryIDs.isEmpty else {
+			return
+		}
+		let coordinator = StoryCoordinator.shared
+		let activeAccountIDs = StoryFeedKind.activeAccountIDs
+		var openedStoryIDs = Set<String>()
+		for storyID in unreadStoryIDs {
+			guard let story = story(withID: storyID), let leadMember = StoryFeedKind.leadMember(of: story, activeAccountIDs: activeAccountIDs) else {
+				continue
+			}
+			if leadMember.accountID == accountID && openedArticleIDs.contains(leadMember.articleID) && coordinator.isOpened(story) {
+				openedStoryIDs.insert(storyID)
+			}
+		}
+		let recordIDs = StoryNotificationRecords.recordIDsRead(byOpening: openedStoryIDs, in: records) { storyID in
+			self.story(withID: storyID).map { coordinator.isOpened($0) }
+		}
+		setRead(true, recordIDs: recordIDs)
 	}
 
 	func markSeen(recordID: String) {
-		guard let index = records.firstIndex(where: { $0.id == recordID }), !records[index].isSeen else {
-			return
-		}
-		records[index].isSeen = true
-		recordsDidChange()
-		Task {
-			await self.schedulePending(self.state.pendingDrafts)
+		updateRecords { records in
+			if let index = records.firstIndex(where: { $0.id == recordID }) {
+				records[index].isSeen = true
+			}
 		}
 	}
 
@@ -631,6 +812,27 @@ private extension StoryNotificationCenter {
 		}
 	}
 
+	/// Removes the records' notifications from Notification Center.
+	func removeDelivered(_ records: [StoryNotificationRecord]) {
+		guard isStarted, !Platform.isRunningUnitTests, !records.isEmpty else {
+			return
+		}
+		UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: records.map { Self.requestIdentifier(for: $0) })
+	}
+
+	/// Removes every delivered story notification from Notification Center; per-feed article notifications stay.
+	func removeAllDeliveredStoryNotifications() {
+		guard isStarted, !Platform.isRunningUnitTests else {
+			return
+		}
+		Task {
+			let identifiers = await Self.deliveredRequestIdentifiers().filter { Self.isStoryNotification(identifier: $0) }
+			if !identifiers.isEmpty {
+				UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+			}
+		}
+	}
+
 	/// At launch: removes pending story notifications the bookkeeping no
 	/// longer has (a file that could not be read, for one). The rest are
 	/// scheduled again by the first evaluation.
@@ -686,6 +888,14 @@ private extension StoryNotificationCenter {
 		}
 	}
 
+	nonisolated static func deliveredRequestIdentifiers() async -> [String] {
+		await withCheckedContinuation { continuation in
+			UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
+				continuation.resume(returning: notifications.map(\.request.identifier))
+			}
+		}
+	}
+
 	nonisolated static func currentAuthorizationStatus() async -> UNAuthorizationStatus {
 		await withCheckedContinuation { continuation in
 			UNUserNotificationCenter.current().getNotificationSettings { notificationSettings in
@@ -722,7 +932,23 @@ private extension StoryNotificationCenter {
 		if defaults.object(forKey: Key.digestHour) != nil {
 			settings.digestTime = DateComponents(hour: defaults.integer(forKey: Key.digestHour), minute: defaults.integer(forKey: Key.digestMinute))
 		}
+		if let rawLevels = defaults.dictionary(forKey: Key.topicLevels) as? [String: String] {
+			for (topicID, rawLevel) in rawLevels {
+				if let level = TopicNotificationLevel(rawValue: rawLevel), level != .none {
+					settings.topicLevels[topicID] = level
+				}
+			}
+		}
 		return settings
+	}
+
+	func saveTopicLevels() {
+		let rawLevels = settings.topicLevels.mapValues(\.rawValue)
+		if rawLevels.isEmpty {
+			UserDefaults.standard.removeObject(forKey: Key.topicLevels)
+		} else {
+			UserDefaults.standard.set(rawLevels, forKey: Key.topicLevels)
+		}
 	}
 
 	// MARK: File

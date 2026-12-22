@@ -32,6 +32,8 @@ enum StoryNotificationStrings {
 			return NSLocalizedString("Big Story", comment: "Story notification title: a story most of the reader's sources are covering")
 		case .savedStory(let newSourceCount):
 			return savedStoryTitle(newSourceCount: newSourceCount)
+		case .topicCombined(let name, let storyCount):
+			return topicCombinedTitle(topicName: name, storyCount: storyCount)
 		case .combined(let kind, let storyCount):
 			return combinedTitle(kind: kind, storyCount: storyCount)
 		case .digest:
@@ -48,7 +50,22 @@ enum StoryNotificationStrings {
 		return String.localizedStringWithFormat(format, newSourceCount)
 	}
 
-	/// "Followed Topics · 3 New Stories", and the same for the other kinds.
+	/// "Economy · 1 New Story", "Economy · 3 New Stories": several stories in one followed topic.
+	static func topicCombinedTitle(topicName: String, storyCount: Int) -> String {
+		guard !topicName.isEmpty else {
+			return combinedTitle(kind: .followedTopics, storyCount: storyCount)
+		}
+		if storyCount == 1 {
+			let format = NSLocalizedString("%@ · 1 New Story", comment: "Story notification title: one story in a followed topic, sent with others held during the topic's waiting time; %@ is the topic's name")
+			return String.localizedStringWithFormat(format, topicName)
+		}
+		let format = NSLocalizedString("%1$@ · %2$d New Stories", comment: "Story notification title: several stories in one followed topic in one notification; %1$@ is the topic's name, %2$d is how many stories")
+		return String.localizedStringWithFormat(format, topicName, storyCount)
+	}
+
+	/// "Big Stories · 3 New Stories", and the same for the other kinds. For
+	/// Followed Topics, only a notification held by 1.2's one waiting time
+	/// for every topic, delivered once after updating.
 	static func combinedTitle(kind: StoryNotificationKind, storyCount: Int) -> String {
 		switch kind {
 		case .followedTopics:

@@ -483,11 +483,12 @@ private extension SceneRouter {
 
 	/// Wireloom 1.2: Stories and Coverage Gaps show no unread count. Their tabs, which are also their rows in
 	/// the iPad sidebar, show a dot and no number while their lists have new stories
-	/// (`StoryListVisits.hasNewStories(in:)`, posted as `StoryListVisitsDidChange`). The dot is the badge the
-	/// Unread Counts setting's Dot style uses, whatever that setting is.
+	/// (`StoryListVisits.hasNewStories(in:)`, posted as `StoryListVisitsDidChange`). The dot is a badge with
+	/// no text: UIKit draws an empty badge as a plain red dot. A badge holding "•" showed that character
+	/// inside the red circle.
 	func updateBadges() {
 		let visits = StoryListVisits.shared
-		let dot = UnreadCountDisplay.dot.text(for: 1)
+		let dot = ""
 		setBadgeValue(visits.hasNewStories(in: .stories) ? dot : nil, of: tabs[.stories])
 		setBadgeValue(visits.hasNewStories(in: .coverageGaps) ? dot : nil, of: tabs[.coverageGaps])
 	}

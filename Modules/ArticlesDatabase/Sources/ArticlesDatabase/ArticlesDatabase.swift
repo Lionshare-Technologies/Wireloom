@@ -599,15 +599,6 @@ private extension ArticlesDatabase {
 		articlesTable.update(parsedItems, feedID, deleteOlder, now: now, completion)
 	}
 
-	/// As `updateAsync(parsedItems:feedID:deleteOlder:)`, as if at `now`. For tests.
-	func updateAsync(parsedItems: Set<ParsedItem>, feedID: String, deleteOlder: Bool, now: Date) async -> ArticleChanges {
-		await withCheckedContinuation { continuation in
-			_update(parsedItems: parsedItems, feedID: feedID, deleteOlder: deleteOlder, now: now) { articleChanges in
-				continuation.resume(returning: articleChanges)
-			}
-		}
-	}
-
 	func _update(feedIDsAndItems: [String: Set<ParsedItem>], defaultRead: Bool, completion: @escaping UpdateArticlesCompletionBlock) {
 		Self.logger.debug("ArticlesDatabase: \(#function, privacy: .public) \(self.accountID, privacy: .public)")
 		precondition(retentionStyle == .syncSystem)
@@ -637,5 +628,19 @@ private extension ArticlesDatabase {
 	func _fetchArticleIDsForStatusesWithoutArticlesNewerThanCutoffDate(_ completion: @escaping ArticleIDsCompletionBlock) {
 		Self.logger.debug("ArticlesDatabase: \(#function, privacy: .public) \(self.accountID, privacy: .public)")
 		articlesTable.fetchArticleIDsForStatusesWithoutArticlesNewerThanCutoffDate(completion)
+	}
+}
+
+// MARK: - Testing
+
+extension ArticlesDatabase {
+
+	/// As `updateAsync(parsedItems:feedID:deleteOlder:)`, as if at `now`. For tests.
+	func updateAsync(parsedItems: Set<ParsedItem>, feedID: String, deleteOlder: Bool, now: Date) async -> ArticleChanges {
+		await withCheckedContinuation { continuation in
+			_update(parsedItems: parsedItems, feedID: feedID, deleteOlder: deleteOlder, now: now) { articleChanges in
+				continuation.resume(returning: articleChanges)
+			}
+		}
 	}
 }

@@ -128,7 +128,7 @@ extension TimelineViewController {
 		NSLayoutConstraint.activate([
 			effectView.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
 			effectView.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
-			effectView.topAnchor.constraint(equalTo: scrollView.topAnchor),
+			effectView.topAnchor.constraint(equalTo: scrollView.safeAreaLayoutGuide.topAnchor),
 			effectView.heightAnchor.constraint(equalToConstant: Self.barHeight),
 			newHostingView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
 			newHostingView.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),

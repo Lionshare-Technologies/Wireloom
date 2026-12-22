@@ -2377,8 +2377,8 @@ private extension MainWindowController {
 
 		if let displayNameProvider = currentFeedOrFolder as? DisplayNameProvider {
 			window?.title = displayNameProvider.nameForDisplay
-			if SmartFeedsController.shared.isSubscriptions(currentFeedOrFolder) {
-				window?.subtitle = "" // Wireloom: Subscriptions lists no articles
+			if SmartFeedsController.shared.isSubscriptions(currentFeedOrFolder) || SmartFeedsController.shared.isStoryFeed(currentFeedOrFolder) {
+				window?.subtitle = "" // Wireloom: Subscriptions lists no articles; Stories and Coverage Gaps count nothing unread
 			} else if let unreadCountProvider = currentFeedOrFolder as? UnreadCountProvider {
 				setSubtitle(unreadCountProvider.unreadCount)
 			}

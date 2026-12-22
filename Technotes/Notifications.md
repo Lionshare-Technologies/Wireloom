@@ -147,6 +147,20 @@ No new prompt at launch: the existing first-launch request stays where it is (iO
 
 With notifications off in the system (or alerts off), everything runs the same: records are made, the bell shows them and the list fills; the system simply shows nothing, and the badge shows nothing without badge permission (the Mac's Dock badge is set all the same). A pending combined notification is then not delivered by the system; it becomes a record when the app next evaluates after its time.
 
+## Screens: the list and Stories in Followed Topics
+
+The design is `Wireloom12Design.md`, section 7. Written 22 December 2026 without a compiler; not built or run.
+
+**The list** (`Shared/Stories/Notifications/UI/StoryNotificationsListView.swift`, both platforms; strings in `StoryNotificationUIStrings.swift`).
+
+- A row is unread while `!record.isRead`: the dot and a semibold headline. Read, the headline is regular and the text is at 62%. The list still calls `markAllSeen()` when it shows and when the unseen count changes; that does not read anything.
+- Tapping a notification of one story calls `setRead(true, recordID:)` and then `onOpenStory`. Opening one of several in place reads it, also when the list opens at it (`highlightedRecordID`).
+- Swipes: trailing Delete (`delete(recordID:)`, a full swipe deletes); leading Mark as Read or Mark as Unread (`setRead`). The context menu has Open, Mark as Read or Unread, Save Story or Remove from Saved for one story (`SavedStories`), Delete, and, when the record has a `topicID` whose topic exists, Turn Off Notifications for the topic (`setNotificationLevel(.none, forTopicID:)`).
+- The picture: only for a notification of one story. The row looks up `listedArticle(for:)` and then `StoryRowImageProvider.imageURL(for:mode: .small)`, the same choice as the Stories list, once per row (`task(id:)`). `StoryNotificationPicture` asks `ThumbnailDownloader.thumbnail(url:mode:feedName:articleTitle:)` and asks again on `.thumbnailDidBecomeAvailable` for its URL; on `.thumbnailDownloadDidFail` the row drops the picture. A story with no picture takes no room; one whose picture is loading has its place filled.
+- The menu: `StoryNotificationsListActions` (observable) has `markAllRead()`, `deleteAll()`, `canMarkAllRead`, `canDeleteAll` and `isConfirmingDeleteAll`. Whoever shows the list makes one, passes it as `actions:`, and calls it from its menu button; `StoryNotificationsListMenuItems(actions:)` is the two items for a SwiftUI `Menu`. `deleteAll()` only asks: the list shows the confirmation and calls `StoryNotificationCenter.deleteAll()`. On iOS the sheet (`SceneCoordinator+Notifications.swift`) puts the `ellipsis` menu before the gear.
+
+**Settings › Notifications › Stories in Followed Topics** (iOS, `iOS/Settings/FollowedTopicsNotificationSettingsView.swift`; the other kinds keep `NotificationKindSettingsView`). Notify Me; At Most, a menu of the seven waiting times; every followed topic with a menu of the three settings (`TopicNotificationLevelRow`), disabled while the kind is off; Choose Topics, which pushes `TopicsScreen()`. The row in `NotificationsSettingsView` shows `notifyingTopicCount` ("3 topics", "1 topic", "None"), or "Off". Both follow `StoryNotificationsDidChange`.
+
 ## Limits
 
 - **Background refresh timing** is up to iOS: notifications made from articles that arrive in the background come only when the system runs a refresh (at the earliest an hour after the last). A Strong gap that appears only because time passed (the hold ending) is found at the next evaluation, which may be the next refresh.

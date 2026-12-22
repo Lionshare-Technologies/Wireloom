@@ -229,6 +229,7 @@ The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without
 | A Wireloom topic (read-only) | `Shared/Stories/Topics/UI/TopicDetailScreen.swift` |
 | The editor, new and existing | `Shared/Stories/Topics/UI/TopicEditorScreen.swift` |
 | The wrapping layout and the keyword chip | `Shared/Stories/Topics/UI/TopicChipViews.swift` |
+| The bell menu and the Notifications row (both platforms) | `Shared/Stories/Topics/UI/TopicNotificationLevelMenu.swift` |
 | Stories Now, a story's headline | `Shared/Stories/Topics/TopicStore+Screens.swift` |
 | The sheet: `showTopics()`, `showTopics(topicID:)` | `iOS/Stories/SceneCoordinator+Topics.swift` |
 | The Topics block on an article | `Shared/Stories/Topics/ArticleTopicsSection.swift` |
@@ -246,6 +247,14 @@ The design is `Wireloom11Design.md`, section 5. Written 20 December 2026 without
 - The picker offers 1 to 3, never more than the number of keywords. A stored minimum above 3 is shown, and saved, as 3 once the topic is edited.
 - The match count is `previewMatchCount` in a `task(id:)` keyed on the keywords and the minimum: each change cancels the last count and waits 300 ms before counting.
 - Messages are `TopicValidationError.errorDescription`, under the name or under the keywords. A repeated name shows at once; an empty name or no keywords only after that field was edited.
+
+**Notifications for a topic** (`Wireloom12Design.md`, section 7; written 22 December 2026 without a compiler). The setting is `StoryNotificationCenter.notificationLevel(forTopicID:)`; the names, the three bell symbols and the footers are in `TopicStrings`.
+
+- `TopicNotificationLevelMenu(topic:)` is the bell: a `Menu` with an inline `Picker` of the three settings. A followed topic's row on the Topics screen has it before the follow control; the two 44 pt targets sit side by side.
+- `TopicNotificationLevelPicker(title:selection:)` is a row with the setting as its value (a menu-style `Picker`); `TopicNotificationLevelRow(title:topicID:)` is that row on the stored setting. A Wireloom topic's page has it under Follow while the topic is followed, with the footer for the setting.
+- In the editor the setting is part of the draft, shown while the draft's Follow is on. Save applies it after `setFollowed`, when the draft is followed and the setting changed or the topic was not followed before. A new topic has no Follow row, so no Notifications row: it starts at None.
+- `TopicNotificationLevelChoice.set(_:forTopicID:)` changes the setting and, for Big Stories or All Stories while permission is undetermined, calls `requestAuthorizationIfNeeded()`.
+- The controls read the setting again on `StoryNotificationsDidChange`.
 
 **Stories Now** lists up to five current multi-source stories with the topic, newest first (`TopicStore.currentStories(for:limit:)`). The rows are buttons only where the environment has a `topicStoryOpener`. The sheet sets one: it closes the sheet and opens the story's lead article in the Stories tab through `handleTopStoriesWidgetLink`, exactly as a story in the Top Stories widget opens. So it has that path's limits: if the Stories list's filter hides the story, the list is shown and no article opens. Pushed from Settings there is no opener, and the rows are plain text.
 

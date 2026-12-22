@@ -73,6 +73,30 @@ enum MacStoryListStrings {
 		NSLocalizedString("Notification Settings…", comment: "Notifications popover: opens Settings on Notifications")
 	}
 
+	static var notificationsMoreTitle: String {
+		NSLocalizedString("More", comment: "Notifications popover: accessibility label and tooltip of the button with Mark All as Read and Delete All")
+	}
+
+	static var markAllNotificationsAsReadTitle: String {
+		NSLocalizedString("Mark All as Read", comment: "Notifications popover: marks every notification read")
+	}
+
+	static var deleteAllNotificationsEllipsisTitle: String {
+		NSLocalizedString("Delete All…", comment: "Notifications popover: asks, then deletes every notification")
+	}
+
+	static var deleteAllNotificationsConfirmationTitle: String {
+		NSLocalizedString("Delete All Notifications?", comment: "Notifications popover: title of the alert that asks before deleting every notification")
+	}
+
+	static var deleteAllNotificationsTitle: String {
+		NSLocalizedString("Delete All", comment: "Notifications popover: the alert's button that deletes every notification")
+	}
+
+	static var cancelTitle: String {
+		NSLocalizedString("Cancel", comment: "Cancel")
+	}
+
 	// MARK: - Save
 
 	static var removeFromSavedTitle: String {

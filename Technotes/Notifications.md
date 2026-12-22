@@ -180,3 +180,13 @@ The design is `Wireloom12Design.md`, section 7. Written 22 December 2026 without
 ## On the Mac
 
 The settings are the Notifications pane of the Settings window (`Mac/Preferences/Notifications/`), after Topics; `NotificationsPreferences.show()` opens it from anywhere. The pane is a SwiftUI form in a hosting controller at a fixed size. It has a checkbox and a waiting-time pop-up for each kind, the Morning Digest with its time field (7:00 when first turned on), and Feeds That Always Notify, chosen in a sheet that lists every feed by account. Turning a feed on there checks the permission first, as the feed inspector does. When the system has notifications off for Wireloom, the pane's first row says so and has a button to System Settings. The pane reads the settings again on `StoryNotificationsDidChange` and asks the system for the permission again whenever the app becomes active. Its strings are in `NotificationsPreferencesStrings.swift`. The choice of which new stories light the sidebar's dot is in the Stories pane.
+
+A followed topic's notification setting (`Wireloom12Design.md` 7) is in three places on the Mac, all changing `StoryNotificationCenter` at once and reading it again on `StoryNotificationsDidChange`:
+
+- **Settings › Topics, the list**: a followed topic's row has a bell between its name and its story count (`TopicNotificationBellMenu` in `Mac/Preferences/Topics/TopicNotificationControls.swift`), with a menu of None, Big Stories and All Stories. Topics that are not followed have none.
+- **Settings › Topics, the detail**: under Follow, in a Wireloom topic and in the editor, a Notifications pop-up enabled while the topic is followed, with the sentence for the current setting under it (`TopicNotificationDetailControl`). Like Follow, it is not part of the editor's draft.
+- **Settings › Notifications**: the Stories in Followed Topics row says how many topics notify and has a Topics… button, enabled while the kind is on, that opens a sheet with every followed topic and a pop-up each (`NotifyingTopicsSheetView`).
+
+Choosing Big Stories or All Stories asks for the permission while the reader has not answered yet. The strings are in `TopicNotificationMacStrings.swift`.
+
+The Notifications popover's bar has a menu with Mark All as Read and Delete All…. Delete All… closes the popover and asks in a sheet on the main window.

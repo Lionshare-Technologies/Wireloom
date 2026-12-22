@@ -5,7 +5,8 @@
 //  The Notifications list on the Mac (Technotes/Wireloom12Design.md 2 and
 //  6): a popover from the Notifications toolbar item, 360 by 480 points,
 //  with the shared list (StoryNotificationsListView.swift) and, under it, a
-//  bar with Notification Settings…. Clicking elsewhere closes it, and so
+//  bar with a menu (Mark All as Read, Delete All…; section 7) and
+//  Notification Settings…. Clicking elsewhere closes it, and so
 //  does Escape. The popover is the system's own.
 //
 //  Also here: the toolbar item's button, a bell with a red dot while any
@@ -51,6 +52,8 @@ import StoryKit
 		}, showNotificationSettings: { [weak self] in
 			self?.close()
 			Self.openSettings(systemSettingsWhenDenied: false)
+		}, deleteAll: { [weak self] in
+			self?.confirmDeleteAll()
 		})
 		let hostingController = NSHostingController(rootView: rootView)
 		hostingController.sizingOptions = []
@@ -86,6 +89,29 @@ import StoryKit
 
 private extension NotificationsPopoverController {
 
+	/// Asks in a sheet on the main window, which closes the popover, then deletes every notification.
+	func confirmDeleteAll() {
+		let alert = NSAlert()
+		alert.alertStyle = .warning
+		alert.messageText = MacStoryListStrings.deleteAllNotificationsConfirmationTitle
+		let deleteButton = alert.addButton(withTitle: MacStoryListStrings.deleteAllNotificationsTitle)
+		deleteButton.hasDestructiveAction = true
+		alert.addButton(withTitle: MacStoryListStrings.cancelTitle)
+
+		close()
+		guard let window = mainWindowController?.window else {
+			if alert.runModal() == .alertFirstButtonReturn {
+				StoryNotificationCenter.shared.deleteAll()
+			}
+			return
+		}
+		alert.beginSheetModal(for: window) { response in
+			if response == .alertFirstButtonReturn {
+				StoryNotificationCenter.shared.deleteAll()
+			}
+		}
+	}
+
 	static let systemNotificationSettingsURLString = "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
 
 	/// Settings on Notifications. From the empty list's button while the system has notifications
@@ -101,7 +127,7 @@ private extension NotificationsPopoverController {
 
 // MARK: - NotificationsPopoverView
 
-/// The list, a hairline, and the bar with Notification Settings….
+/// The list, a hairline, and the bar with the menu and Notification Settings….
 private struct NotificationsPopoverView: View {
 
 	let highlightedRecordID: String?
@@ -109,6 +135,10 @@ private struct NotificationsPopoverView: View {
 	let onOpenSettings: () -> Void
 	let onChooseTopics: () -> Void
 	let showNotificationSettings: () -> Void
+	let deleteAll: () -> Void
+
+	/// Goes up when the notifications change, so the menu's items are enabled as they are now.
+	@State private var revision = 0
 
 	var body: some View {
 		VStack(spacing: 0.0) {
@@ -117,6 +147,7 @@ private struct NotificationsPopoverView: View {
 			Divider()
 			HStack {
 				Spacer()
+				moreMenu
 				Button(action: showNotificationSettings) {
 					Text(verbatim: MacStoryListStrings.notificationSettingsTitle)
 				}
@@ -125,6 +156,28 @@ private struct NotificationsPopoverView: View {
 			.padding(.vertical, 10.0)
 		}
 		.frame(width: NotificationsPopoverController.contentSize.width, height: NotificationsPopoverController.contentSize.height)
+		.onReceive(NotificationCenter.default.publisher(for: .StoryNotificationsDidChange)) { _ in
+			revision += 1
+		}
+	}
+
+	private var moreMenu: some View {
+		_ = revision
+		let center = StoryNotificationCenter.shared
+		return Menu {
+			Button(MacStoryListStrings.markAllNotificationsAsReadTitle) {
+				center.markAllRead()
+			}
+			.disabled(center.unreadCount == 0)
+			Button(MacStoryListStrings.deleteAllNotificationsEllipsisTitle, action: deleteAll)
+				.disabled(center.records.isEmpty)
+		} label: {
+			Image(systemName: "ellipsis")
+		}
+		.menuIndicator(.hidden)
+		.fixedSize()
+		.help(MacStoryListStrings.notificationsMoreTitle)
+		.accessibilityLabel(Text(verbatim: MacStoryListStrings.notificationsMoreTitle))
 	}
 }
 

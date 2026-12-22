@@ -4,15 +4,14 @@
 //
 //  The stories the reader saved (Technotes/ReadingModel.md, Saved stories).
 //  The saves are kept in SavedStories.json in the data folder (StoryKit's
-//  SavedStoriesState) and reach the reader's other devices as stars:
+//  SavedStoriesState). A star is only a star: saving stars nothing, and no
+//  star saves or unsaves a story.
 //
-//  - Saving stars the story's lead article through the account, so it syncs.
-//    Unsaving unstars it, unless it was starred before the save.
-//  - A star that arrives by sync on an article of a story with two or more
-//    sources saves that story here. A star whose article is in no such story
-//    yet waits for it for a week.
-//  - Unstarring a starred-for-save article anywhere (here, in Starred, or on
-//    another device) unsaves the story.
+//  Saves reach the reader's other devices through iCloud key-value storage,
+//  only while the app has an iCloud account, as topics do (TopicStore). Each
+//  save is a record naming a few of its story's articles, by feed URL and
+//  article ID, since story IDs differ between devices; each device saves the
+//  stories of its own that hold them. Notify Me of Updates stays per device.
 //
 //  A save belongs to the story: it stays when the lead article changes, and
 //  follows the story when it merges into another. Saved stories are never
@@ -20,6 +19,8 @@
 //
 
 import Foundation
+import os
+import RSCore
 import Articles
 import Account
 import StoryKit
@@ -35,12 +36,13 @@ import StoriesDatabase
 	@ObservationIgnored private var state: SavedStoriesState
 	@ObservationIgnored private var isStarted = false
 	@ObservationIgnored private var cachedSavedStories: (snapshotVersion: Int, revision: Int, stories: [Story])?
-	/// Stars that arrived by sync before their article was in a story with two
-	/// or more sources, with when they arrived.
-	@ObservationIgnored private var pendingSyncedStars = [ArticleKey: Date]()
+	/// The stories indexed by their articles, for finding synced saves' stories.
+	@ObservationIgnored private var cachedIndex: (snapshotVersion: Int, index: SavedStoryIndex)?
+	/// Set while saves sync: the app has an iCloud account and is not running unit tests.
+	@ObservationIgnored private var cloudStore: SavedStoriesCloudStore?
 
 	private static let file = StoryReadingFile<SavedStoriesState>(fileName: "SavedStories.json")
-	private static let pendingSyncedStarLifetime: TimeInterval = 7 * 24 * 60 * 60
+	private static let logger = Logger(subsystem: Logger.nnwSubsystem, category: "SavedStories")
 
 	init() {
 		state = Self.file.load() ?? SavedStoriesState()
@@ -52,6 +54,9 @@ import StoriesDatabase
 		}
 		isStarted = true
 		NotificationCenter.default.addObserver(self, selector: #selector(statusesDidChange(_:)), name: .StatusesDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidAddAccount, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(accountsDidChange(_:)), name: .UserDidDeleteAccount, object: nil)
+		updateCloudSync()
 	}
 
 	// MARK: - API
@@ -89,13 +94,16 @@ import StoriesDatabase
 		return state.isSaved(storyID: storyID)
 	}
 
-	/// Saving stars the story's lead article; unsaving unstars the articles
-	/// this app starred for the save.
+	/// Saves or unsaves the story, here and, while saves sync, on the
+	/// reader's other devices. Stars nothing.
 	func setSaved(_ isSaved: Bool, for story: Story) {
+		let now = Date()
 		if isSaved {
-			save(story)
+			let lead = StoryFeedKind.leadMember(of: story, activeAccountIDs: StoryFeedKind.activeAccountIDs)
+			change { $0.save(story, lead: lead, now: now) }
 		} else {
-			unsave(storyID: story.id, keepingStarOf: nil)
+			let lookup = makeLookup()
+			change { $0.unsave(storyID: story.id, lookup: lookup, now: now) }
 		}
 	}
 
@@ -106,10 +114,9 @@ import StoriesDatabase
 
 	/// Does nothing unless the story is saved. Unsaving forgets it.
 	func setNotifiesOfUpdates(_ notifies: Bool, for story: Story) {
-		guard state.setNotifiesOfUpdates(notifies, storyID: story.id) else {
+		guard change({ $0.setNotifiesOfUpdates(notifies, storyID: story.id) }) else {
 			return
 		}
-		didChange(savedStoryIDsChanged: false)
 		if notifies {
 			// The system asks only the first time; after that this changes nothing.
 			Task { @MainActor in
@@ -128,10 +135,7 @@ import StoriesDatabase
 	/// The story was opened: its sources are seen. Reading the story's lead
 	/// article anywhere does this too.
 	func markUpdateSeen(_ story: Story) {
-		guard state.markSeen(story) else {
-			return
-		}
-		didChange(savedStoryIDsChanged: false)
+		change { $0.markSeen(story) }
 	}
 
 	/// The names of the sources that joined the saved story after `date`,
@@ -151,19 +155,15 @@ import StoriesDatabase
 	// MARK: - Stories
 
 	/// Called by `StoryCoordinator` when the stories change, before it posts
-	/// `StoriesDidChange`.
+	/// `StoriesDidChange`. Saves follow their stories, and synced saves that
+	/// were waiting for their articles find them.
 	func storiesDidChange() {
 		guard isStarted else {
 			return
 		}
-		let coordinator = StoryCoordinator.shared
+		let lookup = makeLookup()
 		let now = Date()
-		let savedStoryIDsBefore = state.savedStoryIDs
-		var changed = state.update(storyWithID: { coordinator.story(withID: $0) }, storyContaining: { coordinator.storyContaining($0) }, now: now)
-		changed = savePendingSyncedStars(now: now) || changed
-		if changed {
-			didChange(savedStoryIDsChanged: state.savedStoryIDs != savedStoryIDsBefore)
-		}
+		change { $0.update(lookup: lookup, now: now) }
 	}
 
 	// MARK: - Notifications
@@ -175,100 +175,92 @@ import StoriesDatabase
 			  let flag = note.userInfo?[Account.UserInfoKey.statusFlag] as? Bool else {
 			return
 		}
-		let articleKeys = articleIDs.map { ArticleKey(accountID: account.accountID, articleID: $0) }
-		switch (statusKey, flag) {
-		case (.starred, false):
-			starsWereRemoved(articleKeys)
-		case (.starred, true):
-			let isFromSyncService = note.userInfo?[Account.UserInfoKey.isFromSyncService] as? Bool ?? false
-			if isFromSyncService {
-				starsArrived(articleKeys)
+		guard statusKey == .read, flag else {
+			return
+		}
+		articlesWereRead(articleIDs.map { ArticleKey(accountID: account.accountID, articleID: $0) })
+	}
+
+	/// Sync starts when the iCloud account is added and stops when it is deleted.
+	@objc func accountsDidChange(_ note: Notification) {
+		updateCloudSync()
+	}
+}
+
+extension SavedStories: CloudKeyValueStoreObserver {
+
+	func cloudKeyValueStoreDidChange(reason: Int, changedKeys: [String]?) {
+		// A notification sent before sync stopped.
+		guard cloudStore != nil else {
+			return
+		}
+		switch reason {
+		case NSUbiquitousKeyValueStoreServerChange, NSUbiquitousKeyValueStoreInitialSyncChange:
+			if !state.hasSyncedWithAccount {
+				state.hasSyncedWithAccount = true
+				Self.file.save(state)
 			}
-		case (.read, true):
-			articlesWereRead(articleKeys)
+			// Only topics changed (the store is shared with them).
+			if reason == NSUbiquitousKeyValueStoreServerChange, let changedKeys, !changedKeys.contains(where: SavedStoryKeyValueFormat.isSavedStoryKey) {
+				return
+			}
+		case NSUbiquitousKeyValueStoreQuotaViolationChange:
+			cloudStore?.suspendWriting()
+		case NSUbiquitousKeyValueStoreAccountChange:
+			// The store now holds another account's records, or none. What is
+			// on this device stays; records from before the change are not
+			// sent to the new account. As for topics.
+			Self.logger.info("SavedStories: the iCloud account changed")
+			state.accountDidChange(now: Date())
+			Self.file.save(state)
 		default:
 			break
 		}
+		mergeFromCloud()
 	}
 }
 
 private extension SavedStories {
 
-	func save(_ story: Story) {
-		var starredArticleKeys = Set<ArticleKey>()
-		var articleKeysStarredForSave = Set<ArticleKey>()
-		if let leadMember = StoryFeedKind.leadMember(of: story, activeAccountIDs: StoryFeedKind.activeAccountIDs) {
-			let leadKey = leadMember.id
-			starredArticleKeys.insert(leadKey)
-			if !isStarred(leadKey) {
-				articleKeysStarredForSave.insert(leadKey)
-			}
-		}
+	/// Makes a change to the saves; when it changed anything, saves the file,
+	/// tells observers, and (unless `pushes` is false) sends the synced
+	/// records that changed. Returns what `body` returned.
+	@discardableResult
+	func change(pushes: Bool = true, _ body: (inout SavedStoriesState) -> Bool) -> Bool {
 		let savedStoryIDsBefore = state.savedStoryIDs
-		guard state.save(story, starredArticleKeys: starredArticleKeys, articleKeysStarredForSave: articleKeysStarredForSave, now: Date()) else {
-			return
-		}
-		// The record is in place first, so the star's own notification finds the story already saved.
-		setStarred(true, articleKeys: articleKeysStarredForSave)
-		didChange(savedStoryIDsChanged: state.savedStoryIDs != savedStoryIDsBefore)
-	}
-
-	/// Unsaves, and unstars what was starred for the save, except `keptArticleKey`,
-	/// whose star the reader has just removed.
-	func unsave(storyID: String, keepingStarOf keptArticleKey: ArticleKey?) {
-		guard let record = state.unsave(storyID: storyID) else {
-			return
-		}
-		var articleKeysToUnstar = record.articleKeysStarredForSave
-		if let keptArticleKey {
-			articleKeysToUnstar.remove(keptArticleKey)
-		}
-		setStarred(false, articleKeys: articleKeysToUnstar)
-		didChange(savedStoryIDsChanged: true)
-	}
-
-	func starsWereRemoved(_ articleKeys: [ArticleKey]) {
-		for articleKey in articleKeys {
-			pendingSyncedStars[articleKey] = nil
-			if let storyID = state.storyID(starredFor: articleKey) {
-				unsave(storyID: storyID, keepingStarOf: articleKey)
-			}
-		}
-	}
-
-	/// Stars from another device save the stories their articles are in. The
-	/// star counts as made for the save, so unsaving here unstars it.
-	func starsArrived(_ articleKeys: [ArticleKey]) {
-		let now = Date()
-		for articleKey in articleKeys {
-			pendingSyncedStars[articleKey] = now
-		}
-		guard savePendingSyncedStars(now: now) else {
-			return
-		}
-		didChange(savedStoryIDsChanged: true)
-	}
-
-	/// Saves the stories of the waiting synced stars whose articles are now in
-	/// a story with two or more sources, and forgets stars that waited too long.
-	/// Returns true when anything was saved.
-	func savePendingSyncedStars(now: Date) -> Bool {
-		guard !pendingSyncedStars.isEmpty else {
+		let syncRecordsBefore = state.syncRecords
+		guard body(&state) else {
 			return false
 		}
-		let coordinator = StoryCoordinator.shared
-		var changed = false
-		for (articleKey, arrivalDate) in pendingSyncedStars {
-			if let story = coordinator.storyContaining(articleKey), story.sourceCount > 1 {
-				pendingSyncedStars[articleKey] = nil
-				if state.save(story, starredArticleKeys: [articleKey], articleKeysStarredForSave: [articleKey], now: now) {
-					changed = true
-				}
-			} else if now.timeIntervalSince(arrivalDate) > Self.pendingSyncedStarLifetime {
-				pendingSyncedStars[articleKey] = nil
-			}
+		didChange(savedStoryIDsChanged: state.savedStoryIDs != savedStoryIDsBefore)
+		if pushes && state.syncRecords != syncRecordsBefore {
+			cloudStore?.push(state.pushableSyncRecords)
 		}
-		return changed
+		return true
+	}
+
+	/// How saves find this device's stories: by ID, by article, and synced
+	/// saves by the feed URLs and article IDs they name. Made before a
+	/// change, never inside one: it reads the state.
+	func makeLookup(hasSyncRecords: Bool? = nil) -> SavedStoryLookup {
+		let coordinator = StoryCoordinator.shared
+		let index = savedStoryIndex(isNeeded: hasSyncRecords ?? !state.syncRecords.isEmpty)
+		return SavedStoryLookup(storyWithID: { coordinator.story(withID: $0) }, storyContaining: { coordinator.storyContaining($0) }, storyIDsMatching: { index.storyIDs(matching: $0) })
+	}
+
+	/// Built once per change of the stories, and only while there are synced records.
+	func savedStoryIndex(isNeeded: Bool) -> SavedStoryIndex {
+		guard isNeeded else {
+			return .empty
+		}
+		let coordinator = StoryCoordinator.shared
+		let snapshotVersion = coordinator.snapshotVersion
+		if let cachedIndex, cachedIndex.snapshotVersion == snapshotVersion {
+			return cachedIndex.index
+		}
+		let index = SavedStoryIndex(stories: coordinator.snapshot.stories)
+		cachedIndex = (snapshotVersion: snapshotVersion, index: index)
+		return index
 	}
 
 	/// Reading a saved story's lead article means its sources have been seen.
@@ -278,7 +270,7 @@ private extension SavedStories {
 		}
 		let coordinator = StoryCoordinator.shared
 		let activeAccountIDs = StoryFeedKind.activeAccountIDs
-		var changed = false
+		var stories = [Story]()
 		for articleKey in articleKeys {
 			guard let story = coordinator.storyContaining(articleKey), state.isSaved(storyID: story.id) else {
 				continue
@@ -286,32 +278,18 @@ private extension SavedStories {
 			guard StoryFeedKind.leadMember(of: story, activeAccountIDs: activeAccountIDs)?.id == articleKey else {
 				continue
 			}
-			if state.markSeen(story) {
-				changed = true
-			}
+			stories.append(story)
 		}
-		if changed {
-			didChange(savedStoryIDsChanged: false)
-		}
-	}
-
-	func isStarred(_ articleKey: ArticleKey) -> Bool {
-		guard let account = AccountManager.shared.existingAccount(accountID: articleKey.accountID) else {
-			return false
-		}
-		return account.fetchArticles(.articleIDs([articleKey.articleID])).first?.status.starred ?? false
-	}
-
-	/// Stars or unstars through the accounts, so the change syncs.
-	func setStarred(_ starred: Bool, articleKeys: Set<ArticleKey>) {
-		guard !articleKeys.isEmpty else {
+		guard !stories.isEmpty else {
 			return
 		}
-		var articleIDsByAccountID = [String: Set<String>]()
-		for articleKey in articleKeys {
-			articleIDsByAccountID[articleKey.accountID, default: []].insert(articleKey.articleID)
+		change { state in
+			var changed = false
+			for story in stories where state.markSeen(story) {
+				changed = true
+			}
+			return changed
 		}
-		markArticleIDs(articleIDsByAccountID, statusKey: .starred, flag: starred)
 	}
 
 	/// Display names of the reader's feeds by source ID (the feed's URL).
@@ -326,6 +304,60 @@ private extension SavedStories {
 			}
 		}
 		return namesBySourceID
+	}
+
+	// MARK: - iCloud
+
+	/// Saves sync only while the app has an iCloud account. Without one, the
+	/// key-value store is neither read nor written, and nothing listens to it.
+	var shouldSync: Bool {
+		!Platform.isRunningUnitTests && AccountManager.shared.hasiCloudAccount
+	}
+
+	/// Starts or stops sync to match `shouldSync`. Starting merges what
+	/// iCloud has, sends what it lacks (saves made before are sent now), and
+	/// listens for changes made on other devices. Stopping keeps everything
+	/// on this device.
+	func updateCloudSync() {
+		if shouldSync {
+			guard cloudStore == nil else {
+				return
+			}
+			let cloudStore = SavedStoriesCloudStore()
+			self.cloudStore = cloudStore
+			Self.logger.info("SavedStories: saved story sync started")
+			CloudKeyValueStore.shared.addObserver(self)
+			cloudStore.synchronize()
+			mergeFromCloud()
+		} else {
+			guard cloudStore != nil else {
+				return
+			}
+			CloudKeyValueStore.shared.removeObserver(self)
+			cloudStore = nil
+			Self.logger.info("SavedStories: saved story sync stopped")
+			// While stopped, the reader may sign in to another Apple Account;
+			// what this device got from the last one is not sent to the next.
+			state.accountDidChange(now: Date())
+			Self.file.save(state)
+		}
+	}
+
+	/// Merges the store's records into this device's, applies them to the
+	/// stories, saves and shows any change, then writes to the store what it lacks.
+	func mergeFromCloud() {
+		guard let cloudStore else {
+			return
+		}
+		let remote = cloudStore.remoteRecords()
+		let now = Date()
+		let lookup = makeLookup(hasSyncRecords: !state.syncRecords.isEmpty || !remote.isEmpty)
+		change(pushes: false) { state in
+			let merged = state.mergeSyncRecords(remote, now: now)
+			let updated = state.update(lookup: lookup, now: now)
+			return merged || updated
+		}
+		cloudStore.push(state.pushableSyncRecords)
 	}
 
 	func didChange(savedStoryIDsChanged: Bool) {

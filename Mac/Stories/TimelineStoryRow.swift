@@ -7,7 +7,7 @@
 //
 //  - The leading dot, where other lists show the unread dot, marks a story
 //    that is new since the reader's last visit. The star is never shown
-//    there: saving stars the row's article, and the bookmark says so.
+//    there: in these lists the row is a story, and the bookmark shows its save.
 //  - A saved story has a small filled bookmark at the row's trailing bottom
 //    corner, in the row's bottom padding, where nothing else is drawn in
 //    any of the row's layouts.

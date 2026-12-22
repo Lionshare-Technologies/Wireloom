@@ -1908,15 +1908,23 @@ extension MainTimelineViewController {
 			let announcement = isSaved ? StoryReadingStrings.removedFromSavedAnnouncement : StoryReadingStrings.savedAnnouncement
 			UIAccessibility.post(notification: .announcement, argument: announcement)
 
-			// Saving stars the story’s lead article, which is this row’s: its status change updates the row in place.
-			self?.swipedArticleID = article.articleID
 			self?.toggleStorySaved(article)
+			// The swiped row is updated in place, as for Star: a snapshot reload during the swipe animation is an error.
+			self?.reconfigureRowInPlace(article)
 			completion(true)
 		}
 		// As Star and Unstar: the symbol shows what the row will be.
 		action.image = UIImage(systemName: isSaved ? StoryReadingStrings.notSavedSymbolName : StoryReadingStrings.savedSymbolName)
 		action.backgroundColor = Assets.Colors.primaryAccent
 		return action
+	}
+
+	/// Shows the row’s new state at once, without a snapshot reload.
+	private func reconfigureRowInPlace(_ article: Article) {
+		guard let collectionView, let dataSource, let indexPath = dataSource.indexPath(for: article), let cell = collectionView.cellForItem(at: indexPath) as? MainTimelineCell else {
+			return
+		}
+		cell.cellData = configure(article: article)
 	}
 
 	/// The row menu’s Save Story, or Remove from Saved and the Notify Me of Updates toggle, in a Stories or

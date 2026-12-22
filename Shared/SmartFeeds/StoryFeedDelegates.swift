@@ -78,7 +78,7 @@ import StoryKit
 
 	/// The article that stands for a story: its most recent article in an
 	/// active account, so the date a row shows is the date it is sorted by.
-	/// Saving stars it, and the story is opened when it is read.
+	/// A save names it first, and the story is opened when it is read.
 	static func leadMember(of story: Story, activeAccountIDs: Set<String>) -> StoryMember? {
 		story.members.last(where: { activeAccountIDs.contains($0.accountID) })
 	}

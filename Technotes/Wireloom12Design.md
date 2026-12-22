@@ -71,3 +71,33 @@ The Mac gets everything above and the 1.1 features it lacked, in the Mac's own f
 - **Introduction**: gains the Follow Topics sheet.
 - **Article**: clicking a topic chip opens Settings on Topics with that topic selected.
 - **Dock badge**: unseen notifications.
+
+## 7. Topic notifications and the Notifications list (approved 22 December 2026)
+
+This section replaces what sections 2 and 4 say about Stories in Followed Topics and about seen notifications. Mock-ups: frames T1–T3, N1–N3, L1–L3.
+
+**Following and notifying are separate.** Following a topic puts it in the Followed Topics filter and nothing more. Each followed topic has a notification setting (`TopicNotificationLevel`): **None** (default for a newly followed topic, and for every topic already followed when this arrives), **Big Stories**, **All Stories**. The setting is per device and is not synced. Unfollowing a topic forgets its setting.
+
+- **All Stories:** a story with that topic reaches 3 of the reader's sources (the old followed-topics rule).
+- **Big Stories:** a story with that topic meets the Big Stories rule (at least half of the reader's active feeds, and at least 5).
+- **One story, one notification.** A story in several topics that notify goes to the topic that comes first by name. Order of kinds is unchanged: saved, followed topic, coverage gap, big story. The global Big Stories kind stays for big stories in no topic that notifies.
+- **Waiting time per topic.** The Stories in Followed Topics waiting time (default 2 hours, the same seven choices) applies to each topic by itself: the first story in a topic is sent at once; more in that topic within the time are combined into one notification when it ends. Titles: the topic's name for one story; "Economy · 3 New Stories" for several.
+- The Stories in Followed Topics switch still turns the whole kind off.
+
+**Where the setting is.**
+
+- **Topics screen:** each followed topic's row has a bell button (23 pt) before the follow control: `bell.slash` in the tertiary colour for None, `bell` in the accent colour for Big Stories, `bell.badge` … use `bell.and.waves.left.and.right` (accent) for All Stories. Tapping it opens a menu of the three settings with a checkmark on the current one. Topics that are not followed have no bell. VoiceOver: "Notifications for Economy", value the setting.
+- **A topic's page and the editor:** under Follow, a row "Notifications" with the setting as its value and the same menu, shown while the topic is followed. Footer for the current setting: None: "This topic is only in the Followed Topics filter."; Big Stories: "Notifies you when a story in this topic is covered by at least half of your sources."; All Stories: "Notifies you about every story in this topic that three of your sources are covering."
+- **Settings › Notifications:** the Stories in Followed Topics row's value is "N topics" (the number that notify), "None" when 0, "Off" when the kind is off. Its screen: the Notify Me switch; "At Most" with the waiting time and the footer "For each topic separately. The first story in a topic notifies at once; more in that topic within this time arrive together."; then "Followed topics": every followed topic by name with its setting as the value, each a menu of the three settings; footer "None: the topic is only in the Followed Topics filter. Big Stories: stories covered by at least half of your sources. All Stories: every story three of your sources are covering."; then Choose Topics (opens the Topics screen). With no followed topics, the list is replaced by "You follow no topics." and Choose Topics.
+- **Introduction, Follow Topics page:** unchanged; its footnote becomes "You can follow more, make your own, and choose which ones notify you, in Settings › Topics."
+- **Mac:** Settings › Topics: a bell pop-up button in each followed topic's row and a Notifications pop-up in the topic's detail. Settings › Notifications: the Stories in Followed Topics row keeps its checkbox and waiting-time pop-up and gains a "Topics…" button opening a sheet with every followed topic and a pop-up of the three settings.
+
+**The Notifications list.**
+
+- **Two states.** *Seen:* opening the list marks everything seen, which clears the bell's dot and the app badge (unchanged). *Read:* a row is unread (headline semibold, blue dot) until read, then quieter (regular weight, text at 62%).
+- **Read** when: the reader opens the story from the row; the story is opened anywhere (its lead article becomes read); for a combined notification, when the reader expands it here or every story in it has been opened; or the reader marks it read. Marking read also removes the delivered notification from the system's Notification Center. Opening a story from the system notification marks its record read.
+- **Delete:** swipe left (full swipe deletes); removes the record and the delivered system notification. **Swipe right:** Mark as Read / Mark as Unread.
+- **Menu** (`ellipsis`, before the gear): Mark All as Read; Delete All (asks first: "Delete All Notifications?" / "Delete All" / "Cancel").
+- **Rows** show the story's picture (52 pt, corner radius 9) trailing for a single-story notification whose story has one.
+- **Context menu:** Open; Mark as Read / Mark as Unread; Save Story (single story); Delete; and for a topic notification "Turn Off Notifications for <topic>" (sets that topic to None).
+- **Mac popover:** the same list; delete and mark read from the context menu and by swipe where the trackpad allows.

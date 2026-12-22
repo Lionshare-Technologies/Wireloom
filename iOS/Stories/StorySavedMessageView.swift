@@ -15,6 +15,7 @@
 //
 
 import UIKit
+// swiftlint:disable:next duplicate_imports
 import UIKit.UIGestureRecognizerSubclass
 import StoryKit
 

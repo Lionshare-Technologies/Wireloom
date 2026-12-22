@@ -38,7 +38,7 @@ import UIKit
 	private(set) var changeCount = 0
 
 	/// One visit's state, by list.
-	private struct Visit {
+	fileprivate struct Visit {
 		/// The marker when the visit started: rows newer than this are new for the whole visit.
 		var baseline: Date?
 		/// Fixed for the visit.
@@ -49,7 +49,7 @@ import UIKit
 	}
 
 	/// What is worked out from the inputs, by list. Recomputed when an input changes.
-	private struct ListState: Equatable {
+	fileprivate struct ListState: Equatable {
 		var hasNewStories = false
 		var newStoryIDs = Set<String>()
 		var boundaryStoryID: String?

@@ -13,6 +13,7 @@
 //
 
 import AppKit
+import RSCore
 
 extension NSToolbarItem.Identifier {
 	static let notifications = NSToolbarItem.Identifier("notifications") // Wireloom

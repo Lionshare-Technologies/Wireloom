@@ -210,7 +210,7 @@ private extension NotifyingFeedsSheetView {
 				if let icon = icon(for: row) {
 					Image(nsImage: icon)
 						.resizable()
-						.aspectRatio(contentMode: .fit)
+						.scaledToFit()
 						.frame(width: Self.iconSize, height: Self.iconSize)
 						.clipShape(RoundedRectangle(cornerRadius: 3.0))
 						.accessibilityHidden(true)

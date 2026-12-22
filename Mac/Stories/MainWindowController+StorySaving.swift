@@ -15,6 +15,7 @@
 //
 
 import AppKit
+import RSCore
 import StoryKit
 
 extension MainWindowController {

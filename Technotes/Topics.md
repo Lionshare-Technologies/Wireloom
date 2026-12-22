@@ -107,7 +107,7 @@ Removing a built-in topic from the catalog removes it from the app; it is no lon
 
 Follows and custom topics are synced between the reader's devices through iCloud key-value storage (`NSUbiquitousKeyValueStore`), only while Wireloom has an iCloud account (`AccountManager.shared.hasiCloudAccount`: **Use iCloud** in the introduction, or an iCloud account added in Settings). Without one, the store is neither read nor written and nothing listens to it: everything stays on the device. There is no switch of its own and nothing is shown: with iCloud signed out, or key-value storage unavailable, everything stays on the device and no error appears.
 
-The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`, `$(TeamIdentifierPrefix)$(ORGANIZATION_IDENTIFIER).$(APP_NAME)` in both the iOS and the Mac entitlements, so iPhone, iPad and Mac share it. Nothing else in the app uses key-value storage.
+The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`, `$(TeamIdentifierPrefix)$(ORGANIZATION_IDENTIFIER).$(APP_NAME)` in both the iOS and the Mac entitlements, so iPhone, iPad and Mac share it. Saved stories use it too, under `saved.` keys (`ReadingModel.md`, Sync); nothing else in the app does.
 
 ### Keys
 
@@ -118,7 +118,7 @@ The store is the one named by `com.apple.developer.ubiquity-kvstore-identifier`,
 
 All values are UTF-8 JSON as `Data`. One key per custom topic keeps each write small, and two devices editing different topics never write the same key. The follows are small (about 70 bytes a topic), so they share one key.
 
-Limits are 1 MB in all, 1 MB a value, 1,024 keys and 64-byte keys. A custom topic ID may be at most 50 bytes, so its key fits (`user.` and a UUID is 41). A custom topic with 100 keywords of about 14 characters is about 1.7 KB, so 400 of them, all followed, take about 700 KB and 401 keys (tested). Before writing, `TopicKeyValueFormat.plan` checks the limits (with a little kept back) and leaves out writes that would break them: the follows first, then custom topics newest first. If iCloud still reports the quota exceeded (`NSUbiquitousKeyValueStoreQuotaViolationChange`), nothing more is written until the next launch; everything stays on the device and is logged.
+Limits are 1 MB in all, 1 MB a value, 1,024 keys and 64-byte keys, shared with saved stories. Saved stories may take at most 300 KB and 500 keys (`SavedStoryKeyValueFormat.shareLimits`), so topics always have at least 700 KB and 524 keys; topics have no share of their own and may use whatever is free. Both planners count the whole store with `KeyValueStoreBudget` (StoryKit), each seeing the other's keys as used, so together they stay within the limits. A custom topic ID may be at most 50 bytes, so its key fits (`user.` and a UUID is 41). A custom topic with 100 keywords of about 14 characters is about 1.7 KB, so 400 of them, all followed, take about 700 KB and 401 keys (tested). Before writing, `TopicKeyValueFormat.plan` checks the limits (with a little kept back) and leaves out writes that would break them: the follows first, then custom topics newest first. If iCloud still reports the quota exceeded (`NSUbiquitousKeyValueStoreQuotaViolationChange`), nothing more is written until the next launch; everything stays on the device and is logged.
 
 ### Records
 
@@ -147,9 +147,9 @@ For each topic ID separately, the record with the later `modified` wins. On the 
 ### When
 
 - At launch, `TopicStore` init reads the file only. Sync starts in `TopicStore.start()` (once the story pipeline has started, after the accounts are loaded) if there is an iCloud account: `synchronize()`, merge the store into the file, save and show anything that changed, then write to the store what it lacks. The store is always written as the merge of what it has and what the device has, so a write never removes another device's record.
-- When the iCloud account is added (`UserDidAddAccount`), sync starts the same way at once, without a relaunch. When it is deleted (`UserDidDeleteAccount`), sync stops: the store observer is removed, and everything stays on the device.
+- When the iCloud account is added (`UserDidAddAccount`), sync starts the same way at once, without a relaunch. When it is deleted (`UserDidDeleteAccount`), sync stops: `TopicStore` stops listening, and everything stays on the device.
 - On every local change (follow, unfollow, add, edit, delete): save the file, then write the changed records.
-- On `NSUbiquitousKeyValueStore.didChangeExternallyNotification`, for every reason: merge again and write back what the store lacks. A merge that changes anything updates `customTopics` and `followedTopicIDs`, rematches stories when definitions changed, and posts `TopicsDidChange`, as a local edit does. The notification arrives on a background thread; `TopicStore` hops to the main actor.
+- On `NSUbiquitousKeyValueStore.didChangeExternallyNotification`, for every reason: merge again and write back what the store lacks. A server change that touched only saved-story keys is skipped (after noting that data arrived). The notification has one observer, `CloudKeyValueStore`, which tells `TopicStore` and `SavedStories` of each change once, while each syncs; it also coalesces their `synchronize()` calls. A merge that changes anything updates `customTopics` and `followedTopicIDs`, rematches stories when definitions changed, and posts `TopicsDidChange`, as a local edit does. The notification arrives on a background thread; `CloudKeyValueStore` hops to the main actor.
 
 ### Account change
 

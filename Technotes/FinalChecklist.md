@@ -129,7 +129,7 @@ On `wireloom-alpha`. Written without a compiler for the app; the design is in `W
 2. **The dot.** A new story lights the tab's (the sidebar row's) dot; being at the top of the list clears it; the three choices in Settings > Stories.
 3. **Rows.** No unread dot, opened stories dimmed, scrolling marks nothing, opening marks the story read. iOS: the "new since your last visit" line and the "N new stories" capsule. Mac: the leading dot on new stories.
 4. **Filter.** Hide Opened and Saved with the others, the Filtered by line (a bar on the Mac), the empty screens.
-5. **Save.** From the article's toolbar, a row's swipe (iOS) and context menu; the Story saved message (iOS); Notify Me of Updates; the bookmark and the Updated tag; Starred shows the saved story's article and unstarring it there unsaves.
+5. **Save.** From the article's toolbar, a row's swipe (iOS) and context menu; the Story saved message (iOS); Notify Me of Updates; the bookmark and the Updated tag; with iCloud turned on, a save reaches another device.
 6. **Notifications.** One per kind at once, the rest combined after the cooldown; quiet while the app is open; tapping one opens its story; the Morning Digest; a feed that always notifies.
 7. **The bell.** The list (a popover on the Mac), unseen dots, a combined row opening to its stories; the app icon's badge is the unseen count.
 8. **Settings > Notifications** on each platform, and with notifications turned off for Wireloom in the system.

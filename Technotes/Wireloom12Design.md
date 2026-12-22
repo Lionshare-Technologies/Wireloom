@@ -41,11 +41,11 @@ Local notifications only; there is no server. They are made when a refresh (in t
 
 ## 3. Saving stories
 
-- **Save.** In Stories and Coverage Gaps, Save (`bookmark`, filled when saved) replaces Star: in the article's toolbar when the article was opened from one of those lists, as a swipe action and in the row's context menu. Saving stars the story's lead article (so the save reaches the reader's other devices through their account) and records the story as saved on this device. A saved story never expires and keeps its articles and summary.
+- **Save.** In Stories and Coverage Gaps, Save (`bookmark`, filled when saved) replaces Star: in the article's toolbar when the article was opened from one of those lists, as a swipe action and in the row's context menu. Saving records the story as saved; it stars nothing, and a star never saves a story. A saved story never expires and keeps its articles and summary while the reader's accounts keep them.
 - **After saving** from the article, a message above the toolbar for 4 seconds: a filled bookmark, "Story saved", and a button Notify Me of Updates.
 - **Holding Save** (iOS), or its menu (Mac): Saved (checkmark), Notify Me of Updates (checkmark), then Star This Article, which stars only the article showing.
 - **Rows.** A saved story shows a small filled bookmark (accent) at the row's trailing bottom corner. In any list, a saved story that gained a source since the reader last opened it shows an Updated tag (11 pt bold uppercase, accent on accent at 14%) in its meta line.
-- **Elsewhere** Star is unchanged. The Starred list shows the lead article of each saved story like any starred article. Unstarring that article there unsaves the story.
+- **Elsewhere** Star is unchanged. The Starred list is unaffected by saves: it shows starred articles only.
 
 ## 4. Settings (iOS)
 
@@ -55,7 +55,7 @@ Local notifications only; there is no server. They are made when a refresh (in t
 
 ## 5. Sync
 
-Saved stories reach other devices as stars, through the reader's account. Markers, whether updates are on, the notification list and notification settings stay on each device.
+Saved stories sync through iCloud key-value storage while the app has an iCloud account, as followed and custom topics do; without one they stay on the device. Markers, whether updates are on, the notification list and notification settings stay on each device.
 
 ## 6. The Mac
 

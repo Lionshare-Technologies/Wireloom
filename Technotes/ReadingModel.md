@@ -2,7 +2,7 @@
 
 Wireloom 1.2 replaces unread counts in Stories and Coverage Gaps with *new* stories, marks a story read only when it is opened, and lets the reader save stories. The design is `Wireloom12Design.md`, sections 1, 3 and 5. This note is how it is built. Feeds is unchanged: unread counts, the unread dot, Mark All as Read and the Mark as Read setting all still apply there.
 
-Status, 21 December 2026: the engine is written; the screens (dot, dimmed rows, the line, the capsule, Save) are not. StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run.
+Status, 21 December 2026: the engine is written; the screens (dot, dimmed rows, the line, the capsule, Save) are not. Saved stories sync through iCloud key-value storage (Sync, below). StoryKit's part is unit tested on Linux. The app-side code was written without a compiler and has not been built or run.
 
 ## Where the code is
 
@@ -10,13 +10,15 @@ Status, 21 December 2026: the engine is written; the screens (dot, dimmed rows, 
 |---|---|
 | New stories, the line, the count, the dot's scopes (rules) | `Modules/StoryKit/Sources/StoryKit/StoryListNewness.swift` |
 | Saved stories (rules and the stored records) | `Modules/StoryKit/Sources/StoryKit/SavedStoriesState.swift` |
+| Saved stories' synced records, matching, the store's layout | `SavedStorySyncRecord.swift`, `SavedStoryKeyValueFormat.swift`, `KeyValueStoreBudget.swift` (StoryKit) |
 | The Saved filter option | `Modules/StoryKit/Sources/StoryKit/StoryListFilter.swift` |
 | `StoryListVisits` (main actor): entry times, markers, visits | `Shared/Stories/Reading/StoryListVisits.swift` |
 | `StoryCoordinator.isOpened(_:)`, `StoryOpenedState` | `Shared/Stories/Reading/StoryOpenedState.swift` |
-| `SavedStories` (main actor): saves and stars | `Shared/Stories/Reading/SavedStories.swift` |
+| `SavedStories` (main actor): saves and their sync | `Shared/Stories/Reading/SavedStories.swift`, `SavedStoriesCloudStore.swift` |
+| The one listener to iCloud key-value storage, shared with topics | `Shared/Stories/CloudKeyValueStore.swift` |
 | `StorySettings.storyDotScope`, the notifications, the dot hook, the JSON files | `Shared/Stories/Reading/StoryReadingSettings.swift` |
 | Saved stories kept whatever their age | `Modules/StoriesDatabase/Sources/StoriesDatabase/StoryProcessor.swift` (retained stories) |
-| Tests | `Modules/StoryKit/Tests/StoryKitTests/ReadingModelTests.swift`, `StoriesDatabaseTests/StoryProcessorTests.swift` |
+| Tests | `Modules/StoryKit/Tests/StoryKitTests/ReadingModelTests.swift`, `SavedStorySyncTests.swift`, `StoriesDatabaseTests/StoryProcessorTests.swift` |
 
 ## What "new" means
 
@@ -77,36 +79,27 @@ A story is **opened** when its lead article is read. The lead article is the one
 
 ## Saved stories
 
-`SavedStories.shared` (main actor, `@Observable`) keeps the saves in `SavedStories.json` in the data folder (`SavedStoriesState`, version 1). A save belongs to the story, by story ID, with:
+`SavedStories.shared` (main actor, `@Observable`) keeps the saves in `SavedStories.json` in the data folder (`SavedStoriesState`, version 2; a version 1 file from a 1.2 alpha is read, its star fields ignored). The file is the source of truth for the screens. It holds:
 
-- the articles whose star stands for it (`starredArticleKeys`), and those of them starred *for* the save (`articleKeysStarredForSave`);
-- Notify Me of Updates;
-- the sources seen when the reader last opened it (`seenSourceIDs`), and when each source was first seen in it on this device (`sourceFirstSeenAt`);
-- every article seen in it (`articleKeys`), so the save can find the story again.
+- per saved story, by story ID (`SavedStoryRecord`): the synced records it stands for (`saveIDs`); Notify Me of Updates; the sources seen when the reader last opened it (`seenSourceIDs`), and when each source was first seen in it on this device (`sourceFirstSeenAt`); every article seen in it (`articleKeys`), so the save can find the story again;
+- the synced records, by save ID (`syncRecords`, below), saves and tombstones, including those no story here stands for yet;
+- what sync remembers about the iCloud account (`accountChangeCutoff`, `hasSyncedWithAccount`), as for topics.
 
-### Stars
-
-Saves reach the reader's other devices as stars, through the account; nothing uses iCloud directly.
-
-- **Saving** stars the story's lead article (`markArticleIDs`, the normal account path, so it syncs). If that article was already starred it is recorded but not counted as starred for the save.
-- **Unsaving** unstars the articles starred for the save, and no others.
-- **A star arriving by sync** (`StatusesDidChange` with `isFromSyncService`) on an article of a story with two or more sources saves that story here; the star counts as made for the save, so unsaving here unstars it and the other device follows. A star whose article is in no such story yet (stars often sync before their articles arrive) waits for a week, in memory, and is matched whenever stories change.
-- **Unstarring** any of a save's starred articles, anywhere (here, in Starred, or on another device), unsaves the story and unstars its other starred-for-save articles.
-- Starring an article locally in Feeds saves nothing.
+A star is only a star. Saving stars nothing, unsaving unstars nothing, and no star, made here or arriving by sync, saves or unsaves a story. The Starred list is unaffected by saves.
 
 ### When the lead article changes
 
-The save stays with the story. Its star stays on the article that was starred; the new lead is not starred. The Starred list therefore shows the article that was the lead when the story was saved.
+The save stays with the story.
 
-### When stories merge
+### When stories merge or split
 
-On every change, a save whose story no longer exists moves to the story that now holds its articles; two saves that end on one story become one (the earlier save date, every star, Notify on if either had it, sources seen by both). A save whose articles are in no story is kept as it is, in case the story comes back.
+On every change of the stories, a save whose story no longer exists moves to the story that now holds its articles; two saves that end on one story become one (the earlier save date, every synced record, Notify on if either had it, sources seen by both). A save whose articles are in no story is kept as it is, in case the story comes back. The synced records are not rewritten: one save here keeps the same record whatever its story becomes. When a story splits, the part that keeps the save is the one with its story ID, or else the first of its articles found; the other part is saved too if it holds one of the record's anchors (see Matching).
 
 ### Kept whatever their age
 
 `StoryProcessor` takes the saved story IDs (`retainedStoryIDs`, at creation and whenever saves change through `StoryCoordinator.savedStoryIDsDidChange()`). Retained stories are never deleted for age, at launch or by `prune`: they stay archived with their members and summaries. An unsaved story past 30 days goes at the next prune.
 
-A story's members still leave it when their articles are deleted (an article dropped from its feed in a local account, a read article over 90 days old in a synced one). The starred article is kept by the account forever, so a saved story always keeps at least that.
+A story's members still leave it when their articles are deleted: an article dropped from its feed more than 30 days after it arrived in a local or iCloud account, a read article over 90 days old in a synced one. Saving no longer stars an article, so nothing keeps one of a saved story's articles: when all have gone, the story is deleted and drops out of the Saved list, though its save is kept in case the story comes back.
 
 ### Lists
 
@@ -117,6 +110,75 @@ A story's members still leave it when their articles are deleted (an article dro
 ### Updates
 
 `hasUpdate(_:)` is true when the story is saved and has a source not in `seenSourceIDs`. Opening the story (reading its lead article anywhere, or the screens calling `markUpdateSeen(_:)`) makes its sources seen. `newSourceNames(since:in:)` names the sources first seen after a date, in the order they arrived, for the notifications engine's wording.
+
+## Sync
+
+Saved stories reach the reader's other devices through iCloud key-value storage (`NSUbiquitousKeyValueStore`), the store topics use (`Topics.md`, Sync), on the same terms: only while Wireloom has an iCloud account (`AccountManager.shared.hasiCloudAccount`: **Use iCloud** in the introduction, or an iCloud account added in Settings). Without one the store is neither read nor written. Sync starts when the account is added (`UserDidAddAccount`) and stops when it is deleted (`UserDidDeleteAccount`), without a relaunch. Nothing is shown; with iCloud signed out or the store unavailable, everything stays on the device.
+
+Not synced: Notify Me of Updates (a story saved from another device has it off), the sources seen, the notification list and its settings.
+
+### What identifies a save
+
+Story IDs are made by each device's own grouping, so a save cannot be sent as a story ID. A save names its story's articles instead: its **anchors**, at most 3, taken when it is saved: the article the row shows (the lead), then the newest article of each other source, then the newest others. Each anchor is the feed's URL (a story member's `feedID`, `StoryCoordinator.sourceID(for:)`), the article ID, the title (at most 80 characters) and the date (whole seconds).
+
+Article IDs are the same on two devices when they get the feed the same way:
+
+- **On My iPhone / On My Mac, and iCloud**: the ID is worked out from the feed's URL and the item's unique ID (`Article.calculatedArticleID`, `ParsedItem.articleID`; iCloud articles carry the feed URL and unique ID, `CloudKitArticlesZoneDelegate`), so it is the same on every device subscribed to the same feed URL, whatever the account.
+- **A sync service** (Feedbin, Feedly, NewsBlur, Miniflux, Reader API): the ID is the service's entry ID (`syncServiceID`), the same on every device signed in to that service account, and different from the ID a local or iCloud account gives the same item.
+- Account IDs differ between devices and are never used.
+
+So anchors are matched by feed URL and article ID, and, only when none matches that way, by feed URL and title with dates at most 3 days apart (`SavedStoryIndex`; the title lowercased, accents and spacing folded, the first 60 characters, at least 16), for a device that gets the feed through another kind of account.
+
+The save ID is 32 hexadecimal digits worked out from the first anchor's feed URL and article ID, so saving the same story again, here or on a device with the same lead, uses the same record.
+
+### Keys and records
+
+| Key | Value |
+|---|---|
+| `saved.<save ID>` | JSON record of one save, e.g. `saved.3f2a9c…` (38 bytes) |
+
+```json
+"saved.3f2a9c…": { "version": 1, "modified": 1800000000.123, "savedAt": 1800000000,
+  "anchors": [ { "source": "https://example.com/feed", "article": "9b1c…", "title": "Storm floods the coast", "date": 1799990000 } ] }
+"saved.77d0e1…": { "version": 1, "modified": 1800000500.456, "deleted": true }
+```
+
+One key per save, so two devices saving different stories never write the same key, and a change writes one small value (about 250 to 900 bytes; at most about 2 KB, with feed URLs up to 400 bytes and article IDs up to 200; longer ones are not used as anchors). The records use the topic records' machinery (`TopicSyncRecord`, `TopicSyncJSON`, `TopicSyncState.nextModifiedTime` and its merge), reused rather than copied: the same guarantees, one implementation.
+
+- `modified` as for topics: now, in milliseconds, but always after the record it replaces.
+- Unsaving writes a tombstone for every live record of the story: those it stands for, and any other whose anchors are in it. Tombstones are kept for 90 days, then removed from the file and the store. A tombstone is not written to the store for a save the store never had.
+- Unknown fields are kept, also when the record is rewritten; a record with a higher `version` is kept, merged and synced, but saves nothing here. Malformed records and values are ignored.
+
+### Matching
+
+On every change of the stories (`StoriesDidChange`, through `StoryCoordinator`) and after every merge from iCloud, `SavedStoriesState.update(lookup:now:)`:
+
+- saves every story here that holds an anchor of a live record, with Notify Me of Updates off and its current sources seen (no Updated tag for what it already had). When the anchors are in two stories here (grouped apart), both are saved;
+- removes a save here when all its records have become tombstones;
+- leaves a live record whose anchors are in no story here (not fetched yet, already expired here, a feed this device does not have) as it is: **pending**. It is matched when its articles arrive, synced onward untouched, and never removed by a device that cannot match it. Pending saves are not listed;
+- gives a save from a 1.2 alpha file, which has no record, one when its story is found.
+
+Unsaving a story here that shares a record with another saved story here (its articles were split between two stories) keeps the other saved, under a new record of its own.
+
+A change that alters the saved set does what a local change does: saves the file, raises `revision`, posts `SavedStoriesDidChange` (lists refetch, rows redraw), and passes the saved story IDs to the processor (`StoryCoordinator.savedStoryIDsDidChange()`), so the retention exemption follows.
+
+### Merging
+
+For each save ID, the record with the later `modified` wins; on a tie a newer format, then a tombstone, then the content byte by byte (`TopicSyncRecord.wins(over:)`). Commutative, associative and idempotent (tested on random sets). An unsave wins over an older save; a save made after the unsave brings it back. Two devices saving the same story with different leads make two records; both save it, and unsaving it anywhere removes both.
+
+### Limits
+
+The store is shared with topics: 1 MB in all, 1,024 keys. Saved stories may take at most 300 KB and 500 keys of it, tombstones included (`SavedStoryKeyValueFormat.shareLimits`), so topics always have the rest; topics have no share of their own and take what is free. Both planners count the whole store through `KeyValueStoreBudget` (each sees the other's keys as used), so together they stay within the limits. Before writing, `SavedStoryKeyValueFormat.plan` writes the newest records first and leaves out what does not fit: the oldest saves then stay on this device only, and are logged. A rewrite that grows nothing is always written. Records another device put in the store are never removed (only tombstones past 90 days). If iCloud reports the quota exceeded, nothing more is written until the next launch.
+
+### When
+
+- At launch the file is read. Sync starts in `SavedStories.start()` (with the story pipeline, after the accounts are loaded) if there is an iCloud account: ask iCloud for changes, merge the store into the file, apply, then write to the store what it lacks. Saves made while signed out, or before the iCloud account was added, are sent then.
+- On every local save or unsave: save the file, then write the changed records.
+- **One listener.** `CloudKeyValueStore` is the only observer of `NSUbiquitousKeyValueStore.didChangeExternallyNotification`. Topics and saved stories register with it while they sync and are each told of every change once; a server change that touched only the other's keys is skipped after noting that data arrived. Asking iCloud for changes (`synchronize()`) is coalesced, so both starting together ask once.
+
+### Account change
+
+Exactly as for topics (`Topics.md`, Account change), with the state in `SavedStories.json`: when the iCloud account changes (`NSUbiquitousKeyValueStoreAccountChange`), or Wireloom's iCloud account is deleted, what is on the device stays and is still shown; if the device had received data from an account, records last changed before the change are not sent to the next account (`accountChangeCutoff`), only later changes; the new account's records are merged in.
 
 ## The Mac
 

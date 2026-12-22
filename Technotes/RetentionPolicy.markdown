@@ -70,3 +70,7 @@ But the more articles we keep, the larger the database gets. It’s already not 
 * Take up an inordinate amount of disk space
 
 So we need to have limits. The point of NetNewsWire is to keep up with what’s new: it’s *not* an archiving system. So we’ve defined “what’s new” expansively, but not so expansively that we don’t have a definition for “what’s old.”
+
+## Wireloom: protected articles
+
+An account can be given article IDs to keep (`Account.setProtectedArticleIDs`): the cleanups above leave them alone, whatever their age, read status or presence in the feed, and a deletion arriving from iCloud does not delete them locally. Articles of feeds no longer subscribed to are still deleted. Wireloom protects the articles of saved stories (`ReadingModel.md`, Kept whatever their age).

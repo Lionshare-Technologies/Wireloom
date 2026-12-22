@@ -41,7 +41,7 @@ Local notifications only; there is no server. They are made when a refresh (in t
 
 ## 3. Saving stories
 
-- **Save.** In Stories and Coverage Gaps, Save (`bookmark`, filled when saved) replaces Star: in the article's toolbar when the article was opened from one of those lists, as a swipe action and in the row's context menu. Saving records the story as saved; it stars nothing, and a star never saves a story. A saved story never expires and keeps its articles and summary while the reader's accounts keep them.
+- **Save.** In Stories and Coverage Gaps, Save (`bookmark`, filled when saved) replaces Star: in the article's toolbar when the article was opened from one of those lists, as a swipe action and in the row's context menu. Saving records the story as saved; it stars nothing, and a star never saves a story. A saved story never expires and keeps its articles and summary, unless the reader unsubscribes from their feeds; a story saved on another device has the articles this device has.
 - **After saving** from the article, a message above the toolbar for 4 seconds: a filled bookmark, "Story saved", and a button Notify Me of Updates.
 - **Holding Save** (iOS), or its menu (Mac): Saved (checkmark), Notify Me of Updates (checkmark), then Star This Article, which stars only the article showing.
 - **Rows.** A saved story shows a small filled bookmark (accent) at the row's trailing bottom corner. In any list, a saved story that gained a source since the reader last opened it shows an Updated tag (11 pt bold uppercase, accent on accent at 14%) in its meta line.

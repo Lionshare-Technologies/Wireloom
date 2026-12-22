@@ -99,7 +99,27 @@ On every change of the stories, a save whose story no longer exists moves to the
 
 `StoryProcessor` takes the saved story IDs (`retainedStoryIDs`, at creation and whenever saves change through `StoryCoordinator.savedStoryIDsDidChange()`). Retained stories are never deleted for age, at launch or by `prune`: they stay archived with their members and summaries. An unsaved story past 30 days goes at the next prune.
 
-A story's members still leave it when their articles are deleted: an article dropped from its feed more than 30 days after it arrived in a local or iCloud account, a read article over 90 days old in a synced one. Saving no longer stars an article, so nothing keeps one of a saved story's articles: when all have gone, the story is deleted and drops out of the Saved list, though its save is kept in case the story comes back.
+A saved story keeps its articles too. The accounts' article cleanup leaves the articles of saved stories alone (protected articles, below), so their members never leave them for age.
+
+**Protected articles.** `Account.setProtectedArticleIDs(_:)` (and `ArticlesDatabase.setProtectedArticleIDs(_:)` under it) gives an account the article IDs its cleanup must keep; the modules know nothing of stories. `SavedStories` passes every saved story's articles on this device (`SavedStoriesState.protectedArticleIDsByAccountID`: every article ever seen in it, by account) whenever that changes: a save, an unsave (which releases them to normal cleanup), or a saved story gaining articles. The deletions this stops:
+
+| Account | Deletion | Where |
+|---|---|---|
+| On My Mac / On My iPhone, iCloud | At each feed update, an unstarred article no longer in the feed, arrived over 30 days ago | `ArticlesTable.update(_:_:_:now:_:)`, `deleteOlder` |
+| iCloud | An article whose status record another device deleted from iCloud (its own feed cleanup above, or the CloudKit stats window's stale-record cleanup) | `CloudKitArticlesZoneDelegate` → `Account.delete(articleIDs:)` |
+| Sync services | At launch, an unstarred read article arrived over 90 days ago | `ArticlesTable.deleteOldArticles(now:)` |
+
+Because a protected article is not deleted here, no deletion of it is sent to iCloud either. With some articles protected, the launch cleanup of a sync service fetches the candidates, leaves out the protected ones and deletes the rest in batches of 500; with none it runs the same single statement as before. Nothing else changes for articles that are not protected.
+
+**Ordering at launch.** Each account's cleanup at launch runs on the main queue just after the account is made. So the app delegates call `SavedStories.protectArticlesFromCleanup()` before `AccountManager.shared` is started. That sets `Account.protectedArticleIDsProvider`, which reads `SavedStories.json` (no stories needed). Each account asks it when it is made and again just before its launch cleanup, and an account added later asks it too.
+
+What can still take a saved story's articles:
+
+- **Unsubscribing** from a feed: its articles are deleted with it, protected or not (`deleteArticlesNotInSubscribedToFeedIDs`), and the story loses those members. A saved story whose articles are all gone is deleted and drops out of the Saved list; its save is kept in case the story comes back.
+- **Another device**: protection is per device. A story saved from another device keeps only the articles this device has; a device that never had them (not fetched, already expired, a feed it does not have) shows nothing until they arrive. In an iCloud account, CloudKit keeps article content only for starred articles (`CloudKitArticlesZone`: only starred content records are kept), so a saved story's articles exist only in the local databases of the devices that have them, which is enough.
+- A sync service that reports an article deleted removes its status here (`deleteStatuses`), not the article.
+
+On iCloud, another device's deletion is skipped here, so the article stays on this device while it is gone from iCloud; nothing is sent back for it.
 
 ### Lists
 

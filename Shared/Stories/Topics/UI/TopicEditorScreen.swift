@@ -5,8 +5,9 @@
 //  The editor for one of the reader's topics, and for a new one
 //  (Technotes/Wireloom11Design.md, section 5). A sheet with Cancel and Save:
 //  the name, the keywords, how many of them an article must mention with a
-//  live count of matching stories, and, for an existing topic, Follow and
-//  Delete Topic. Nothing is saved until Save.
+//  live count of matching stories, and, for an existing topic, Follow, its
+//  notification setting while followed (Technotes/Wireloom12Design.md,
+//  section 7) and Delete Topic. Nothing is saved until Save.
 //
 
 #if os(iOS)
@@ -29,6 +30,7 @@ struct TopicEditorScreen: View {
 	@State private var pendingKeyword = ""
 	@State private var minimumMatches: Int
 	@State private var isFollowed: Bool
+	@State private var notificationLevel: TopicNotificationLevel
 	@State private var hasEditedName = false
 	@State private var hasEditedKeywords = false
 	@State private var matchCount: Int?
@@ -48,6 +50,8 @@ struct TopicEditorScreen: View {
 		var keywords: [String]
 		var minimumMatches: Int
 		var isFollowed: Bool
+		/// The topic's notification setting. None while the draft is not followed.
+		var notificationLevel: TopicNotificationLevel
 	}
 
 	/// What the count of matching stories depends on.
@@ -66,22 +70,24 @@ struct TopicEditorScreen: View {
 		case .new:
 			existingTopic = nil
 			isDuplicate = false
-			draft = Draft(name: "", keywords: [], minimumMatches: 1, isFollowed: true)
+			draft = Draft(name: "", keywords: [], minimumMatches: 1, isFollowed: true, notificationLevel: .none)
 		case .edit(let topic):
 			existingTopic = topic
 			isDuplicate = false
-			draft = Draft(name: topic.name, keywords: topic.keywords, minimumMatches: min(topic.effectiveMinimumMatches, Self.maximumMinimumMatches), isFollowed: TopicStore.shared.isFollowed(topic))
+			let isTopicFollowed = TopicStore.shared.isFollowed(topic)
+			draft = Draft(name: topic.name, keywords: topic.keywords, minimumMatches: min(topic.effectiveMinimumMatches, Self.maximumMinimumMatches), isFollowed: isTopicFollowed, notificationLevel: isTopicFollowed ? StoryNotificationCenter.shared.notificationLevel(forTopicID: topic.id) : .none)
 		case .duplicate(let topic):
 			existingTopic = nil
 			isDuplicate = true
 			let copiedKeywords = Array(topic.keywords.prefix(TopicStore.maximumKeywordsPerTopic))
-			draft = Draft(name: TopicStrings.copyName(topic.name), keywords: copiedKeywords, minimumMatches: min(topic.effectiveMinimumMatches, Self.maximumMinimumMatches), isFollowed: true)
+			draft = Draft(name: TopicStrings.copyName(topic.name), keywords: copiedKeywords, minimumMatches: min(topic.effectiveMinimumMatches, Self.maximumMinimumMatches), isFollowed: true, notificationLevel: .none)
 		}
 		originalDraft = draft
 		_name = State(initialValue: draft.name)
 		_keywords = State(initialValue: draft.keywords)
 		_minimumMatches = State(initialValue: draft.minimumMatches)
 		_isFollowed = State(initialValue: draft.isFollowed)
+		_notificationLevel = State(initialValue: draft.notificationLevel)
 	}
 
 	var body: some View {
@@ -93,6 +99,13 @@ struct TopicEditorScreen: View {
 				if existingTopic != nil {
 					Section {
 						Toggle(TopicStrings.follow, isOn: $isFollowed)
+						if isFollowed {
+							TopicNotificationLevelPicker(title: TopicStrings.notifications, selection: $notificationLevel)
+						}
+					} footer: {
+						if isFollowed {
+							Text(TopicStrings.notificationLevelFooter(notificationLevel))
+						}
 					}
 					Section {
 						Button(TopicStrings.deleteTopic, role: .destructive) {
@@ -303,7 +316,7 @@ private extension TopicEditorScreen {
 		let keywords = draftKeywords
 		// With no keywords left the choice cannot be shown; it is not a change by itself.
 		let draftMinimum = keywords.isEmpty ? min(minimumMatches, Self.maximumMinimumMatches) : effectiveMinimumMatches
-		return Draft(name: name.trimmingCharacters(in: .whitespacesAndNewlines), keywords: keywords, minimumMatches: draftMinimum, isFollowed: isFollowed)
+		return Draft(name: name.trimmingCharacters(in: .whitespacesAndNewlines), keywords: keywords, minimumMatches: draftMinimum, isFollowed: isFollowed, notificationLevel: isFollowed ? notificationLevel : .none)
 	}
 
 	var isChanged: Bool {
@@ -377,6 +390,10 @@ private extension TopicEditorScreen {
 				let updatedTopic = StoryKit.Topic(id: existingTopic.id, name: draft.name, keywords: draft.keywords, minimumMatches: draft.minimumMatches, isBuiltIn: false)
 				try store.updateCustomTopic(updatedTopic)
 				store.setFollowed(draft.isFollowed, for: updatedTopic)
+				// Unfollowing forgets the setting; a followed topic gets the draft's.
+				if draft.isFollowed && (draft.notificationLevel != originalDraft.notificationLevel || !originalDraft.isFollowed) {
+					TopicNotificationLevelChoice.set(draft.notificationLevel, forTopicID: updatedTopic.id)
+				}
 			} else {
 				// A new topic is followed when saved.
 				try store.addCustomTopic(name: draft.name, keywords: draft.keywords, minimumMatches: draft.minimumMatches)

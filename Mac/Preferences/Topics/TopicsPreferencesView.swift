@@ -168,7 +168,8 @@ private struct TopicsPreferencesListColumn: View {
 // MARK: - Row
 
 /// A topic in the list: its follow checkbox, which toggles at once, its name,
-/// and the number of current stories that have it, when there are any.
+/// the bell with its notification setting while it is followed, and the
+/// number of current stories that have it, when there are any.
 private struct TopicsPreferencesRow: View {
 
 	let row: TopicsPreferencesModel.Row
@@ -185,6 +186,9 @@ private struct TopicsPreferencesRow: View {
 				.lineLimit(1)
 				.truncationMode(.tail)
 			Spacer(minLength: 4.0)
+			if let topic = row.topic, TopicStore.shared.isFollowed(topic) {
+				TopicNotificationBellMenu(topic: topic)
+			}
 			if storyCount > 0 {
 				Text(verbatim: String.localizedStringWithFormat("%lld", storyCount))
 					.monospacedDigit()

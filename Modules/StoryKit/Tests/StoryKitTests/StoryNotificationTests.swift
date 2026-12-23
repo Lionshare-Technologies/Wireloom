@@ -26,10 +26,15 @@ private func strongGap(_ side: LeanSide = .right, covering: Int = 0, active: Int
 	StoryNotificationGap(side: side, coveringSourceCount: covering, activeSourceCount: active, strength: .strong, isClosed: false)
 }
 
-private func context(_ candidates: [StoryNotificationCandidate], hours: Double, settings: StoryNotificationSettings = StoryNotificationSettings(), activeSources: Int = 20, unlocked: Bool = true, quiet: Bool = false, available: Bool = true, baseline: Set<StoryNotificationKind> = []) -> StoryNotificationContext {
+/// The settings most tests use: the defaults, with Economy, Health and Elections notifying about all their stories.
+private func notifying(_ levels: [String: TopicNotificationLevel] = ["Economy": .allStories, "Health": .allStories, "Elections": .allStories]) -> StoryNotificationSettings {
+	StoryNotificationSettings(topicLevels: levels)
+}
+
+private func context(_ candidates: [StoryNotificationCandidate], hours: Double, settings: StoryNotificationSettings = notifying(), activeSources: Int = 20, unlocked: Bool = true, quiet: Bool = false, available: Bool = true, baseline: Set<StoryNotificationKind> = [], baselineTopics: Set<String> = []) -> StoryNotificationContext {
 	var calendar = Calendar(identifier: .gregorian)
 	calendar.timeZone = TimeZone(identifier: "UTC") ?? calendar.timeZone
-	return StoryNotificationContext(now: at(hours: hours), candidates: candidates, settings: settings, recentlyActiveSourceCount: activeSources, isCoverageGapsUnlocked: unlocked, storiesAreAvailable: available, isQuiet: quiet, baselineKinds: baseline, calendar: calendar)
+	return StoryNotificationContext(now: at(hours: hours), candidates: candidates, settings: settings, recentlyActiveSourceCount: activeSources, isCoverageGapsUnlocked: unlocked, storiesAreAvailable: available, isQuiet: quiet, baselineKinds: baseline, baselineTopicIDs: baselineTopics, calendar: calendar)
 }
 
 private final class IDMaker {
@@ -54,9 +59,23 @@ private func evaluate(_ state: inout StoryNotificationState, _ context: StoryNot
 @Suite struct StoryNotificationQualificationTests {
 
 	@Test func followedTopicNeedsThreeSources() {
-		#expect(!StoryNotificationEngine.qualifiesForFollowedTopics(candidate("a", sourceCount: 2, followed: ["Economy"])))
-		#expect(StoryNotificationEngine.qualifiesForFollowedTopics(candidate("a", sourceCount: 3, followed: ["Economy"])))
-		#expect(!StoryNotificationEngine.qualifiesForFollowedTopics(candidate("a", sourceCount: 8, topics: ["Economy"])))
+		let settings = notifying()
+		#expect(!StoryNotificationEngine.qualifiesForFollowedTopics(candidate("a", sourceCount: 2, followed: ["Economy"]), settings: settings, recentlyActiveSourceCount: 20))
+		#expect(StoryNotificationEngine.qualifiesForFollowedTopics(candidate("a", sourceCount: 3, followed: ["Economy"]), settings: settings, recentlyActiveSourceCount: 20))
+		#expect(!StoryNotificationEngine.qualifiesForFollowedTopics(candidate("a", sourceCount: 8, topics: ["Economy"]), settings: settings, recentlyActiveSourceCount: 20))
+	}
+
+	@Test func topicLevels() {
+		let settings = notifying(["Economy": .bigStories, "Health": .allStories, "Arts": TopicNotificationLevel.none])
+		// None: never; also a followed topic with no level at all.
+		#expect(StoryNotificationEngine.qualifyingTopics(candidate("a", sourceCount: 12, followed: ["Arts", "Sport"]), settings: settings, recentlyActiveSourceCount: 20).isEmpty)
+		// Big Stories: at least 5 sources and half of the active feeds.
+		#expect(StoryNotificationEngine.qualifyingTopics(candidate("a", sourceCount: 4, followed: ["Economy"]), settings: settings, recentlyActiveSourceCount: 4).isEmpty)
+		#expect(StoryNotificationEngine.qualifyingTopics(candidate("a", sourceCount: 9, followed: ["Economy"]), settings: settings, recentlyActiveSourceCount: 20).isEmpty)
+		#expect(StoryNotificationEngine.qualifyingTopics(candidate("a", sourceCount: 10, followed: ["Economy"]), settings: settings, recentlyActiveSourceCount: 20).map(\.id) == ["Economy"])
+		// All Stories: 3 sources. In the candidate's order.
+		#expect(StoryNotificationEngine.qualifyingTopics(candidate("a", sourceCount: 3, followed: ["Economy", "Health"]), settings: settings, recentlyActiveSourceCount: 20).map(\.id) == ["Health"])
+		#expect(StoryNotificationEngine.qualifyingTopics(candidate("a", sourceCount: 10, followed: ["Economy", "Health"]), settings: settings, recentlyActiveSourceCount: 20).map(\.id) == ["Economy", "Health"])
 	}
 
 	@Test func bigStoryNeedsFiveSourcesAndHalfOfActiveFeeds() {
@@ -100,7 +119,7 @@ private func evaluate(_ state: inout StoryNotificationState, _ context: StoryNot
 		let outcome = evaluate(&state, context([story], hours: 0, quiet: true))
 		#expect(outcome.immediate.isEmpty)
 		#expect(!state.isSeeded)
-		#expect(state.observed[StoryNotificationKind.followedTopics.rawValue]?["a"] != nil)
+		#expect(state.observed[StoryNotificationState.observedKey(forTopicID: "Economy")]?["a"] != nil)
 	}
 
 	@Test func storiesNotAvailableChangesNoStoryBookkeeping() {
@@ -186,62 +205,211 @@ private func evaluate(_ state: inout StoryNotificationState, _ context: StoryNot
 
 	@Test func storiesQualifyingTogetherAreOneNotification() {
 		var state = seeded()
-		let stories = [candidate("a", sourceCount: 3, followed: ["Economy"]), candidate("b", sourceCount: 4, followed: ["Health"])]
+		let stories = [candidate("a", sourceCount: 3, followed: ["Economy"]), candidate("b", sourceCount: 4, followed: ["Economy"])]
 		let outcome = evaluate(&state, context(stories, hours: 0))
 		#expect(outcome.immediate.count == 1)
 		#expect(outcome.immediate.first?.storyIDs == ["b", "a"])
 		#expect(outcome.immediate.first?.isCombined == true)
+		#expect(outcome.immediate.first?.topic?.id == "Economy")
+	}
+}
+
+@Suite struct StoryNotificationTopicTests {
+
+	@Test func noLevelNoTopicNotification() {
+		var state = seeded()
+		let story = candidate("a", sourceCount: 4, followed: ["Economy"])
+		#expect(evaluate(&state, context([story], hours: 0, settings: StoryNotificationSettings())).immediate.isEmpty)
+		// A big story in a topic that does not notify is a Big Story.
+		let big = candidate("b", sourceCount: 12, followed: ["Economy"])
+		#expect(evaluate(&state, context([story, big], hours: 1, settings: StoryNotificationSettings())).immediate.map(\.kind) == [.bigStory])
+	}
+
+	@Test func bigStoriesLevelNotifiesUnderTheTopic() {
+		var state = seeded()
+		let settings = notifying(["Economy": .bigStories])
+		let small = candidate("a", sourceCount: 4, followed: ["Economy"])
+		#expect(evaluate(&state, context([small], hours: 0, settings: settings)).immediate.isEmpty)
+		let big = candidate("a", sourceCount: 12, followed: ["Economy"])
+		let outcome = evaluate(&state, context([big], hours: 1, settings: settings))
+		#expect(outcome.immediate.map(\.kind) == [.followedTopics])
+		#expect(outcome.immediate.first?.topic == StoryNotificationTopic(id: "Economy", name: "Economy"))
+		#expect(outcome.immediate.first?.wording == StoryNotificationWording(title: .followedTopic("Economy"), headline: .headline("Headline a"), detail: .sourcesCovering(12)))
+	}
+
+	@Test func storyInSeveralTopicsGoesToTheFirstThatQualifies() {
+		var state = seeded()
+		// The store's order: by name, ignoring case.
+		let topics = [StoryNotificationTopic(id: "t-arts", name: "Arts"), StoryNotificationTopic(id: "t-econ", name: "economy"), StoryNotificationTopic(id: "t-health", name: "Health")]
+		let byID = notifying(["t-arts": .bigStories, "t-econ": .allStories, "t-health": .allStories])
+		let story = StoryNotificationCandidate(storyID: "a", headline: "A", sourceIDs: sources(4), startDate: start, followedTopicNames: topics.map(\.name), followedTopics: topics)
+		let outcome = evaluate(&state, context([story], hours: 0, settings: byID))
+		// Arts notifies only about big stories, so Economy has it; Health does not notify about it too.
+		#expect(outcome.immediate.map { $0.topic?.id } == ["t-econ"])
+		#expect(state.observed[StoryNotificationState.observedKey(forTopicID: "t-health")]?["a"] != nil)
+		#expect(evaluate(&state, context([story], hours: 5, settings: byID)).immediate.isEmpty)
+	}
+
+	@Test func changingALevelIsABaselineForThatTopicOnly() {
+		var state = seeded()
+		let stories = [candidate("a", sourceCount: 4, followed: ["Economy"]), candidate("b", sourceCount: 4, followed: ["Health"])]
+		var settings = notifying(["Health": .allStories])
+		_ = evaluate(&state, context([stories[0]], hours: 0, settings: settings))
+		// Economy turned to All Stories while b newly qualifies in Health: a is not news, b is.
+		settings.topicLevels["Economy"] = .allStories
+		let outcome = evaluate(&state, context(stories, hours: 1, settings: settings, baselineTopics: ["Economy"]))
+		#expect(outcome.immediate.map(\.storyIDs) == [["b"]])
+		#expect(evaluate(&state, context(stories, hours: 2, settings: settings)).immediate.isEmpty)
+		// A new story in Economy afterwards notifies.
+		let later = candidate("c", sourceCount: 3, followed: ["Economy"])
+		#expect(evaluate(&state, context(stories + [later], hours: 3, settings: settings)).immediate.map(\.storyIDs) == [["c"]])
+	}
+
+	@Test func raisingALevelDoesNotNotifyAboutStoriesAlreadyThere() {
+		var state = seeded()
+		var settings = notifying(["Economy": .bigStories])
+		let story = candidate("a", sourceCount: 4, followed: ["Economy"])
+		_ = evaluate(&state, context([story], hours: 0, settings: settings))
+		settings.topicLevels["Economy"] = .allStories
+		#expect(evaluate(&state, context([story], hours: 1, settings: settings, baselineTopics: ["Economy"])).immediate.isEmpty)
+		#expect(evaluate(&state, context([story], hours: 2, settings: settings)).immediate.isEmpty)
+	}
+
+	@Test func cooldownIsPerTopic() {
+		var state = seeded()
+		let ids = IDMaker()
+		var stories = [candidate("a", followed: ["Economy"])]
+		#expect(evaluate(&state, context(stories, hours: 0), ids: ids).immediate.count == 1)
+		// Another topic is not held by Economy's cooldown.
+		stories.append(candidate("b", followed: ["Health"]))
+		#expect(evaluate(&state, context(stories, hours: 0.5), ids: ids).immediate.map(\.storyIDs) == [["b"]])
+		// Each topic has its own pending notification.
+		stories.append(candidate("c", followed: ["Economy"]))
+		stories.append(candidate("d", followed: ["Health"]))
+		let outcome = evaluate(&state, context(stories, hours: 1), ids: ids)
+		#expect(outcome.immediate.isEmpty)
+		#expect(outcome.pending.map { $0.topic?.id } == ["Economy", "Health"])
+		#expect(outcome.pending.map(\.date) == [at(hours: 2), at(hours: 2.5)])
+		#expect(Set(outcome.pending.map(\.id)).count == 2)
+	}
+
+	@Test func combinedTopicWording() {
+		var state = seeded()
+		var stories = [candidate("a", followed: ["Economy"])]
+		_ = evaluate(&state, context(stories, hours: 0))
+		stories.append(candidate("b", sourceCount: 5, followed: ["Economy"]))
+		stories.append(candidate("c", sourceCount: 4, followed: ["Economy"]))
+		let outcome = evaluate(&state, context(stories, hours: 1))
+		#expect(outcome.pending.first?.wording == StoryNotificationWording(title: .topicCombined("Economy", storyCount: 2), headline: .headline("Headline b"), detail: .moreStories(1)))
+	}
+
+	@Test func turningATopicToNoneDropsItsPendingNotification() {
+		var state = seeded()
+		var settings = notifying()
+		var stories = [candidate("a", followed: ["Economy"]), candidate("x", followed: ["Health"])]
+		_ = evaluate(&state, context(stories, hours: 0, settings: settings))
+		stories.append(candidate("b", followed: ["Economy"]))
+		stories.append(candidate("y", followed: ["Health"]))
+		#expect(evaluate(&state, context(stories, hours: 0.5, settings: settings)).pending.count == 2)
+		settings.topicLevels["Economy"] = TopicNotificationLevel.none
+		let outcome = evaluate(&state, context(stories, hours: 0.6, settings: settings))
+		#expect(outcome.pending.map { $0.topic?.id } == ["Health"])
+		#expect(state.cooldowns.allSatisfy { $0.topicID != "Economy" })
+		// Unfollowed: the app leaves the topic's level out; the same happens.
+		settings.topicLevels["Health"] = nil
+		#expect(evaluate(&state, context(stories, hours: 0.7, settings: settings)).pending.isEmpty)
+	}
+
+	@Test func sharedCooldownFrom12IsDeliveredOnceThenTopicsHaveTheirOwn() throws {
+		// 1.2 kept one Followed Topics cooldown for every topic, with two stories held for 11:00.
+		var state = seeded()
+		let held = [
+			StoryNotificationItem(storyID: "b", headline: "Headline b", sourceCount: 3, followedTopicNames: ["Economy"], date: at(hours: 9.5)),
+			StoryNotificationItem(storyID: "c", headline: "Headline c", sourceCount: 5, followedTopicNames: ["Health"], date: at(hours: 10.5))
+		]
+		state.cooldowns = [StoryNotificationCooldownState(kind: .followedTopics, endDate: at(hours: 11), held: held, pendingID: "legacy")]
+		for item in held {
+			state.claims[item.storyID] = StoryNotificationState.Claim(kind: .followedTopics, date: item.date)
+			state.observed[StoryNotificationKind.followedTopics.rawValue, default: [:]][item.storyID] = item.date
+		}
+		let data = try StoryNotificationArchive(state: state).encoded()
+		state = try StoryNotificationArchive.decoded(from: data, now: at(hours: 10.6)).state
+
+		var stories = [candidate("b", followed: ["Economy"]), candidate("c", sourceCount: 5, followed: ["Health"])]
+		var outcome = evaluate(&state, context(stories, hours: 10.6))
+		#expect(outcome.pending.map(\.id) == ["legacy"])
+		#expect(outcome.pending.first?.wording.title == .combined(.followedTopics, storyCount: 2))
+		// A new story in Economy meanwhile goes to Economy's own cooldown: at once.
+		stories.append(candidate("d", followed: ["Economy"]))
+		outcome = evaluate(&state, context(stories, hours: 10.8))
+		#expect(outcome.immediate.map { $0.topic?.id } == ["Economy"])
+		// 11:00 delivered; no shared cooldown follows it.
+		outcome = evaluate(&state, context(stories, hours: 11.2))
+		#expect(outcome.delivered.map(\.id) == ["legacy"])
+		#expect(state.cooldowns.allSatisfy { !$0.isSharedTopicCooldown })
+		stories.append(candidate("e", followed: ["Health"]))
+		#expect(evaluate(&state, context(stories, hours: 11.3)).immediate.map(\.storyIDs) == [["e"]])
+	}
+
+	@Test func sharedCooldownFrom12WithNothingHeldEnds() {
+		var state = seeded()
+		state.cooldowns = [StoryNotificationCooldownState(kind: .followedTopics, endDate: at(hours: 11))]
+		_ = evaluate(&state, context([], hours: 10))
+		#expect(state.cooldowns.isEmpty)
 	}
 }
 
 @Suite struct StoryNotificationCooldownTests {
 
-	/// The worked timeline in Technotes/Notifications.md, with a 2-hour cooldown.
+	/// The worked timeline in Technotes/Notifications.md: two topics, a 2-hour cooldown.
 	@Test func workedTimeline() {
 		var state = seeded()
 		let ids = IDMaker()
 		var stories = [StoryNotificationCandidate]()
 
-		// 9:00 A qualifies: sent at once; the cooldown runs to 11:00.
+		// 9:00 A in Economy: sent at once; Economy's cooldown runs to 11:00.
 		stories.append(candidate("a", followed: ["Economy"]))
 		var outcome = evaluate(&state, context(stories, hours: 9), ids: ids)
 		#expect(outcome.immediate.map(\.storyIDs) == [["a"]])
+		#expect(outcome.immediate.first?.wording.title == .followedTopic("Economy"))
 		#expect(outcome.pending.isEmpty)
 
-		// 9:40 B qualifies: held; a combined notification is pending for 11:00.
-		stories.append(candidate("b", followed: ["Economy"]))
+		// 9:30 B in Health: Health has no cooldown yet, so at once; Health's runs to 11:30.
+		stories.append(candidate("b", followed: ["Health"]))
+		outcome = evaluate(&state, context(stories, hours: 9.5), ids: ids)
+		#expect(outcome.immediate.map(\.storyIDs) == [["b"]])
+
+		// 9:40 C in Economy: held; Economy's notification is pending for 11:00, worded as C alone.
+		stories.append(candidate("c", followed: ["Economy"]))
 		outcome = evaluate(&state, context(stories, hours: 9 + 40.0 / 60), ids: ids)
 		#expect(outcome.immediate.isEmpty)
-		#expect(outcome.pending.count == 1)
-		let pendingID = outcome.pending.first?.id
-		#expect(outcome.pending.first?.date == at(hours: 11))
+		#expect(outcome.pending.map(\.date) == [at(hours: 11)])
+		#expect(outcome.pending.first?.wording.title == .followedTopic("Economy"))
+		let economyPendingID = outcome.pending.first?.id
 
-		// 10:30 C qualifies: the same pending notification, now with B and C.
-		stories.append(candidate("c", sourceCount: 5, followed: ["Health"]))
+		// 10:30 D in Economy (more sources) and E in Health: Economy's request replaced; Health's pending for 11:30.
+		stories.append(candidate("d", sourceCount: 5, followed: ["Economy"]))
+		stories.append(candidate("e", followed: ["Health"]))
 		outcome = evaluate(&state, context(stories, hours: 10.5), ids: ids)
-		#expect(outcome.pending.count == 1)
-		#expect(outcome.pending.first?.id == pendingID)
-		#expect(outcome.pending.first?.storyIDs == ["c", "b"])
+		#expect(outcome.pending.map(\.date) == [at(hours: 11), at(hours: 11.5)])
+		#expect(outcome.pending.first?.id == economyPendingID)
+		#expect(outcome.pending.first?.storyIDs == ["d", "c"])
+		#expect(outcome.pending.first?.wording.title == .topicCombined("Economy", storyCount: 2))
 
-		// 11:20 the app runs again: the combined one was delivered at 11:00 and started a cooldown to 13:00.
-		outcome = evaluate(&state, context(stories, hours: 11 + 20.0 / 60), ids: ids)
-		#expect(outcome.delivered.count == 1)
-		#expect(outcome.delivered.first?.id == pendingID)
-		#expect(outcome.delivered.first?.date == at(hours: 11))
+		// 11:40 the app runs: both were delivered at their times and started the next cooldowns.
+		outcome = evaluate(&state, context(stories, hours: 11 + 40.0 / 60), ids: ids)
+		#expect(outcome.delivered.map(\.date) == [at(hours: 11), at(hours: 11.5)])
+		#expect(outcome.delivered.first?.id == economyPendingID)
 		#expect(outcome.pending.isEmpty)
 
-		// 12:00 D qualifies: held until 13:00.
-		stories.append(candidate("d", followed: ["Economy"]))
+		// 12:00 F in Economy: held to 13:00. 14:00 G in Health: Health's cooldown ended at 13:30, so at once.
+		stories.append(candidate("f", followed: ["Economy"]))
 		outcome = evaluate(&state, context(stories, hours: 12), ids: ids)
-		#expect(outcome.immediate.isEmpty)
-		#expect(outcome.pending.first?.date == at(hours: 13))
-
-		// 13:00 delivered; next cooldown to 15:00. 15:30 E qualifies: sent at once.
-		outcome = evaluate(&state, context(stories, hours: 13), ids: ids)
-		#expect(outcome.delivered.map(\.storyIDs) == [["d"]])
-		stories.append(candidate("e", followed: ["Economy"]))
-		outcome = evaluate(&state, context(stories, hours: 15.5), ids: ids)
-		#expect(outcome.immediate.map(\.storyIDs) == [["e"]])
+		#expect(outcome.pending.map(\.date) == [at(hours: 13)])
+		stories.append(candidate("g", followed: ["Health"]))
+		outcome = evaluate(&state, context(stories, hours: 14), ids: ids)
+		#expect(outcome.delivered.map(\.storyIDs) == [["f"]])
+		#expect(outcome.immediate.map(\.storyIDs) == [["g"]])
 	}
 
 	@Test func cooldownChoicesAreInOrderOfLength() {
@@ -455,6 +623,7 @@ private func evaluate(_ state: inout StoryNotificationState, _ context: StoryNot
 		#expect(big == StoryNotificationWording(title: .bigStory, headline: .headline("Headline a"), detail: .sourcesCovering(9)))
 	}
 
+	/// Only a notification held by 1.2's one cooldown for every topic is worded so.
 	@Test func combinedNamesTheTopics() {
 		let items = [item("a", sources: 3, followed: ["Health"]), item("b", sources: 5, followed: ["Economy"]), item("c", sources: 4, followed: ["Economy", "Elections"])]
 		let wording = StoryNotificationDraft(id: "1", kind: .followedTopics, date: start, items: items).wording
@@ -489,6 +658,41 @@ private func evaluate(_ state: inout StoryNotificationState, _ context: StoryNot
 		var seen = a
 		seen.isSeen = true
 		#expect(StoryNotificationRecords.adding([a], to: [seen], now: start).first?.isSeen == true)
+	}
+
+	@Test func recordsFrom12Decode() throws {
+		let data = Data(#"{"id":"r","kind":"bigStory","date":800000000,"title":"Big Story","headline":"H","storyIDs":["a"],"isSeen":true}"#.utf8)
+		let seen = try JSONDecoder().decode(StoryNotificationRecord.self, from: data)
+		#expect(seen.isRead)
+		#expect(seen.topicID == nil)
+		#expect(seen.requestIdentifier == nil)
+		let unseenData = Data(#"{"id":"r","kind":"bigStory","date":800000000,"title":"Big Story","headline":"H","detail":null,"storyIDs":["a"],"isSeen":false}"#.utf8)
+		#expect(try !JSONDecoder().decode(StoryNotificationRecord.self, from: unseenData).isRead)
+	}
+
+	@Test func archiveFrom12Decodes() throws {
+		let json = #"{"version":1,"records":[{"id":"r","kind":"followedTopics","date":800000000,"title":"Followed Topics · 2 New Stories","headline":"Economy and Health","detail":"H","storyIDs":["a","b"],"isSeen":false}],"state":{"isSeeded":true,"claims":{"a":{"kind":"followedTopics","date":800000000}},"observed":{"followedTopics":{"a":800000000}},"savedBaselines":{},"cooldowns":[{"kind":"followedTopics","endDate":800007200,"held":[{"storyID":"c","headline":"C","sourceCount":3,"topicNames":["Economy"],"followedTopicNames":["Economy"],"newSources":[],"date":800000100}],"pendingID":"p"}],"wasCoverageGapsUnlocked":false}}"#
+		let archive = try StoryNotificationArchive.decoded(from: Data(json.utf8), now: Date(timeIntervalSinceReferenceDate: 800003600))
+		#expect(archive.records.first?.isRead == false)
+		#expect(archive.state.cooldowns.first?.isSharedTopicCooldown == true)
+		#expect(archive.state.pendingDrafts.map(\.id) == ["p"])
+		#expect(archive.state.pendingDrafts.first?.topic == nil)
+	}
+
+	@Test func openingStoriesReadsRecords() {
+		let single = StoryNotificationRecord(id: "s", kind: .bigStory, date: start, title: "", headline: "", detail: nil, storyIDs: ["a"])
+		let read = StoryNotificationRecord(id: "r", kind: .bigStory, date: start, title: "", headline: "", detail: nil, storyIDs: ["a"], isRead: true)
+		let combined = StoryNotificationRecord(id: "c", kind: .followedTopics, date: start, title: "", headline: "", detail: nil, storyIDs: ["a", "b", "gone"])
+		let other = StoryNotificationRecord(id: "o", kind: .bigStory, date: start, title: "", headline: "", detail: nil, storyIDs: ["z"])
+		let records = [single, read, combined, other]
+		var opened: Set<String> = ["a"]
+		let isOpened: (String) -> Bool? = { storyID in
+			storyID == "gone" ? nil : opened.contains(storyID)
+		}
+		#expect(StoryNotificationRecords.recordIDsRead(byOpening: ["a"], in: records, isOpened: isOpened) == ["s"])
+		opened.insert("b")
+		#expect(StoryNotificationRecords.recordIDsRead(byOpening: ["b"], in: records, isOpened: isOpened) == ["c"])
+		#expect(StoryNotificationRecords.recordIDsRead(byOpening: [], in: records, isOpened: isOpened).isEmpty)
 	}
 
 	@Test func archiveRoundTrips() throws {

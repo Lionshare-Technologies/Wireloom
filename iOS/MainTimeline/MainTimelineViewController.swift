@@ -59,6 +59,9 @@ final class MainTimelineViewController: UIViewController, UndoableCommandRunner 
 	/// Wireloom: toggles the read filter, except in Stories and Coverage Gaps, where it opens the filter menu
 	/// (MainTimelineViewController+StoryListHeader.swift).
 	lazy var filterButton = UIBarButtonItem(image: Assets.Images.filter, style: .plain, target: self, action: #selector(toggleFilter(_:)))
+	/// Wireloom: the Filter button's view in Stories and Coverage Gaps, where it opens the menu. A button of
+	/// our own, because only a button can redraw its menu while the menu is open.
+	lazy var storyListFilterMenuButton: UIButton = makeStoryListFilterMenuButton()
 	/// Wireloom: Settings, leading on the first screen of the Stories, Coverage Gaps and Search tabs, as on the feeds list.
 	private lazy var settingsButton: UIBarButtonItem = {
 		let button = UIBarButtonItem(image: UIImage(systemName: "gearshape"), style: .plain, target: self, action: #selector(showSettings(_:)))

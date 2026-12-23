@@ -25,6 +25,10 @@ public struct StoryNotificationCandidate: Sendable, Hashable {
 	public let topicNames: [String]
 	/// The story's followed topics, in name order.
 	public let followedTopicNames: [String]
+	/// The story's followed topics, in the topic store's order (by name).
+	/// The first of those that notify and that the story qualifies for is
+	/// the one it notifies under.
+	public let followedTopics: [StoryNotificationTopic]
 	/// The story's listed coverage gap while Coverage Gaps is unlocked, else nil.
 	public let gap: StoryNotificationGap?
 	/// Saved, with Notify Me of Updates on.
@@ -32,7 +36,8 @@ public struct StoryNotificationCandidate: Sendable, Hashable {
 	/// Names of the story's sources, by source ID, for saved-story updates.
 	public let sourceNamesByID: [String: String]
 
-	public init(storyID: String, headline: String, sourceIDs: Set<String>, startDate: Date, isOpened: Bool = false, topicNames: [String] = [], followedTopicNames: [String] = [], gap: StoryNotificationGap? = nil, notifiesOfUpdates: Bool = false, sourceNamesByID: [String: String] = [:]) {
+	/// `followedTopics` nil: one for each of `followedTopicNames`, its ID the name.
+	public init(storyID: String, headline: String, sourceIDs: Set<String>, startDate: Date, isOpened: Bool = false, topicNames: [String] = [], followedTopicNames: [String] = [], followedTopics: [StoryNotificationTopic]? = nil, gap: StoryNotificationGap? = nil, notifiesOfUpdates: Bool = false, sourceNamesByID: [String: String] = [:]) {
 		self.storyID = storyID
 		self.headline = headline
 		self.sourceIDs = sourceIDs
@@ -40,6 +45,7 @@ public struct StoryNotificationCandidate: Sendable, Hashable {
 		self.isOpened = isOpened
 		self.topicNames = topicNames
 		self.followedTopicNames = followedTopicNames
+		self.followedTopics = followedTopics ?? followedTopicNames.map { StoryNotificationTopic(id: $0, name: $0) }
 		self.gap = gap
 		self.notifiesOfUpdates = notifiesOfUpdates
 		self.sourceNamesByID = sourceNamesByID
@@ -60,11 +66,18 @@ public struct StoryNotificationSettings: Sendable, Hashable {
 	public var cooldowns: [StoryNotificationKind: StoryNotificationCooldown]
 	/// Hour and minute of the Morning Digest; nil when it is off.
 	public var digestTime: DateComponents?
+	/// Followed topics' notification levels, by topic ID. A topic not here is `.none`.
+	public var topicLevels: [String: TopicNotificationLevel]
 
-	public init(enabledKinds: Set<StoryNotificationKind> = Set(StoryNotificationKind.allCases.filter(\.isEnabledByDefault)), cooldowns: [StoryNotificationKind: StoryNotificationCooldown] = [:], digestTime: DateComponents? = nil) {
+	public init(enabledKinds: Set<StoryNotificationKind> = Set(StoryNotificationKind.allCases.filter(\.isEnabledByDefault)), cooldowns: [StoryNotificationKind: StoryNotificationCooldown] = [:], digestTime: DateComponents? = nil, topicLevels: [String: TopicNotificationLevel] = [:]) {
 		self.enabledKinds = enabledKinds
 		self.cooldowns = cooldowns
 		self.digestTime = digestTime
+		self.topicLevels = topicLevels
+	}
+
+	public func level(forTopicID topicID: String) -> TopicNotificationLevel {
+		topicLevels[topicID] ?? .none
 	}
 
 	/// The digest is on exactly when it has a time.
@@ -99,9 +112,12 @@ public struct StoryNotificationContext: Sendable {
 	/// Kinds whose qualifying stories are recorded without notifying this
 	/// time: Followed Topics after the reader follows a topic.
 	public var baselineKinds: Set<StoryNotificationKind>
+	/// Topics whose qualifying stories are recorded without notifying this
+	/// time: those whose notification level changed.
+	public var baselineTopicIDs: Set<String>
 	public var calendar: Calendar
 
-	public init(now: Date, candidates: [StoryNotificationCandidate], settings: StoryNotificationSettings, recentlyActiveSourceCount: Int, isCoverageGapsUnlocked: Bool, storiesAreAvailable: Bool = true, isQuiet: Bool = false, baselineKinds: Set<StoryNotificationKind> = [], calendar: Calendar = .current) {
+	public init(now: Date, candidates: [StoryNotificationCandidate], settings: StoryNotificationSettings, recentlyActiveSourceCount: Int, isCoverageGapsUnlocked: Bool, storiesAreAvailable: Bool = true, isQuiet: Bool = false, baselineKinds: Set<StoryNotificationKind> = [], baselineTopicIDs: Set<String> = [], calendar: Calendar = .current) {
 		self.now = now
 		self.candidates = candidates
 		self.settings = settings
@@ -110,6 +126,7 @@ public struct StoryNotificationContext: Sendable {
 		self.storiesAreAvailable = storiesAreAvailable
 		self.isQuiet = isQuiet
 		self.baselineKinds = baselineKinds
+		self.baselineTopicIDs = baselineTopicIDs
 		self.calendar = calendar
 	}
 }
@@ -149,7 +166,8 @@ public struct StoryNotificationState: Codable, Sendable, Hashable {
 	public var claims = [String: Claim]()
 	/// Kind (raw value) to the stories seen qualifying for it, notified or
 	/// not, with when they were first seen. A story notifies only when it
-	/// newly qualifies.
+	/// newly qualifies. Followed Topics are kept per topic
+	/// (`observedKey(forTopicID:)`); 1.2 kept them under the kind.
 	public var observed = [String: [String: Date]]()
 	/// Saved stories with updates on, by story ID.
 	public var savedBaselines = [String: SavedBaseline]()
@@ -188,9 +206,14 @@ public struct StoryNotificationState: Codable, Sendable, Hashable {
 		}
 	}
 
-	/// The state of the cooldown of `kind`, and of `storyID` for saved stories.
-	func cooldownIndex(kind: StoryNotificationKind, storyID: String?) -> Int? {
-		cooldowns.firstIndex { $0.kind == kind && $0.storyID == storyID }
+	/// The key in `observed` of the stories seen qualifying for a followed topic.
+	public static func observedKey(forTopicID topicID: String) -> String {
+		StoryNotificationKind.followedTopics.rawValue + ":" + topicID
+	}
+
+	/// The state of the cooldown of `kind`, of `storyID` for saved stories, of `topicID` for followed topics.
+	func cooldownIndex(kind: StoryNotificationKind, storyID: String?, topicID: String? = nil) -> Int? {
+		cooldowns.firstIndex { $0.kind == kind && $0.storyID == storyID && $0.topicID == topicID }
 	}
 }
 
@@ -227,8 +250,24 @@ public enum StoryNotificationEngine {
 
 	// MARK: Qualification
 
-	public static func qualifiesForFollowedTopics(_ candidate: StoryNotificationCandidate) -> Bool {
-		!candidate.followedTopicNames.isEmpty && candidate.sourceCount >= followedTopicMinimumSourceCount
+	/// The story's followed topics it qualifies for at their notification
+	/// level, in the candidate's order: All Stories at 3 sources, Big
+	/// Stories when it is a big story. The story notifies under the first.
+	public static func qualifyingTopics(_ candidate: StoryNotificationCandidate, settings: StoryNotificationSettings, recentlyActiveSourceCount: Int) -> [StoryNotificationTopic] {
+		candidate.followedTopics.filter { topic in
+			switch settings.level(forTopicID: topic.id) {
+			case .none:
+				false
+			case .allStories:
+				candidate.sourceCount >= followedTopicMinimumSourceCount
+			case .bigStories:
+				qualifiesAsBigStory(candidate, recentlyActiveSourceCount: recentlyActiveSourceCount)
+			}
+		}
+	}
+
+	public static func qualifiesForFollowedTopics(_ candidate: StoryNotificationCandidate, settings: StoryNotificationSettings, recentlyActiveSourceCount: Int) -> Bool {
+		!qualifyingTopics(candidate, settings: settings, recentlyActiveSourceCount: recentlyActiveSourceCount).isEmpty
 	}
 
 	public static func qualifiesForCoverageGap(_ candidate: StoryNotificationCandidate, isCoverageGapsUnlocked: Bool) -> Bool {
@@ -250,7 +289,7 @@ public enum StoryNotificationEngine {
 		StoryNotificationKind.claimingKinds.filter { kind in
 			switch kind {
 			case .followedTopics:
-				qualifiesForFollowedTopics(candidate)
+				qualifiesForFollowedTopics(candidate, settings: context.settings, recentlyActiveSourceCount: context.recentlyActiveSourceCount)
 			case .coverageGap:
 				qualifiesForCoverageGap(candidate, isCoverageGapsUnlocked: context.isCoverageGapsUnlocked)
 			case .bigStory:
@@ -270,9 +309,11 @@ public enum StoryNotificationEngine {
 		var delivered = [StoryNotificationDraft]()
 
 		// Cooldowns that have ended deliver what they held; the digest whose time has come is delivered.
+		// 1.2's one Followed Topics cooldown delivers what it held and starts no next one.
 		for index in state.cooldowns.indices {
-			let kind = state.cooldowns[index].kind
-			if let draft = state.cooldowns[index].advance(to: now, interval: settings.cooldown(for: kind).timeInterval) {
+			let cooldown = state.cooldowns[index]
+			let interval = cooldown.isSharedTopicCooldown ? 0 : settings.cooldown(for: cooldown.kind).timeInterval
+			if let draft = state.cooldowns[index].advance(to: now, interval: interval) {
 				delivered.append(draft)
 			}
 		}
@@ -282,8 +323,19 @@ public enum StoryNotificationEngine {
 			state.pendingDigest = nil
 		}
 
-		// A kind turned off drops what it held, and its cooldown.
-		state.cooldowns.removeAll { !settings.isEnabled($0.kind) }
+		// A kind turned off drops what it held, and its cooldown; so does a topic that no longer notifies.
+		state.cooldowns.removeAll { cooldown in
+			guard settings.isEnabled(cooldown.kind) else {
+				return true
+			}
+			if cooldown.isSharedTopicCooldown {
+				return cooldown.held.isEmpty
+			}
+			if cooldown.kind == .followedTopics, let topicID = cooldown.topicID {
+				return settings.level(forTopicID: topicID) == .none
+			}
+			return false
+		}
 		if !settings.isEnabled(.digest) {
 			state.pendingDigest = nil
 		}
@@ -308,6 +360,7 @@ public enum StoryNotificationEngine {
 		}
 
 		var newItemsByKind = [StoryNotificationKind: [StoryNotificationItem]]()
+		var newTopicItems = [(topic: StoryNotificationTopic, items: [StoryNotificationItem])]()
 		var savedItems = [StoryNotificationItem]()
 		var notifyingSavedStoryIDs = Set<String>()
 
@@ -332,8 +385,24 @@ public enum StoryNotificationEngine {
 			}
 
 			// The other kinds: the first one the story newly qualifies for, once.
+			// Followed Topics: each topic by itself; the first topic the story newly qualifies for.
 			var newKind: StoryNotificationKind?
+			var newTopic: StoryNotificationTopic?
 			for kind in qualifyingKinds(candidate, context: context) {
+				if kind == .followedTopics {
+					for topic in qualifyingTopics(candidate, settings: settings, recentlyActiveSourceCount: context.recentlyActiveSourceCount) {
+						let key = StoryNotificationState.observedKey(forTopicID: topic.id)
+						guard state.observed[key]?[storyID] == nil else {
+							continue
+						}
+						state.observed[key, default: [:]][storyID] = now
+						if newKind == nil && settings.isEnabled(kind) && !baselineKinds.contains(kind) && !context.baselineTopicIDs.contains(topic.id) {
+							newKind = kind
+							newTopic = topic
+						}
+					}
+					continue
+				}
 				guard state.observed[kind.rawValue]?[storyID] == nil else {
 					continue
 				}
@@ -346,13 +415,29 @@ public enum StoryNotificationEngine {
 				continue
 			}
 			state.claims[storyID] = StoryNotificationState.Claim(kind: newKind, date: now)
-			newItemsByKind[newKind, default: []].append(candidate.item(at: now))
+			if let newTopic {
+				if let index = newTopicItems.firstIndex(where: { $0.topic.id == newTopic.id }) {
+					newTopicItems[index].items.append(candidate.item(at: now))
+				} else {
+					newTopicItems.append((topic: newTopic, items: [candidate.item(at: now)]))
+				}
+			} else {
+				newItemsByKind[newKind, default: []].append(candidate.item(at: now))
+			}
 		}
 
 		// Turning updates off, or unsaving, forgets the story's sources; turning them on again starts afresh.
 		state.savedBaselines = state.savedBaselines.filter { notifyingSavedStoryIDs.contains($0.key) }
 
 		var immediate = [StoryNotificationDraft]()
+		let topicInterval = settings.cooldown(for: .followedTopics).timeInterval
+		for (topic, items) in newTopicItems {
+			let index = cooldownIndex(in: &state, kind: .followedTopics, storyID: nil, topicID: topic.id)
+			state.cooldowns[index].topicName = topic.name
+			if let draft = state.cooldowns[index].add(items, now: now, interval: topicInterval, makeID: makeID) {
+				immediate.append(draft)
+			}
+		}
 		for kind in StoryNotificationKind.claimingKinds {
 			guard let items = newItemsByKind[kind] else {
 				continue
@@ -422,11 +507,11 @@ public enum StoryNotificationEngine {
 
 	// MARK: Bookkeeping
 
-	static func cooldownIndex(in state: inout StoryNotificationState, kind: StoryNotificationKind, storyID: String?) -> Int {
-		if let index = state.cooldownIndex(kind: kind, storyID: storyID) {
+	static func cooldownIndex(in state: inout StoryNotificationState, kind: StoryNotificationKind, storyID: String?, topicID: String? = nil) -> Int {
+		if let index = state.cooldownIndex(kind: kind, storyID: storyID, topicID: topicID) {
 			return index
 		}
-		state.cooldowns.append(StoryNotificationCooldownState(kind: kind, storyID: storyID))
+		state.cooldowns.append(StoryNotificationCooldownState(kind: kind, storyID: storyID, topicID: topicID))
 		return state.cooldowns.count - 1
 	}
 

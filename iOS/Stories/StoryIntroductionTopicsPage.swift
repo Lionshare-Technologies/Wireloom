@@ -46,7 +46,7 @@ private extension StoryIntroductionTopicsPage {
 	}
 
 	static var noteText: String {
-		NSLocalizedString("You can follow more, or make your own, in Settings › Topics.", comment: "Introduction, Follow Topics: note under the topics, naming where topics are in Settings")
+		NSLocalizedString("You can follow more, make your own, and choose which ones notify you, in Settings › Topics.", comment: "Introduction, Follow Topics: note under the topics, naming where topics are in Settings")
 	}
 
 	/// "Follow 1 Topic", "Follow 4 Topics".

@@ -71,12 +71,14 @@ extension TimelineViewController {
 		guard let kind = storyListKind else {
 			return nil
 		}
-		// The row's article is its story's lead article, so its read status says at once what `isOpened` says.
+		// The row's article is its story's lead article, so its own read status is what `isOpened` means,
+		// and it is current the moment the status changes. `StoryCoordinator.isOpened` keeps its answer
+		// until it has heard of the change, which can be after this row is drawn again: a story marked
+		// unread stayed dimmed.
 		var state = TimelineStoryRowState(isOpened: article.status.read)
 		guard let story = StoryCoordinator.shared.story(for: article) else {
 			return state
 		}
-		state.isOpened = state.isOpened || StoryCoordinator.shared.isOpened(story)
 		state.isNew = !state.isOpened && StoryListVisits.shared.newStoryIDs(in: kind).contains(story.id)
 		state.isSaved = SavedStories.shared.isSaved(story)
 		state.hasUpdate = state.isSaved && SavedStories.shared.hasUpdate(story)

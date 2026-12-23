@@ -11,7 +11,9 @@ import Foundation
 public enum StoryNotificationKind: String, Codable, CaseIterable, Sendable {
 	/// A saved story with Notify Me of Updates on gains a source.
 	case savedStoryUpdate
-	/// A story with a followed topic reaches 3 of the reader's sources.
+	/// A story in a followed topic that notifies (`TopicNotificationLevel`):
+	/// it reaches 3 of the reader's sources, or meets the Big Stories rule.
+	/// The cooldown is per topic.
 	case followedTopics
 	/// A story's coverage gap first reaches Strong.
 	case coverageGap
@@ -51,6 +53,17 @@ public enum StoryNotificationKind: String, Codable, CaseIterable, Sendable {
 			.oncePerDay
 		}
 	}
+}
+
+/// How a followed topic notifies, set per topic on each device. Following a
+/// topic and notifying about it are separate: every topic starts at `none`.
+public enum TopicNotificationLevel: String, Codable, CaseIterable, Sendable {
+	/// The topic is only in the Followed Topics filter.
+	case none
+	/// A story with the topic that meets the Big Stories rule.
+	case bigStories
+	/// A story with the topic that reaches 3 of the reader's sources.
+	case allStories
 }
 
 /// How long after a notification of a kind (of a story, for saved stories)
@@ -98,9 +111,16 @@ public struct StoryNotificationRecord: Identifiable, Codable, Sendable, Hashable
 	public let detail: String?
 	/// One, or several for a combined notification or the digest.
 	public let storyIDs: [String]
+	/// Seen once the list has shown it: the badge and the bell's dot count what is unseen.
 	public var isSeen: Bool
+	/// Read once the reader has opened its story, or marked it read.
+	public var isRead: Bool
+	/// The topic a followed-topic notification is for; nil otherwise, and for records kept from 1.2.
+	public let topicID: String?
+	/// The identifier of the system notification it was delivered as; nil for records kept from 1.2.
+	public let requestIdentifier: String?
 
-	public init(id: String, kind: StoryNotificationKind, date: Date, title: String, headline: String, detail: String?, storyIDs: [String], isSeen: Bool = false) {
+	public init(id: String, kind: StoryNotificationKind, date: Date, title: String, headline: String, detail: String?, storyIDs: [String], isSeen: Bool = false, isRead: Bool = false, topicID: String? = nil, requestIdentifier: String? = nil) {
 		self.id = id
 		self.kind = kind
 		self.date = date
@@ -109,6 +129,30 @@ public struct StoryNotificationRecord: Identifiable, Codable, Sendable, Hashable
 		self.detail = detail
 		self.storyIDs = storyIDs
 		self.isSeen = isSeen
+		self.isRead = isRead
+		self.topicID = topicID
+		self.requestIdentifier = requestIdentifier
+	}
+
+	/// Records kept by 1.2 have no read state: one already seen is read, else unread.
+	public init(from decoder: Decoder) throws {
+		let container = try decoder.container(keyedBy: CodingKeys.self)
+		id = try container.decode(String.self, forKey: .id)
+		kind = try container.decode(StoryNotificationKind.self, forKey: .kind)
+		date = try container.decode(Date.self, forKey: .date)
+		title = try container.decode(String.self, forKey: .title)
+		headline = try container.decode(String.self, forKey: .headline)
+		detail = try container.decodeIfPresent(String.self, forKey: .detail)
+		storyIDs = try container.decode([String].self, forKey: .storyIDs)
+		isSeen = try container.decodeIfPresent(Bool.self, forKey: .isSeen) ?? false
+		isRead = try container.decodeIfPresent(Bool.self, forKey: .isRead) ?? isSeen
+		topicID = try container.decodeIfPresent(String.self, forKey: .topicID)
+		requestIdentifier = try container.decodeIfPresent(String.self, forKey: .requestIdentifier)
+	}
+
+	/// True for a notification of one story.
+	public var isSingleStory: Bool {
+		storyIDs.count == 1
 	}
 }
 
@@ -132,6 +176,25 @@ public enum StoryNotificationRecords {
 			combined.append(record)
 		}
 		return pruned(combined, now: now)
+	}
+
+	/// The unread records that become read now that the reader has opened
+	/// `openedStoryIDs`: a record of one of those stories; a record of several
+	/// stories once each of them is opened or gone. `isOpened` answers for a
+	/// story, nil when the story is gone.
+	public static func recordIDsRead(byOpening openedStoryIDs: Set<String>, in records: [StoryNotificationRecord], isOpened: (String) -> Bool?) -> [String] {
+		guard !openedStoryIDs.isEmpty else {
+			return []
+		}
+		return records.filter { record in
+			guard !record.isRead, record.storyIDs.contains(where: { openedStoryIDs.contains($0) }) else {
+				return false
+			}
+			if record.isSingleStory {
+				return true
+			}
+			return record.storyIDs.allSatisfy { openedStoryIDs.contains($0) || isOpened($0) != false }
+		}.map(\.id)
 	}
 
 	/// Newest first; records with the same date by ID, so the order is stable.

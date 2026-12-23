@@ -68,7 +68,8 @@ import SwiftUI
 		tipView.translatesAutoresizingMaskIntoConstraints = false
 		container.addSubview(tipView, positioned: .above, relativeTo: scrollView)
 		let newHeightConstraint = tipView.heightAnchor.constraint(equalToConstant: 0.0)
-		let newTopConstraint = tipView.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: topOffset)
+		// Under the toolbar's edge, not the scroll view's: the list reaches up behind the toolbar.
+		let newTopConstraint = tipView.topAnchor.constraint(equalTo: scrollView.safeAreaLayoutGuide.topAnchor, constant: topOffset)
 		NSLayoutConstraint.activate([
 			tipView.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
 			tipView.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
@@ -114,9 +115,15 @@ private extension CoverageGapsTipController {
 		scrollView = nil
 	}
 
-	/// Makes `top` points of room above the list, or with 0 gives the inset back to the system.
-	/// A list that was at its top stays at its top.
-	static func setTopInset(_ top: CGFloat, of scrollView: NSScrollView) {
+	/// Makes `height` points of room above the list, under the toolbar, or with 0 gives the inset
+	/// back to the system. A list that was at its top stays at its top.
+	///
+	/// The list reaches up behind the toolbar, and the system's own inset keeps rows clear of it.
+	/// Setting the inset by hand replaces the system's, so the toolbar's share
+	/// (`safeAreaInsets.top`) is added here. Without it the tip and the first rows sat partly
+	/// behind the toolbar.
+	static func setTopInset(_ height: CGFloat, of scrollView: NSScrollView) {
+		let top = height > 0.5 ? height + scrollView.safeAreaInsets.top : 0.0
 		guard top > 0.5 else {
 			if !scrollView.automaticallyAdjustsContentInsets {
 				scrollView.contentInsets = NSEdgeInsetsZero

@@ -195,6 +195,8 @@ final class MainWindowController: NSWindowController, NSUserInterfaceValidations
 					StoryNotificationCenter.shared.openNotificationsList?(recordID)
 					return
 				}
+				// Opening its story reads the notification, and takes it out of Notification Center.
+				StoryNotificationCenter.shared.setRead(true, recordID: recordID)
 				self.showStoryNotificationDestination(destination)
 			}
 		}
@@ -2377,8 +2379,8 @@ private extension MainWindowController {
 
 		if let displayNameProvider = currentFeedOrFolder as? DisplayNameProvider {
 			window?.title = displayNameProvider.nameForDisplay
-			if SmartFeedsController.shared.isSubscriptions(currentFeedOrFolder) {
-				window?.subtitle = "" // Wireloom: Subscriptions lists no articles
+			if SmartFeedsController.shared.isSubscriptions(currentFeedOrFolder) || SmartFeedsController.shared.isStoryFeed(currentFeedOrFolder) {
+				window?.subtitle = "" // Wireloom: Subscriptions lists no articles; Stories and Coverage Gaps count nothing unread
 			} else if let unreadCountProvider = currentFeedOrFolder as? UnreadCountProvider {
 				setSubtitle(unreadCountProvider.unreadCount)
 			}

@@ -3,8 +3,10 @@
 //  Wireloom
 //
 //  A Wireloom topic, read-only (Technotes/Wireloom11Design.md, section 5):
-//  a Follow switch, its keywords as chips, Duplicate to My Topics, and the
-//  current stories that have the topic. Pushed from the Topics screen.
+//  a Follow switch, its notification setting while followed
+//  (Technotes/Wireloom12Design.md, section 7), its keywords as chips,
+//  Duplicate to My Topics, and the current stories that have the topic.
+//  Pushed from the Topics screen.
 //
 
 #if os(iOS)
@@ -20,6 +22,8 @@ struct TopicDetailScreen: View {
 	@State private var showsAllKeywords = false
 	@State private var editorRequest: TopicEditorRequest?
 	@State private var followChangeCount = 0
+	/// Goes up when the notification settings change, so the footer follows the topic's setting.
+	@State private var notificationRevision = 0
 
 	/// The keywords shown before the "N more" chip.
 	private static let keywordsShownAtFirst = 14
@@ -29,6 +33,13 @@ struct TopicDetailScreen: View {
 		List {
 			Section {
 				Toggle(TopicStrings.follow, isOn: isFollowed)
+				if TopicStore.shared.isFollowed(topic) {
+					TopicNotificationLevelRow(title: TopicStrings.notifications, topicID: topic.id)
+				}
+			} footer: {
+				if TopicStore.shared.isFollowed(topic) {
+					Text(TopicStrings.notificationLevelFooter(notificationLevel))
+				}
 			}
 			Section {
 				keywordChips
@@ -59,6 +70,9 @@ struct TopicDetailScreen: View {
 		}
 		.sensoryFeedback(.impact(weight: .light), trigger: followChangeCount)
 		.settingsAccentTint()
+		.onReceive(NotificationCenter.default.publisher(for: .StoryNotificationsDidChange)) { _ in
+			notificationRevision += 1
+		}
 	}
 }
 
@@ -73,6 +87,11 @@ private extension TopicDetailScreen {
 			followChangeCount += 1
 			TopicStore.shared.setFollowed(newValue, for: topic)
 		}
+	}
+
+	var notificationLevel: TopicNotificationLevel {
+		_ = notificationRevision
+		return StoryNotificationCenter.shared.notificationLevel(forTopicID: topic.id)
 	}
 
 	var shownKeywords: [String] {

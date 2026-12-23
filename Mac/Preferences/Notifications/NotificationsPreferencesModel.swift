@@ -4,7 +4,7 @@
 //
 //  What the Notifications pane in Settings shows and does. The settings are
 //  StoryNotificationCenter's; the model keeps a copy for the pane and reads
-//  it again when the settings change, when a feed's setting changes, and
+//  it again when the settings or the topics change, when a feed's setting changes, and
 //  when the app becomes active, because the permission may have been
 //  changed in System Settings.
 //
@@ -38,6 +38,13 @@ struct NotifyingFeedSection: Identifiable, Hashable {
 	}
 }
 
+/// One followed topic in the Stories in Followed Topics sheet.
+struct NotifyingTopicRow: Identifiable, Hashable {
+	let id: String
+	let name: String
+	let level: TopicNotificationLevel
+}
+
 @MainActor @Observable final class NotificationsPreferencesModel {
 
 	/// The kinds with a row each, in the pane's order.
@@ -52,8 +59,13 @@ struct NotifyingFeedSection: Identifiable, Hashable {
 	private(set) var alwaysNotifyingFeedCount = 0
 	private(set) var authorizationStatus: UNAuthorizationStatus
 	private(set) var feedSections = [NotifyingFeedSection]()
+	/// Every followed topic, in name order, with its notification setting.
+	private(set) var topicRows = [NotifyingTopicRow]()
+	/// How many followed topics notify.
+	private(set) var notifyingTopicCount = 0
 
 	var isShowingFeeds = false
+	var isShowingTopics = false
 	/// The alert of the feeds sheet, when a feed is turned on while the system has notifications off.
 	var isShowingNotificationsOffAlert = false
 
@@ -73,6 +85,7 @@ struct NotifyingFeedSection: Identifiable, Hashable {
 		refreshAuthorizationStatus()
 
 		NotificationCenter.default.addObserver(self, selector: #selector(handleStoryNotificationsDidChange(_:)), name: .StoryNotificationsDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleStoryNotificationsDidChange(_:)), name: .TopicsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleFeedSettingDidChange(_:)), name: .feedSettingDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleFeedsDidChange(_:)), name: .ChildrenDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleFeedsDidChange(_:)), name: .UserDidAddAccount, object: nil)
@@ -147,6 +160,20 @@ struct NotifyingFeedSection: Identifiable, Hashable {
 		}
 		StoryNotificationCenter.shared.digestTime = time
 		readSettings()
+	}
+
+	func showTopics() {
+		readSettings()
+		isShowingTopics = true
+	}
+
+	/// A setting that notifies asks for the permission while the reader has not answered yet.
+	func setLevel(_ level: TopicNotificationLevel, for row: NotifyingTopicRow) {
+		StoryNotificationCenter.shared.setNotificationLevel(level, forTopicID: row.id)
+		readSettings()
+		if level != .none {
+			requestAuthorizationIfUndetermined()
+		}
 	}
 
 	func showFeeds() {
@@ -291,6 +318,17 @@ private extension NotificationsPreferencesModel {
 		}
 		if digestTime != updatedDigestTime {
 			digestTime = updatedDigestTime
+		}
+
+		let updatedTopicRows = TopicStore.shared.followedTopics.map { topic in
+			NotifyingTopicRow(id: topic.id, name: topic.name, level: center.notificationLevel(forTopicID: topic.id))
+		}
+		if topicRows != updatedTopicRows {
+			topicRows = updatedTopicRows
+		}
+		let updatedNotifyingTopicCount = center.notifyingTopicCount
+		if notifyingTopicCount != updatedNotifyingTopicCount {
+			notifyingTopicCount = updatedNotifyingTopicCount
 		}
 
 		var updatedSections = [NotifyingFeedSection]()

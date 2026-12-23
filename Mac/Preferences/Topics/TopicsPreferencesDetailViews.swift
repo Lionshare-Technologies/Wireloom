@@ -12,8 +12,9 @@ import StoryKit
 
 // MARK: - A Wireloom topic
 
-/// A Wireloom topic: its name, Follow, its keywords as chips, Duplicate to
-/// My Topics, and the current stories that have it.
+/// A Wireloom topic: its name, Follow and its notification setting, its
+/// keywords as chips, Duplicate to My Topics, and the current stories that
+/// have it.
 struct TopicsPreferencesWireloomTopicView: View {
 
 	let model: TopicsPreferencesModel
@@ -31,6 +32,7 @@ struct TopicsPreferencesWireloomTopicView: View {
 				Toggle(TopicStrings.follow, isOn: isFollowed)
 					.toggleStyle(.checkbox)
 					.accessibilityLabel(Text(verbatim: TopicStrings.followAccessibilityLabel(topic.name)))
+				TopicNotificationDetailControl(topic: topic)
 				VStack(alignment: .leading, spacing: 8.0) {
 					TopicsPreferencesHeading(title: TopicStrings.keywordsHeader)
 					keywordChips
@@ -100,8 +102,9 @@ private extension TopicsPreferencesWireloomTopicView {
 
 /// The editor for one of the reader's topics, or a new one: the name, the
 /// keywords, how many of them an article must mention with a live count of
-/// matching stories, Follow, Delete Topic, and Revert and Save. Nothing but
-/// Follow is saved until Save.
+/// matching stories, Follow and the notification setting, Delete Topic, and
+/// Revert and Save. Nothing but Follow and the notification setting is saved
+/// until Save.
 struct TopicsPreferencesEditorView: View {
 
 	@Bindable var model: TopicsPreferencesModel
@@ -123,6 +126,7 @@ struct TopicsPreferencesEditorView: View {
 					Toggle(TopicStrings.follow, isOn: isFollowed(editedTopic))
 						.toggleStyle(.checkbox)
 						.accessibilityLabel(Text(verbatim: TopicStrings.followAccessibilityLabel(editedTopic.name)))
+					TopicNotificationDetailControl(topic: editedTopic)
 				}
 			}
 			.padding(20.0)

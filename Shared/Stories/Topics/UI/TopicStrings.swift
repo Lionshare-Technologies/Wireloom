@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import StoryKit
 
 enum TopicStrings {
 
@@ -135,6 +136,55 @@ enum TopicStrings {
 
 	static var storiesNowHeader: String {
 		NSLocalizedString("Stories Now", comment: "Topics: header of the current stories that have a topic")
+	}
+
+	// MARK: - Notifications for a topic
+
+	/// The row on a topic's page and in the editor, and the title of the bell's menu.
+	static var notifications: String {
+		NSLocalizedString("Notifications", comment: "Topics: the setting for which stories in a followed topic notify the reader")
+	}
+
+	/// "None", "Big Stories", "All Stories".
+	static func notificationLevelName(_ level: TopicNotificationLevel) -> String {
+		switch level {
+		case .none:
+			NSLocalizedString("None", comment: "Topics: the notification setting of a followed topic that never notifies")
+		case .bigStories:
+			NSLocalizedString("Big Stories", comment: "Topics: the notification setting of a followed topic that notifies about its big stories")
+		case .allStories:
+			NSLocalizedString("All Stories", comment: "Topics: the notification setting of a followed topic that notifies about every story")
+		}
+	}
+
+	/// The bell for a setting: crossed, plain, ringing.
+	static func notificationLevelSymbolName(_ level: TopicNotificationLevel) -> String {
+		switch level {
+		case .none:
+			"bell.slash"
+		case .bigStories:
+			"bell"
+		case .allStories:
+			"bell.and.waves.left.and.right"
+		}
+	}
+
+	/// Under the Notifications row of a followed topic.
+	static func notificationLevelFooter(_ level: TopicNotificationLevel) -> String {
+		switch level {
+		case .none:
+			NSLocalizedString("This topic is only in the Followed Topics filter.", comment: "Topics: under the Notifications setting of a followed topic set to None")
+		case .bigStories:
+			NSLocalizedString("Notifies you when a story in this topic is covered by at least half of your sources.", comment: "Topics: under the Notifications setting of a followed topic set to Big Stories")
+		case .allStories:
+			NSLocalizedString("Notifies you about every story in this topic that three of your sources are covering.", comment: "Topics: under the Notifications setting of a followed topic set to All Stories")
+		}
+	}
+
+	/// VoiceOver: "Notifications for Economy". The setting is the value.
+	static func notificationsAccessibilityLabel(_ name: String) -> String {
+		let format = NSLocalizedString("Notifications for %@", comment: "Topics: accessibility label of a followed topic’s bell, which chooses its notification setting; %@ is the topic’s name")
+		return String.localizedStringWithFormat(format, name)
 	}
 
 	// MARK: - Editor

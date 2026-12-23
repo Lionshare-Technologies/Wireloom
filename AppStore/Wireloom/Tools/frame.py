@@ -6,7 +6,8 @@
 The device is chosen from the capture's size:
     1206 x 2622  iPhone 17 Pro simulator  ->  1206 x 2622 output
     2064 x 2752  iPad 13-inch simulator   ->  2064 x 2752 output
-Pass --device iphone|ipad to force it (a capture of another size is then fitted to
+    2690 x 1800  Mac window, 1345 x 900 points on a Retina display  ->  2880 x 1800 output
+Pass --device iphone|ipad|mac to force it (a capture of another size is then fitted to
 the slot, cropped from the top). Put "|" in the caption to choose the line break
 yourself; otherwise two-line captions are balanced automatically.
 
@@ -32,6 +33,8 @@ DEVICES = {
 		radius=92, pitch=22, ribbon_y=0.705),
 	"ipad": dict(W=2064, H=2752, raw=(2064, 2752), cap_top=96, cap_h=330, font=124, shot_w=1662, bottom=110,
 		radius=44, pitch=26, ribbon_y=0.705),
+	"mac": dict(W=2880, H=1800, raw=(2690, 1800), cap_top=64, cap_h=250, font=124, shot_w=2032, bottom=96,
+		radius=26, pitch=26, ribbon_y=0.62),
 }
 
 
@@ -102,7 +105,7 @@ def frame(capture, caption, out, device=None, keep_html=None):
 	if device is None:
 		matches = [k for k, d in DEVICES.items() if d["raw"] == size]
 		if not matches:
-			raise SystemExit(f"{capture} is {size[0]} x {size[1]}; expected 1206 x 2622 (iPhone) or 2064 x 2752 (iPad). "
+			raise SystemExit(f"{capture} is {size[0]} x {size[1]}; expected 1206 x 2622 (iPhone), 2064 x 2752 (iPad) or 2690 x 1800 (Mac). "
 				"Pass --device to fit it anyway.")
 		device = matches[0]
 	d = DEVICES[device]

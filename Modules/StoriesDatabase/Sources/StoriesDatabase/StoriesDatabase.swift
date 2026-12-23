@@ -91,6 +91,19 @@ public final class StoriesDatabase: Sendable {
 		}
 	}
 
+	/// The stories with these IDs, whatever their dates, in no particular order.
+	public func fetchStories(withIDs storyIDs: Set<String>) async -> [Story] {
+		guard !storyIDs.isEmpty else {
+			return []
+		}
+		return await withCheckedContinuation { continuation in
+			queue.runInDatabase { database in
+				let stories = self.storyArticlesTable.fetchStories(withIDs: Array(storyIDs), in: database)
+				continuation.resume(returning: stories)
+			}
+		}
+	}
+
 	/// Stored features of the members of stories whose newest member is on or after `date`.
 	public func fetchFeatures(forStoriesEndingOnOrAfter date: Date) async -> [ArticleKey: MemberFeatures] {
 		await withCheckedContinuation { continuation in
@@ -130,6 +143,27 @@ public final class StoriesDatabase: Sendable {
 	}
 
 	// MARK: - Deleting
+
+	/// Deletes stories whose newest member is before `date`, with their
+	/// members, features and summaries, except the stories in `retainedStoryIDs`.
+	public func deleteStories(endingBefore date: Date, retaining retainedStoryIDs: Set<String>) async {
+		guard !retainedStoryIDs.isEmpty else {
+			await deleteStories(endingBefore: date)
+			return
+		}
+		await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+			queue.runInTransaction { database in
+				let expiredStoryIDs = self.storiesTable.storyIDs(endingBefore: date, in: database).filter { !retainedStoryIDs.contains($0) }
+				if !expiredStoryIDs.isEmpty {
+					self.deleteSummaries(ofStories: expiredStoryIDs, in: database)
+					self.storyArticlesTable.deleteMembers(ofStories: expiredStoryIDs, in: database)
+					self.storiesTable.deleteStories(expiredStoryIDs, in: database)
+					self.articleFeaturesTable.deleteOrphanedFeatures(in: database)
+				}
+				continuation.resume()
+			}
+		}
+	}
 
 	/// Deletes stories whose newest member is before `date`, with their
 	/// members, features and summaries.

@@ -33,7 +33,7 @@ import Foundation
 
 	/// Whose account the data is in. Shown with `person.crop.circle.badge.checkmark`.
 	static var ownershipText: String {
-		NSLocalizedString("Your feed list, your read and starred status, and your starred articles are stored in your own iCloud account, not on any Wireloom server.", comment: "Introduction, iCloud page: whose account the data is stored in")
+		NSLocalizedString("Your feed list, your read and starred status, your starred articles, your topics and your saved stories are stored in your own iCloud account, not on any Wireloom server.", comment: "Introduction, iCloud page: whose account the data is stored in")
 	}
 
 	/// That iCloud is Apple's service. Shown with `exclamationmark.circle`.

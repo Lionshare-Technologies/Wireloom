@@ -31,7 +31,7 @@ What is unfinished, unverified or limited in Wireloom, gathered from the plan an
 - **Relaunch after reading another source** (Mac). The row's own article comes back, not the other source. On iOS a launch opens no article.
 - **Stories list.** Each story is listed by its most recent article. When another source covers the story, the row changes to that newer article, so a story you have read shows as unread again.
 - **Mark All as Read** in Stories and Coverage Gaps marks every source's unread article in the listed stories, not only the listed article. Marking one article as read marks only that article.
-- **The introduction** can be reopened on iOS from Settings > Stories > How Stories Work. On the Mac it can only be reopened from the Debug menu. Both include the AI summaries screen.
+- **The introduction** can be reopened on iOS from Settings > Help > Welcome Tour. On the Mac it can only be reopened from the Debug menu. Both include the AI summaries screen.
 - **Local summaries on a device that cannot use them.** The Local choice stays in the list, dimmed, with the reason in place of its subtitle. In the Mac Stories settings it is a dimmed item in the Summaries pop-up button, and the reason is its tooltip.
 - **The Mac Stories settings pane changes height** when the summary choice changes, because the rows for the key, the models and the Reading Limits show only when they apply. The pane is wider than before: the automatic-start checkbox's label is on one line. The Mac introduction's summary sheet keeps one size and leaves empty space when Local or Disabled is chosen. Its choices are drawn as rows with a radio mark, not as system radio buttons, so that each can carry its subtitle.
 - **A summary's source can differ from the current choice.** A summary written by Claude stays, with its attribution saying so, after you switch to Local, until you choose Summarize Again; and the other way round.
@@ -92,4 +92,4 @@ See `StoryPipelinePerformance.md` for detail. In short:
 
 - Stories from the last 30 days, with each article's title and up to 400 characters of text, are kept in memory.
 - Once an hour, maintenance loads every tracked article (up to 30 days of them) from the articles databases to check it still exists.
-- The Stories and Coverage Gaps unread counts load the listed article of every story, for each account, whenever stories change.
+- Whether a story is opened is answered from each account's unread article IDs, all read into memory at launch and again whenever articles arrive (`StoryOpenedState`, `ReadingModel.md`).

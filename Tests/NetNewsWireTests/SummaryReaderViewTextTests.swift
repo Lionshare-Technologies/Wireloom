@@ -138,7 +138,12 @@ import StoryKit
 
 	@Test func disclaimerNamesWhereTheTextGoes() {
 		let first = "Wireloom will load each article’s web page on this device and use its full text to write AI Summaries and Coverage Gap analysis, instead of only the text in the feed."
-		let rest = "\n\nSome publishers’ terms of service do not allow their pages to be read or processed by automated tools or AI. Turning this on could violate the terms of service of some of your feeds. You are responsible for checking the terms of the sources you subscribe to.\n\nYou can turn this off at any time in Settings > Stories."
+		#if os(macOS)
+		let settingsPath = "Settings > Stories"
+		#else
+		let settingsPath = "Settings > AI Summaries"
+		#endif
+		let rest = "\n\nSome publishers’ terms of service do not allow their pages to be read or processed by automated tools or AI. Turning this on could violate the terms of service of some of your feeds. You are responsible for checking the terms of the sources you subscribe to.\n\nYou can turn this off at any time in \(settingsPath)."
 
 		#expect(StorySummaryStrings.readerViewTextDisclaimerTitle == "Use Reader View Text for AI Summaries?")
 		#expect(StorySummaryStrings.readerViewTextDisclaimerMessage(for: .local) == first + rest)

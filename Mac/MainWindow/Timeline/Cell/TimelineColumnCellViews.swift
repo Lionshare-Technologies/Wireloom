@@ -24,9 +24,12 @@ final class TimelineUnreadColumnCellView: NSTableCellView {
 			unreadIndicatorView.isHidden = !isUnread
 			// The dot is the only cue, so VoiceOver gets the word instead. Read rows say nothing.
 			setAccessibilityElement(isUnread)
-			setAccessibilityLabel(isUnread ? NSLocalizedString("Unread", comment: "Unread") : nil)
+			setAccessibilityLabel(isUnread ? indicatorAccessibilityLabel : nil)
 		}
 	}
+
+	/// Wireloom: what the dot means. In Stories and Coverage Gaps it marks a new story. Set before `isUnread`.
+	var indicatorAccessibilityLabel = NSLocalizedString("Unread", comment: "Unread")
 
 	override var backgroundStyle: NSView.BackgroundStyle {
 		didSet {
@@ -61,15 +64,34 @@ final class TimelineStarColumnCellView: NSTableCellView {
 
 	var isStarred = false {
 		didSet {
-			starImageView.isHidden = !isStarred
-			setAccessibilityElement(isStarred)
-			setAccessibilityLabel(isStarred ? NSLocalizedString("Starred", comment: "Starred") : nil)
+			updateMark()
+		}
+	}
+
+	/// Wireloom: in Stories and Coverage Gaps the column shows the saved bookmark, and no star.
+	var isSavedStory = false {
+		didSet {
+			updateMark()
 		}
 	}
 
 	override var backgroundStyle: NSView.BackgroundStyle {
 		didSet {
+			updateMark()
+		}
+	}
+
+	private func updateMark() {
+		starImageView.isHidden = !isStarred && !isSavedStory
+		setAccessibilityElement(isStarred || isSavedStory)
+		if isSavedStory {
+			starImageView.image = TimelineSavedMark.image(pointSize: 11.0)
+			starImageView.contentTintColor = backgroundStyle == .emphasized ? .white : NSColor.controlAccentColor
+			setAccessibilityLabel(StorySavingStrings.savedTitle)
+		} else {
+			starImageView.image = Assets.Images.timelineStar
 			starImageView.contentTintColor = backgroundStyle == .emphasized ? .white : Assets.Colors.star
+			setAccessibilityLabel(isStarred ? NSLocalizedString("Starred", comment: "Starred") : nil)
 		}
 	}
 

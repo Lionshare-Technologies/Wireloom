@@ -26,6 +26,8 @@ final class TimelineTableCellView: NSTableCellView {
 	/// A thumbnail view with no image is exactly that: the placeholder color, with the thumbnail’s corners.
 	private let thumbnailBackingView = ThumbnailView()
 	private let coverageLineView = TimelineCoverageLineView() // Wireloom
+	private let updatedTagView = TimelineUpdatedTagView() // Wireloom: see TimelineStoryRow.swift
+	private let savedMarkView = TimelineSavedMark.makeImageView() // Wireloom
 
 	private var starView = TimelineTableCellView.imageView(with: Assets.Images.timelineStar, scaling: .scaleNone)
 
@@ -79,6 +81,7 @@ final class TimelineTableCellView: NSTableCellView {
 			unreadIndicatorView.isEmphasized = isEmphasized
 			updateStarView()
 			updateCoverageLineBackgroundStyle()
+			updateStoryMarksBackgroundStyle()
 		}
 	}
 
@@ -87,6 +90,7 @@ final class TimelineTableCellView: NSTableCellView {
 			unreadIndicatorView.isSelected = isSelected
 			updateStarView()
 			updateCoverageLineBackgroundStyle()
+			updateStoryMarksBackgroundStyle()
 		}
 	}
 
@@ -146,6 +150,8 @@ final class TimelineTableCellView: NSTableCellView {
 		thumbnailBackingView.setFrameIfNotEqual(layoutRects.thumbnailRect)
 		starView.setFrameIfNotEqual(layoutRects.starRect)
 		coverageLineView.setFrameIfNotEqual(layoutRects.coverageRect)
+		updatedTagView.setFrameIfNotEqual(layoutRects.updatedTagRect)
+		savedMarkView.setFrameIfNotEqual(layoutRects.savedMarkRect)
 	}
 }
 
@@ -210,6 +216,7 @@ private extension TimelineTableCellView {
 		summaryView.font = cellAppearance.textFont
 		textView.font = cellAppearance.textOnlyFont
 		coverageLineView.font = TimelineCoverageLineView.font(for: cellAppearance)
+		updatedTagView.font = TimelineUpdatedTagView.font(for: cellAppearance)
 	}
 
 	func addSubviewAtInit(_ view: NSView, hidden: Bool) {
@@ -232,13 +239,16 @@ private extension TimelineTableCellView {
 		addSubviewAtInit(thumbnailView, hidden: true)
 		addSubviewAtInit(starView, hidden: true)
 		addSubviewAtInit(coverageLineView, hidden: true)
+		addSubviewAtInit(updatedTagView, hidden: true)
+		addSubviewAtInit(savedMarkView, hidden: true)
 
 		makeTextFieldColorsNormal()
 	}
 
 	func updatedLayoutRects() -> TimelineCellLayout {
 
-		return TimelineCellLayout.layoutIncludingCoverageLine(width: bounds.width, height: bounds.height, cellData: cellData, appearance: cellAppearance)
+		let layout = TimelineCellLayout.layoutIncludingCoverageLine(width: bounds.width, height: bounds.height, cellData: cellData, appearance: cellAppearance)
+		return layout.addingStoryMarks(cellData: cellData, appearance: cellAppearance) // Wireloom
 	}
 
 	func updateTitleView() {
@@ -297,7 +307,11 @@ private extension TimelineTableCellView {
 	}
 
 	func updateUnreadIndicator() {
-		let hidesIndicator = cellData.read || cellData.starred
+		// Wireloom: in Stories and Coverage Gaps the dot marks a story new since the last visit.
+		let hidesIndicator = !cellData.showsLeadingIndicator
+		let isNewStoryDot = cellData.storyRow != nil && !hidesIndicator
+		unreadIndicatorView.setAccessibilityElement(isNewStoryDot)
+		unreadIndicatorView.setAccessibilityLabel(isNewStoryDot ? MacStoryListStrings.newStoryAccessibilityLabel : nil)
 		if !hidesIndicator {
 			stopUnreadIndicatorFade()
 		}
@@ -318,7 +332,7 @@ private extension TimelineTableCellView {
 		guard let oldCellData, let cellData, window != nil, !unreadIndicatorView.isHidden, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
 			return false
 		}
-		return !oldCellData.read && !oldCellData.starred && cellData.read && !cellData.starred
+		return oldCellData.showsLeadingIndicator && !cellData.showsLeadingIndicator && !cellData.showsStar
 	}
 
 	/// An explicit animation of the dot’s layer, so nothing else in the cell moves or animates.
@@ -344,7 +358,7 @@ private extension TimelineTableCellView {
 
 	func updateStarView() {
 		starView.contentTintColor = (isSelected && isEmphasized) ? .white : Assets.Colors.star
-		showOrHideView(starView, !cellData.starred)
+		showOrHideView(starView, !cellData.showsStar) // Wireloom: story rows show the saved bookmark instead
 	}
 
 	/// Wireloom: true when the article has no picture and the feed’s icon is drawn in the thumbnail’s slot instead.
@@ -438,6 +452,25 @@ private extension TimelineTableCellView {
 		showOrHideView(coverageLineView, coverage == nil)
 	}
 
+	/// Wireloom: the Updated tag and the saved bookmark of a story row.
+	func updateStoryMarks() {
+		let storyRow = cellData?.storyRow
+		let hidesTag = !(storyRow?.hasUpdate ?? false)
+		let hidesSavedMark = !(storyRow?.isSaved ?? false)
+		if updatedTagView.isHidden != hidesTag || savedMarkView.isHidden != hidesSavedMark {
+			// The coverage line ends before the tag.
+			needsLayout = true
+		}
+		showOrHideView(updatedTagView, hidesTag)
+		showOrHideView(savedMarkView, hidesSavedMark)
+	}
+
+	func updateStoryMarksBackgroundStyle() {
+		let isOnEmphasizedSelection = isSelected && isEmphasized
+		updatedTagView.isOnEmphasizedSelection = isOnEmphasizedSelection
+		savedMarkView.contentTintColor = isOnEmphasizedSelection ? NSColor.white : NSColor.controlAccentColor
+	}
+
 	/// Wireloom: the coverage line’s text and bar follow the row’s selection.
 	func updateCoverageLineBackgroundStyle() {
 		coverageLineView.backgroundStyle = (isSelected && isEmphasized) ? .emphasized : .normal
@@ -474,5 +507,6 @@ private extension TimelineTableCellView {
 		updateIcon()
 		updateThumbnail()
 		updateCoverageLine()
+		updateStoryMarks()
 	}
 }

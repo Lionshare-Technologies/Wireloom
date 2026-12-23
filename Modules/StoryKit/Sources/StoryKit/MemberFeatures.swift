@@ -7,7 +7,8 @@ import Foundation
 
 /// What the engine derives from an article's text. Storing it avoids
 /// recomputing it after relaunch; it is reused only when `embedderIdentifier`
-/// matches the embedder in use.
+/// matches the clusterer's `featuresIdentifier` (the embedder in use and
+/// StoryKit's text preparation).
 public struct MemberFeatures: Sendable, Hashable, Codable {
 
 	public let embedderIdentifier: String

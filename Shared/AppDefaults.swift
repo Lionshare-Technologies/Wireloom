@@ -23,7 +23,6 @@ enum AppDefaults {
 		static let currentThemeName = "currentThemeName"
 		static let articleContentJavascriptEnabled = "articleContentJavascriptEnabled"
 		static let unreadCountDisplay = "unreadCountDisplay"
-		static let badgeCount = "badgeCount"
 		static let markReadBehavior = "markReadBehavior"
 		static let timelineThumbnailsDisplay = "timelineThumbnailsDisplay"
 		static let timelineFeedIconsDisplay = "timelineFeedIconsDisplay"
@@ -50,8 +49,7 @@ enum AppDefaults {
 			Key.timelineGroupByFeed: false,
 			Key.currentThemeName: defaultThemeName,
 			Key.articleContentJavascriptEnabled: true,
-			Key.badgeCount: BadgeCount.stories.rawValue, // Wireloom
-			Key.markReadBehavior: MarkReadBehavior.selectionAndShown.rawValue, // Wireloom: NetNewsWire’s default is selection
+			Key.markReadBehavior: MarkReadBehavior.selection.rawValue, // Wireloom 1.2: When Opened. A stored choice is kept.
 			Key.timelineThumbnailsDisplay: TimelineThumbnailsDisplay.small.rawValue, // Wireloom: NetNewsWire’s default is none
 			Key.timelineFeedIconsDisplay: TimelineFeedIconsDisplay.automatic.rawValue,
 			Key.userInterfaceColorPalette: UserInterfaceColorPalette.automatic.rawValue,
@@ -136,20 +134,6 @@ enum AppDefaults {
 		set {
 			UserDefaults.standard.set(newValue.rawValue, forKey: Key.unreadCountDisplay)
 			NotificationCenter.default.post(name: .unreadCountDisplaySettingDidChange, object: nil)
-		}
-	}
-
-	/// Wireloom: the smart feed whose unread count is the number on the app’s icon.
-	static var badgeCount: BadgeCount {
-		get {
-			guard let rawValue = UserDefaults.standard.string(forKey: Key.badgeCount) else {
-				return .stories
-			}
-			return BadgeCount(rawValue: rawValue) ?? .stories
-		}
-		set {
-			UserDefaults.standard.set(newValue.rawValue, forKey: Key.badgeCount)
-			NotificationCenter.default.post(name: .badgeCountSettingDidChange, object: nil)
 		}
 	}
 

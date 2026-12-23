@@ -35,6 +35,15 @@ extension WebViewController {
 			}
 			return true
 		}
+		if ArticleTopicsSection.isTopicLink(url) {
+			// A topic under the article: the Topics sheet on that topic, over the article.
+			if let topicID = ArticleTopicsSection.topicID(forLink: url) {
+				DispatchQueue.main.async { [weak self] in
+					self?.coordinator?.showTopics(topicID: topicID)
+				}
+			}
+			return true
+		}
 		guard let linkedArticle = ArticleCoverageSection.article(forLink: url), let coordinator else {
 			return true
 		}

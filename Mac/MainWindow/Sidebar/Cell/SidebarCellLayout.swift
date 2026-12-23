@@ -35,7 +35,7 @@ import RSCore
 		rTextField = rTextField.centeredVertically(in: bounds)
 
 		let unreadCountSize = unreadCountView.intrinsicContentSize
-		let unreadCountIsHidden = unreadCountView.unreadCountText == nil
+		let unreadCountIsHidden = unreadCountView.isEmpty // Wireloom: or the new-stories dot
 
 		var rUnread = NSRect.zero
 		if !unreadCountIsHidden {

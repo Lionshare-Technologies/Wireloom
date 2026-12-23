@@ -36,7 +36,7 @@ With a keyboard, Command-1 to Command-5 open Stories, Coverage Gaps, Starred, To
 The **Mark as Read** setting decides when articles are marked as read without you marking them. It is in Settings > General, on the Mac and on iPhone and iPad.
 
 - **When opened or shown in the Timeline** (the default). An article is marked as read when you open it. An unread row is also marked as read once at least half of it has been visible in the Timeline for one second, and its unread dot fades out. The row stays in the Timeline. A row that leaves the screen before the second is up starts again when it comes back.
-- **When selected.** An article is marked as read when you open it.
+- **When opened.** An article is marked as read when you open it.
 - **Manually only.** Articles are marked as read only when you mark them.
 
 In Stories and Coverage Gaps, a story marked as read by being shown, or by being opened, has every source's article in that story marked as read. In other lists only the row's own article is marked. **Mark All as Read** in Stories and Coverage Gaps also marks every source's article in the stories it lists.
@@ -73,13 +73,13 @@ A row in Stories, and in Coverage Gaps, stands for the whole story, so it names 
 
 - The image comes from the feed's own data for the listed article, chosen the same way as the thumbnail in any other list. Nothing is fetched from the article's web page.
 - If that article has no image, Wireloom uses the first image among the story's other articles, most recent first. If none has one, the row has no image and the text uses the space.
-- Whether a row has a picture, and where, follows Settings > Timeline > Thumbnails, as in every list: see How rows look, below.
+- Whether a row has a picture, and where, follows the Thumbnails setting (Settings > Timeline on the Mac, Settings > Article Lists on iPhone and iPad), as in every list: see How rows look, below.
 
 The source is named where you read: at the top of the article, as always.
 
 ### How rows look
 
-Three settings in Settings > Timeline decide what a row of the article list shows beside its text: **Thumbnails** (None, Small or Large), **Feed Icons** (Automatic, Always or Never) and **Feed Icon Size** (Small, 36 points; Medium, 48; Large, 76). On a new install Thumbnails is Small, Feed Icons is Automatic, and Feed Icon Size is Large on the Mac and Medium on iPhone and iPad.
+Three settings in Settings > Timeline (Settings > Article Lists on iPhone and iPad) decide what a row of the article list shows beside its text: **Thumbnails** (None, Small or Large), **Feed Icons** (Automatic, Always or Never) and **Feed Icon Size** (Small, 36 points; Medium, 48; Large, 76). On a new install Thumbnails is Small, Feed Icons is Automatic, and Feed Icon Size is Large on the Mac and Medium on iPhone and iPad.
 
 In ordinary lists (Today, All Unread, Starred, folders, search results and single feeds):
 
@@ -131,11 +131,11 @@ If you quit while reading another source, the story's row is selected when you c
 
 ### Settings
 
-On the Mac, open Settings from the Wireloom menu (Command-comma) and choose Stories. On iPhone and iPad, open Settings from the gear button at the top left of the Feeds tab and choose Stories.
+On the Mac, open Settings from the Wireloom menu (Command-comma) and choose Stories. On iPhone and iPad, open Settings from the gear button at the top left of the Feeds tab. There the settings are on three screens: Stories, Coverage Gaps and AI Summaries.
 
 - **Group articles published within**: 1 day, 2 days, 3 days (the default), 5 days or 1 week. A longer window joins follow-up articles to the original story, but also joins more unrelated ones. Changing it regroups recent articles.
-- **Coverage gap sensitivity** and **Include Closed Gaps**: see Coverage Gaps below.
-- **Label Feeds**: opens Feed Lean Labels (see below).
+- **Coverage gap sensitivity** and **Include Closed Gaps**: see Coverage Gaps below. On iPhone and iPad they are in Settings > Coverage Gaps.
+- **Label Feeds**: opens Feed Lean Labels (see below). On iPhone and iPad it is **Feed Lean Labels**, in Settings and in Settings > Coverage Gaps.
 
 ### The number on the icon
 
@@ -160,7 +160,7 @@ The list was compiled for Wireloom from each outlet's general public reputation,
 ### Setting a label
 
 - **One feed**: select the feed and open the inspector. On the Mac, choose a position in the lean control; a suggestion has a dashed outline until you confirm it. On iPhone and iPad, tap **Lean** and choose a position.
-- **All feeds**: open **Feed Lean Labels** from the Stories settings. It lists every feed with its label. You can confirm suggestions one at a time or with **Confirm All Suggestions**, change any label, or clear it.
+- **All feeds**: open **Feed Lean Labels** from the Stories settings on the Mac, or from Settings on iPhone and iPad. It lists every feed with its label. You can confirm suggestions one at a time or with **Confirm All Suggestions**, change any label, or clear it.
 
 Coverage updates as soon as you change a label.
 
@@ -207,7 +207,7 @@ The introduction has four pages, each shown once: Welcome to Wireloom, AI Summar
 Showing the page turns nothing on. Under **What to know** it says:
 
 - Apple encrypts your iCloud data in transit and on its servers. Apple holds the keys for this data, so it is not end-to-end encrypted.
-- Your feed list, your read and starred status, and your starred articles are stored in your own iCloud account, not on any Wireloom server.
+- Your feed list, your read and starred status, your starred articles, your topics and your saved stories are stored in your own iCloud account, not on any Wireloom server.
 - iCloud is Apple’s service. Apple controls it and its terms, and can change either at any time.
 - Lean labels, your AI summary choice and your API key are not synced. They stay on this device.
 
@@ -283,7 +283,7 @@ Wireloom can summarize the article you are reading, or a whole story across its 
 
 ### Choosing how summaries are written
 
-You choose in the Stories settings (on the Mac, Wireloom > Settings > Stories; on iPhone and iPad, Settings > Stories), and the introduction asks you the first time:
+You choose in the Stories settings (on the Mac, Wireloom > Settings > Stories; on iPhone and iPad, Settings > AI Summaries), and the introduction asks you the first time:
 
 - **Apple Intelligence (Local)** (on this device). Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and writes the summary on your device with Apple's on-device model. The text is not sent to any AI service, and there is no key and no cost. It needs a device that supports Apple Intelligence, running iOS 26, iPadOS 26 or macOS 26 or later; elsewhere the choice is dimmed, with the reason. Its summaries are plainer, and it reads at most 6 sources of a story.
 - **Claude** (your own Anthropic API key). When you press Summarize, Wireloom uses each article's text from its feed, or from its page in Reader View if you turn on Use Reader View Text, and sends that text, with source names and your lean labels, to Anthropic. The request uses your own API key and is billed to your Anthropic account. Nothing is sent until you press Summarize.
@@ -331,11 +331,11 @@ Many feeds carry only a few sentences per article. When the feed text is short (
 
 For one article it says "…which is short for this article." The Coverage Gap panel's AI section shows the same warning, ending "This analysis may be incomplete." When a feed has no text at all for an article, the panel says **No Text in the Feed** and offers **Open in Browser**.
 
-To hide the warning, press its close button. **Just This One** hides it for that article or story. **For All Articles and Stories** turns off **Warn About Limited Source Text** in Settings > Stories; turn that switch on to see the warning again.
+To hide the warning, press its close button. **Just This One** hides it for that article or story. **For All Articles and Stories** turns off **Warn About Limited Source Text** in Settings > Stories (Settings > AI Summaries on iPhone and iPad); turn that switch on to see the warning again.
 
 ### Use Reader View Text
 
-The warning's **Use Reader View Text…** button, and the **Use Reader View Text** switch in Settings > Stories, let AI summaries and Coverage Gap analysis use each article's full text from its web page. Before it is turned on, Wireloom asks:
+The warning's **Use Reader View Text…** button, and the **Use Reader View Text** switch in Settings > Stories (Settings > AI Summaries on iPhone and iPad), let AI summaries and Coverage Gap analysis use each article's full text from its web page. Before it is turned on, Wireloom asks:
 
 > **Use Reader View Text for AI Summaries?**
 >
@@ -345,7 +345,9 @@ The warning's **Use Reader View Text…** button, and the **Use Reader View Text
 >
 > You can turn this off at any time in Settings > Stories.
 
-With Claude chosen, the first paragraph ends "That text is sent to Anthropic with your API key." **Cancel** leaves the setting off. **I Understand, Turn On** turns it on. Turning it off in Settings > Stories needs no confirmation.
+On iPhone and iPad the last line names Settings > AI Summaries.
+
+With Claude chosen, the first paragraph ends "That text is sent to Anthropic with your API key." **Cancel** leaves the setting off. **I Understand, Turn On** turns it on. Turning it off in Settings needs no confirmation.
 
 Nothing is rewritten by itself. A summary written from feed text stays as it is; once Use Reader View Text is on, it shows "This summary was written only from the text in the feed." with an **Update** button, which writes it again from the full text.
 

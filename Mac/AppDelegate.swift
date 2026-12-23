@@ -126,12 +126,12 @@ let appName = "Wireloom"
 		// Register before window restoration, which happens before applicationDidFinishLaunching.
 		AppDefaults.registerDefaults()
 
+		// Wireloom: before the accounts are made, so their cleanup keeps the articles of saved stories.
+		SavedStories.protectArticlesFromCleanup()
 		AccountManager.shared.start()
 
 		NotificationCenter.default.addObserver(self, selector: #selector(unreadCountDidChange(_:)), name: .UnreadCountDidChange, object: AccountManager.shared)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUnreadCountDisplaySettingDidChange(_:)), name: .unreadCountDisplaySettingDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(handleBadgeCountSettingDidChange(_:)), name: .badgeCountSettingDidChange, object: nil)
-		NotificationCenter.default.addObserver(self, selector: #selector(smartFeedUnreadCountDidChange(_:)), name: .UnreadCountDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleUserInterfaceColorPaletteDidUpdate(_:)), name: .userInterfaceColorPaletteDidUpdate, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(inspectableObjectsDidChange(_:)), name: .InspectableObjectsDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(importDownloadedTheme(_:)), name: .didEndDownloadingTheme, object: nil)
@@ -273,6 +273,7 @@ let appName = "Wireloom"
 		UNUserNotificationCenter.current().delegate = self
 		UserNotificationManager.shared.start()
 		StoryCoordinator.shared.start()
+		StoryNotificationCenter.shared.start()
 
 		#if DEBUG
 		refreshTimer!.update()
@@ -386,20 +387,6 @@ let appName = "Wireloom"
 		updateDockBadge()
 	}
 
-	@objc func handleBadgeCountSettingDidChange(_ notification: Notification) {
-		updateDockBadge()
-	}
-
-	/// Wireloom: the Dock badge follows the smart feed the Badge Count setting names.
-	@objc func smartFeedUnreadCountDidChange(_ note: Notification) {
-		guard note.object is SmartFeed else {
-			return
-		}
-		if SmartFeedsController.shared.isBadgeFeed(note.object, for: AppDefaults.badgeCount) {
-			CoalescingQueue.standard.add(self, #selector(updateDockBadge))
-		}
-	}
-
 	@objc func handleUserInterfaceColorPaletteDidUpdate(_ notification: Notification) {
 		applyUserInterfaceColorPalette()
 	}
@@ -506,10 +493,6 @@ let appName = "Wireloom"
 			return AccountManager.shared.activeAccounts.contains(where: { !$0.behaviors.contains(where: { $0 == .disallowOPMLImports }) })
 		}
 
-		if item.action == #selector(addAppNews(_:)) {
-			return !isDisplayingSheet && !AccountManager.shared.anyAccountHasNetNewsWireNewsSubscription() && !AccountManager.shared.activeAccounts.isEmpty
-		}
-
 		if item.action == #selector(showAddFeedWindow(_:)) || item.action == #selector(showBrowseSources(_:)) || item.action == #selector(showAddFolderWindow(_:)) {
 			return !isDisplayingSheet && !AccountManager.shared.activeAccounts.isEmpty
 		}
@@ -544,6 +527,14 @@ let appName = "Wireloom"
 	// MARK: UNUserNotificationCenterDelegate
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+		// Wireloom: while the app is in front, a story notification goes in the Notifications list with no banner or sound.
+		if StoryNotificationCenter.isStoryNotification(identifier: notification.request.identifier) {
+			Task { @MainActor in
+				StoryNotificationCenter.shared.notificationDidArrive()
+			}
+			completionHandler([])
+			return
+		}
         completionHandler([.banner, .badge, .sound])
     }
 
@@ -567,7 +558,12 @@ let appName = "Wireloom"
 			case UserNotificationManager.ActionIdentifier.markAsStarred:
 				handleMarkAsStarred(userInfo: userInfo)
 			default:
-				mainWindowController?.handle(response)
+				// Wireloom: a story notification opens its story, or the Notifications list.
+				if let target = StoryNotificationCenter.shared.target(for: response) {
+					createAndShowMainWindowIfNecessary().open(target)
+				} else {
+					mainWindowController?.handle(response)
+				}
 			}
 			wrappedCompletionHandler.value()
 		}
@@ -595,11 +591,8 @@ let appName = "Wireloom"
 
 	// MARK: - Dock Badge
 	@objc func updateDockBadge() {
-		Task { @MainActor in
-			// Wireloom: the badge counts the smart feed the Badge Count setting names.
-			let badgeUnreadCount: Int = SmartFeedsController.shared.badgeUnreadCount(for: AppDefaults.badgeCount, allUnreadCount: self.unreadCount)
-			NSApplication.shared.dockTile.badgeLabel = AppDefaults.unreadCountDisplay.text(for: badgeUnreadCount) ?? ""
-		}
+		// Wireloom 1.2: no unread count on the Dock badge. It is the number of unseen story notifications; StoryNotificationCenter sets it.
+		StoryNotificationCenter.shared.updateBadge()
 	}
 
 	// MARK: - Actions
@@ -767,13 +760,6 @@ let appName = "Wireloom"
 
 		exportOPMLController = ExportOPMLWindowController()
 		exportOPMLController?.runSheetOnWindow(windowController.window!)
-	}
-
-	@IBAction func addAppNews(_ sender: Any?) {
-		if AccountManager.shared.anyAccountHasNetNewsWireNewsSubscription() {
-			return
-		}
-		addFeed(AccountManager.netNewsWireNewsURL, name: "NetNewsWire News")
 	}
 
 	@IBAction func openWebsite(_ sender: Any?) {

@@ -199,7 +199,7 @@ There is no Subscriptions tab on iOS. The tabs are **Stories, Coverage Gaps, Fee
 
 ## 6. Onboarding round (owner, 15 December 2026)
 
-After the first device build. Order of the introduction is now: **1 Welcome**, **2 AI Summaries**, **3 iCloud**, **4 Choose Your Sources**. Each page keeps its own "was shown" flag, so someone who has seen the earlier pages is shown only the new ones, once.
+After the first device build. Order of the introduction is now: **1 Welcome**, **2 AI Summaries**, **3 iCloud**, **4 Choose Your Sources**. Each page keeps its own flag, so someone who has completed the earlier pages is shown only the new ones. Since 1.1 a page counts as completed when the reader leaves it forwards through its own button, not when it appears, so quitting part way resumes at the first page not completed; on iOS the introduction at launch can no longer be swiped away (iOSNavigation.md, "Introduction: flow and state").
 
 ### 6.1 Welcome to Wireloom
 

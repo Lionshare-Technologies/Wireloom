@@ -178,6 +178,11 @@ final class TimelineContainerViewController: NSViewController {
 		updateReadFilterButton()
 	}
 
+	/// Wireloom: a filter option of Stories or Coverage Gaps was turned on or off.
+	func storyListFilterDidChange() {
+		updateReadFilterButton()
+	}
+
 	// MARK: State Restoration
 
 	func restoreState(from state: TimelineWindowState?) {
@@ -304,7 +309,8 @@ private extension TimelineContainerViewController {
 
 		readFilteredButton.isHidden = false
 
-		if isReadFiltered {
+		// Wireloom: in Stories and Coverage Gaps the button opens the filter menu, and is filled while any option is on.
+		if isReadFiltered || !regularTimelineViewController.storyListFilter.isEmpty {
 			readFilteredButton.image = Assets.Images.filterActive
 		} else {
 			readFilteredButton.image = Assets.Images.filterInactive

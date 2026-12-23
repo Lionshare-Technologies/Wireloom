@@ -742,12 +742,6 @@
                                 </connections>
                             </menuItem>
                             <menuItem isSeparatorItem="YES" id="iyN-Fr-QXC"/>
-                            <menuItem title="Add NetNewsWire News Feed" id="cmP-uH-mS8">
-                                <modifierMask key="keyEquivalentModifierMask"/>
-                                <connections>
-                                    <action selector="addAppNews:" target="-1" id="xHC-9j-EpT"/>
-                                </connections>
-                            </menuItem>
                             <menuItem title="Open Application Support Folder" id="QxZ-DC-21I">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

@@ -452,6 +452,21 @@ public struct ArticleTextSample: Sendable, Hashable {
 		articlesTable.emptyCaches()
 	}
 
+	// MARK: - Protected Articles
+
+	/// Articles that cleanup keeps, whatever their age, read status or
+	/// presence in their feed: neither the startup cleanup of a sync system
+	/// (read articles over 90 days old) nor an update of a feed-based account
+	/// (articles gone from the feed for 30 days) deletes them. Articles of a
+	/// feed no longer subscribed to are still deleted. Replaces the previous set.
+	public func setProtectedArticleIDs(_ articleIDs: Set<String>) {
+		articlesTable.setProtectedArticleIDs(articleIDs)
+	}
+
+	public var protectedArticleIDs: Set<String> {
+		articlesTable.currentProtectedArticleIDs
+	}
+
 	// MARK: - Cleanup
 
 	/// Calls the various clean-up functions. To be used only at startup.
@@ -460,9 +475,14 @@ public struct ArticleTextSample: Sendable, Hashable {
 	/// 1) The database would grow to an inordinate size, and
 	/// 2) the app would become very slow.
 	public func cleanupDatabaseAtStartup(subscribedToFeedIDs: Set<String>) {
+		cleanupDatabaseAtStartup(subscribedToFeedIDs: subscribedToFeedIDs, now: Date())
+	}
+
+	/// `now` is for tests.
+	func cleanupDatabaseAtStartup(subscribedToFeedIDs: Set<String>, now: Date) {
 		Self.logger.debug("ArticlesDatabase: \(#function, privacy: .public) \(self.accountID, privacy: .public)")
 		if retentionStyle == .syncSystem {
-			articlesTable.deleteOldArticles()
+			articlesTable.deleteOldArticles(now: now)
 		}
 		articlesTable.deleteArticlesNotInSubscribedToFeedIDs(subscribedToFeedIDs)
 		articlesTable.deleteOldStatuses()
@@ -573,10 +593,10 @@ private extension ArticlesDatabase {
 		articlesTable.fetchArticlesMatchingWithArticleIDsAsync(searchString, articleIDs, completion)
 	}
 
-	func _update(parsedItems: Set<ParsedItem>, feedID: String, deleteOlder: Bool, completion: @escaping UpdateArticlesCompletionBlock) {
+	func _update(parsedItems: Set<ParsedItem>, feedID: String, deleteOlder: Bool, now: Date = Date(), completion: @escaping UpdateArticlesCompletionBlock) {
 		Self.logger.debug("ArticlesDatabase: \(#function, privacy: .public) \(self.accountID, privacy: .public)")
 		precondition(retentionStyle == .feedBased)
-		articlesTable.update(parsedItems, feedID, deleteOlder, completion)
+		articlesTable.update(parsedItems, feedID, deleteOlder, now: now, completion)
 	}
 
 	func _update(feedIDsAndItems: [String: Set<ParsedItem>], defaultRead: Bool, completion: @escaping UpdateArticlesCompletionBlock) {
@@ -608,5 +628,19 @@ private extension ArticlesDatabase {
 	func _fetchArticleIDsForStatusesWithoutArticlesNewerThanCutoffDate(_ completion: @escaping ArticleIDsCompletionBlock) {
 		Self.logger.debug("ArticlesDatabase: \(#function, privacy: .public) \(self.accountID, privacy: .public)")
 		articlesTable.fetchArticleIDsForStatusesWithoutArticlesNewerThanCutoffDate(completion)
+	}
+}
+
+// MARK: - Testing
+
+extension ArticlesDatabase {
+
+	/// As `updateAsync(parsedItems:feedID:deleteOlder:)`, as if at `now`. For tests.
+	func updateAsync(parsedItems: Set<ParsedItem>, feedID: String, deleteOlder: Bool, now: Date) async -> ArticleChanges {
+		await withCheckedContinuation { continuation in
+			_update(parsedItems: parsedItems, feedID: feedID, deleteOlder: deleteOlder, now: now) { articleChanges in
+				continuation.resume(returning: articleChanges)
+			}
+		}
 	}
 }

@@ -51,7 +51,8 @@ class CoordinatedNavigationController: UINavigationController {
 	}
 
 	@objc func markAllAsReadAndGoToNextUnread(_ sender: Any?) {
-		guard let coordinator else {
+		// Wireloom: does nothing in Stories and Coverage Gaps.
+		guard let coordinator, coordinator.canMarkAllAsReadInTimeline else {
 			return
 		}
 		if !coordinator.isTimelineUnreadAvailable {

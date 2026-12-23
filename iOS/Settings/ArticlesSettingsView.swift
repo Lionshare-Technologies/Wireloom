@@ -26,7 +26,6 @@ struct ArticlesSettingsView: View {
 				}
 			}
 			Section(String(localized: "Behavior", comment: "Behavior")) {
-				Toggle(String(localized: "Open Links in Wireloom", comment: "Open Links in Wireloom"), isOn: Binding(get: { !model.useSystemBrowser }, set: { AppDefaults.useSystemBrowser = !$0 }))
 				Toggle(String(localized: "Swipe Between Articles", comment: "Swipe Between Articles"), isOn: Binding(get: { model.articleSwipeNavigationEnabled }, set: { AppDefaults.articleSwipeNavigationEnabled = $0 }))
 			}
 			Section {
@@ -45,18 +44,12 @@ struct ArticlesSettingsView: View {
 /// Tracks the Articles behavior settings, updating when they change.
 @MainActor @Observable final class ArticlesSettingsModel {
 
-	private(set) var useSystemBrowser = AppDefaults.useSystemBrowser
 	private(set) var isArticleContentJavascriptEnabled = AppDefaults.isArticleContentJavascriptEnabled
 	private(set) var articleSwipeNavigationEnabled = AppDefaults.articleSwipeNavigationEnabled
 
 	init() {
-		NotificationCenter.default.addObserver(self, selector: #selector(handleUseSystemBrowserDidChange(_:)), name: .useSystemBrowserDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleArticleContentJavascriptEnabledDidChange(_:)), name: .articleContentJavascriptEnabledDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleArticleSwipeNavigationEnabledDidChange(_:)), name: .articleSwipeNavigationEnabledDidChange, object: nil)
-	}
-
-	@objc func handleUseSystemBrowserDidChange(_ notification: Notification) {
-		useSystemBrowser = AppDefaults.useSystemBrowser
 	}
 
 	@objc func handleArticleContentJavascriptEnabledDidChange(_ notification: Notification) {

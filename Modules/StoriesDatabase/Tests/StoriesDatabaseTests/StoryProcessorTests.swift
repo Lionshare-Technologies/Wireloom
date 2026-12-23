@@ -135,4 +135,29 @@ import StoriesDatabase
 		#expect(afterRemoval.story(containing: first.id)?.members.map(\.id) == [first.id])
 		#expect(await database.fetchCounts().articleCount == 1)
 	}
+
+	@Test func retainedStoriesOutliveTheRetention() async throws {
+		let processor = StoryProcessor(database: database)
+		let first = makeMember("a1", feedID: "feed-1", title: rateHeadlineA, date: hoursBefore(3))
+		let second = makeMember("a2", feedID: "feed-2", title: rateHeadlineB, date: hoursBefore(2))
+		let added = await processor.add([first, second], now: referenceDate)
+		let storyID = try #require(added.story(containing: first.id)?.id)
+		await processor.setRetainedStoryIDs([storyID])
+
+		let muchLater = referenceDate.addingTimeInterval(StoryProcessor.defaultRetention + 24 * 60 * 60)
+		let kept = await processor.prune(now: muchLater)
+		#expect(kept.story(withID: storyID)?.members.count == 2)
+		#expect(await database.fetchCounts().storyCount == 1)
+
+		// A new processor told about the save restores it, however old.
+		let restoredProcessor = StoryProcessor(database: database, retainedStoryIDs: [storyID])
+		let restored = await restoredProcessor.start(now: muchLater)
+		#expect(restored.story(withID: storyID)?.members.count == 2)
+
+		// Unsaved, it goes at the next prune.
+		await restoredProcessor.setRetainedStoryIDs([])
+		let pruned = await restoredProcessor.prune(now: muchLater)
+		#expect(pruned.stories.isEmpty)
+		#expect(await database.fetchCounts().storyCount == 0)
+	}
 }

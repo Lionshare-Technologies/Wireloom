@@ -3,10 +3,13 @@
 //  Wireloom
 //
 //  Shows the AI Summary panel over the article (design 4): a sheet with
-//  medium and large detents on iPhone and in compact width, and a 440 point
-//  popover from the Summarize button in regular width on iPad. The
-//  containers are the system's own. The sheet draws no background; the
-//  popover's is opaque (`PanelPopover`), so the article does not show through.
+//  medium and large detents on iPhone and in compact width, and the tall
+//  sheet (TallSheet) in regular width on iPad. While the summary choice needs
+//  setting up (Claude without a key, Local unavailable) the panel is only a
+//  note leading to Stories settings, and on iPad it is a 440 point popover
+//  from the Summarize button instead. The containers are the system's own.
+//  The sheets draw no background; the popover's is opaque (`PanelPopover`),
+//  so the article does not show through.
 //
 
 import UIKit
@@ -38,11 +41,15 @@ import StorySummarizer
 			return
 		}
 
-		let usesPopover = sourceItem != nil && viewController.traitCollection.horizontalSizeClass == .regular
+		let isRegularWidth = viewController.traitCollection.horizontalSizeClass == .regular
+		let usesPopover = sourceItem != nil && isRegularWidth && StorySummaryController.shared.summaryChoiceNeedsSetup
+		let usesTallSheet = !usesPopover && isRegularWidth && UIDevice.current.userInterfaceIdiom == .pad
 		let panelModel = makeModel(article: article, scope: scope, container: usesPopover ? .popover : .sheet)
-		let hostingController = UIHostingController(rootView: SummaryPanelView(model: panelModel))
+		let rootView = SummaryPanelView(model: panelModel)
+		let hostingController: UIHostingController<SummaryPanelView>
 
 		if usesPopover {
+			hostingController = UIHostingController(rootView: rootView)
 			hostingController.modalPresentationStyle = .popover
 			hostingController.sizingOptions = [.preferredContentSize]
 			panelModel.popoverMaximumHeight = PanelPopover.maximumHeight(forWindowHeight: viewController.view.window?.bounds.height)
@@ -52,7 +59,12 @@ import StorySummarizer
 				// In compact width the popover becomes the sheet.
 				Self.configure(popover.adaptiveSheetPresentationController, traitCollection: viewController.traitCollection)
 			}
+		} else if usesTallSheet {
+			// At compact width (Split View, Slide Over) the system shows its usual sheet.
+			hostingController = TallSheet.hostingController(rootView: rootView, presenter: viewController, phoneContentSize: nil)
+			hostingController.presentationController?.delegate = self
 		} else {
+			hostingController = UIHostingController(rootView: rootView)
 			hostingController.modalPresentationStyle = .pageSheet
 			if let sheet = hostingController.sheetPresentationController {
 				Self.configure(sheet, traitCollection: viewController.traitCollection)

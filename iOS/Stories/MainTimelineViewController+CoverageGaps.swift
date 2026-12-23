@@ -11,6 +11,9 @@
 //  - Stories uses the same configuration, decided here too so the two never
 //    compete for it: a screen while the reader follows fewer than two
 //    feeds, and "No Stories" when the list is empty (StoriesListScreen.swift).
+//  - Either list, filtered and empty, says which filter is responsible
+//    (StoryFilterEmptyScreen.swift), after the locked and fewer-than-two-feeds
+//    screens and before "No Stories" and "No Coverage Gaps".
 //  - A row that shows a badge, and every Coverage Gaps row, has Show
 //    Coverage Gap in its menu and as its VoiceOver custom action.
 //
@@ -21,13 +24,19 @@ import Articles
 import StoryKit
 
 /// A screen shown in place of a list's rows: Coverage Gaps locked or empty, Stories without enough
-/// sources or without stories.
+/// sources or without stories, and either list with a filter on that nothing passes.
 enum ListPlaceholder: Hashable {
 	case none
 	case coverageGapsLocked(CoverageGapFeedMix)
 	case noCoverageGaps
 	case storiesNeedSources(feedCount: Int)
 	case noStories
+	/// Followed Topics is on and the reader follows no topic.
+	case noFollowedTopics
+	/// Saved is on and the reader has saved no story.
+	case noSavedStories
+	/// The options in `filter` are on and no story passes them.
+	case noFilterMatches(filter: StoryListFilter, isCoverageGaps: Bool)
 }
 
 extension MainTimelineViewController {
@@ -51,6 +60,7 @@ extension MainTimelineViewController {
 			return
 		}
 		updateCoverageGapsTip()
+		updateStoryListHeader()
 		guard view.window != nil else {
 			return
 		}
@@ -70,6 +80,12 @@ extension MainTimelineViewController {
 			contentUnavailableConfiguration = storiesNeedSourcesConfiguration(feedCount: feedCount)
 		case .noStories:
 			contentUnavailableConfiguration = storiesEmptyConfiguration()
+		case .noFollowedTopics:
+			contentUnavailableConfiguration = filterEmptyConfiguration(.noFollowedTopics)
+		case .noSavedStories:
+			contentUnavailableConfiguration = filterEmptyConfiguration(.noSavedStories)
+		case .noFilterMatches(let filter, let isCoverageGaps):
+			contentUnavailableConfiguration = filterEmptyConfiguration(.noMatches(filter: filter, isCoverageGaps: isCoverageGaps))
 		}
 	}
 
@@ -81,7 +97,10 @@ extension MainTimelineViewController {
 			if !gapModel.isUnlocked {
 				return .coverageGapsLocked(gapModel.feedMix)
 			}
-			return rowCount == 0 ? .noCoverageGaps : .none
+			guard rowCount == 0 else {
+				return .none
+			}
+			return filterEmptyPlaceholder(isCoverageGaps: true) ?? .noCoverageGaps
 		}
 		guard isStoriesList, let state = StoriesListState.current(rowCount: rowCount) else {
 			return .none
@@ -90,8 +109,26 @@ extension MainTimelineViewController {
 		case .needsSources(let feedCount):
 			return .storiesNeedSources(feedCount: feedCount)
 		case .noStories:
-			return .noStories
+			return filterEmptyPlaceholder(isCoverageGaps: false) ?? .noStories
 		}
+	}
+
+	/// The screen for an empty list whose filter has an option on; nil while no option is on.
+	private func filterEmptyPlaceholder(isCoverageGaps: Bool) -> ListPlaceholder? {
+		guard let coordinator, !coordinator.isSearching else {
+			return nil
+		}
+		let filter = coordinator.storyListFilter
+		guard !filter.isEmpty else {
+			return nil
+		}
+		if filter.contains(.followedTopics) && TopicStore.shared.followedTopicIDs.isEmpty {
+			return .noFollowedTopics
+		}
+		if filter.contains(.saved) && SavedStories.shared.savedStoryIDs.isEmpty {
+			return .noSavedStories
+		}
+		return .noFilterMatches(filter: filter, isCoverageGaps: isCoverageGaps)
 	}
 
 	/// The one-time tip above the rows (design 10.6): while Coverage Gaps is unlocked and lists
@@ -164,6 +201,18 @@ private extension MainTimelineViewController {
 		}
 		return UIHostingConfiguration {
 			StoriesNeedSourcesScreen(feedCount: feedCount, browseSources: browseSources)
+		}
+	}
+
+	func filterEmptyConfiguration(_ kind: StoryFilterEmptyScreen.Kind) -> UIHostingConfiguration<StoryFilterEmptyScreen, EmptyView> {
+		let chooseTopics: () -> Void = { [weak self] in
+			self?.coordinator?.showTopics()
+		}
+		let clearFilters: () -> Void = { [weak self] in
+			self?.clearStoryListFilter()
+		}
+		return UIHostingConfiguration {
+			StoryFilterEmptyScreen(kind: kind, chooseTopics: chooseTopics, clearFilters: clearFilters)
 		}
 	}
 

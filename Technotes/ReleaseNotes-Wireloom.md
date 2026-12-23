@@ -1,5 +1,18 @@
 # Wireloom release notes
 
+## 1.0.1 for iPhone and iPad
+
+**[Download on the App Store](https://apps.apple.com/us/app/wireloom-news-reader/id6847161760)** (free).
+
+#### What's new
+
+- **Picture galleries.** Articles with many pictures, and pictures attached to an article, are shown as a tidy gallery. Tap a picture to see it whole. Each picture is shown once, even when a feed repeats it.
+- **Loading at a glance.** A picture that is still loading shows an activity indicator, and one that can't be fetched shows a symbol, not an empty space.
+- **Better on iPad.** Articles fill the width of the window, with pictures no taller than 40% of it. Add Feed, Feed Lean Labels and Settings open as tall sheets, and the AI Summary and Coverage Gap popovers are larger and easier to read.
+- **Clearer wording.** A source's political position is now called its lean everywhere in the app.
+
+Problems or ideas? Use the new bug report and feature request forms in [Issues](https://github.com/Lionshare-Technologies/Wireloom/issues/new/choose).
+
 ## 1.0 for iPhone and iPad
 
 The first release of Wireloom, a news reader for iPhone and iPad. Your news, woven together.

@@ -2,8 +2,9 @@
 //  CloudIntroductionPage.swift
 //  Wireloom
 //
-//  The introduction's iCloud page (design 6.3), for both platforms: the
-//  header, then what `CloudIntroductionModel` says to show. While iCloud is
+//  The introduction's iCloud page, for both platforms: the header (on
+//  iPhone and iPad the frame's, Technotes/Wireloom11Design.md 1), then what
+//  `CloudIntroductionModel` says to show. While iCloud is
 //  being checked, a progress view. When it can be used, the What to know
 //  card, the switch for the account on this device, and Use iCloud over Not
 //  Now. When it cannot, one line with a button that opens Settings, and
@@ -22,16 +23,24 @@ struct CloudIntroductionPage: View {
 
 	var body: some View {
 		StoryIntroductionPageLayout {
+			#if os(macOS)
 			VStack(spacing: CloudIntroductionPage.sectionSpacing) {
 				CloudIntroductionHeader()
 				content
 			}
+			#else
+			VStack(spacing: 0.0) {
+				StoryIntroductionPageHeader(symbolName: "icloud", title: CloudIntroductionStrings.title, text: CloudIntroductionStrings.subtitle)
+				content
+			}
+			#endif
 		} buttons: {
 			buttons
 		}
-		#if os(iOS)
-		.navigationBarTitleDisplayMode(.inline)
-		#endif
+		.onAppear {
+			// Back from a later page: the buttons go on again.
+			model.pageDidAppear()
+		}
 		.task {
 			await model.refreshAvailability()
 		}
@@ -45,7 +54,9 @@ struct CloudIntroductionPage: View {
 
 private extension CloudIntroductionPage {
 
+	#if os(macOS)
 	static let sectionSpacing: CGFloat = 24.0
+	#endif
 	static let cardSpacing: CGFloat = 20.0
 	static let unavailableSpacing: CGFloat = 16.0
 
@@ -146,6 +157,7 @@ private extension CloudIntroductionPage {
 
 // MARK: - Header
 
+#if os(macOS)
 /// The iCloud symbol, the title and the line under it, centred.
 private struct CloudIntroductionHeader: View {
 
@@ -166,6 +178,7 @@ private struct CloudIntroductionHeader: View {
 				.font(.largeTitle)
 				.bold()
 				.accessibilityAddTraits(.isHeader)
+				.storyIntroductionTitleFocus()
 			Text(verbatim: CloudIntroductionStrings.subtitle)
 				.font(.body)
 				.foregroundStyle(.secondary)
@@ -174,6 +187,7 @@ private struct CloudIntroductionHeader: View {
 		.fixedSize(horizontal: false, vertical: true)
 	}
 }
+#endif
 
 // MARK: - What to know
 

@@ -31,6 +31,7 @@ import Images
 	let starred: Bool
 	var coverage: CoverageSummary? // Wireloom: set when the article’s story has two or more sources
 	var coverageStyle = TimelineCoverageStyle.standard // Wireloom: the Coverage Gaps list’s line, or the bar and badge
+	var storyRow: TimelineStoryRowState? // Wireloom: set in Stories and Coverage Gaps. See TimelineStoryRow.swift.
 
 	init(article: Article, showFeedName: TimelineShowFeedName, feedName: String?, byline: String?, iconImage: IconImage?, showIcon: Bool, thumbnail: NSImage?, showThumbnail: Bool, thumbnailIsLeading: Bool = false, thumbnailSlotShowsIcon: Bool = false) {
 

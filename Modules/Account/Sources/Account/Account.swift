@@ -363,13 +363,43 @@ public enum FetchType {
 		opmlFile.load()
 		feedSettingsDatabase.deleteSettingsForFeedsNotIn(flattenedFeedURLs)
 
+		// The articles the app keeps are known before any cleanup: asked for now, and again just before the startup cleanup.
+		updateProtectedArticleIDsFromProvider()
 		DispatchQueue.main.async {
+			self.updateProtectedArticleIDsFromProvider()
 			self.database.cleanupDatabaseAtStartup(subscribedToFeedIDs: self.flattenedFeedsIDs)
 			self._fetchAllUnreadCounts()
 		}
 
 		delegate.account = self
 		delegate.accountDidInitialize()
+	}
+
+	// MARK: - Protected Articles
+
+	/// Gives, for an account ID, the IDs of the account's articles that
+	/// cleanup must keep (`setProtectedArticleIDs`). Set by the app before
+	/// `AccountManager.shared` is first used: each account asks it when it is
+	/// made and again just before its startup cleanup, so no cleanup runs
+	/// without it.
+	public static var protectedArticleIDsProvider: (@MainActor (_ accountID: String) -> Set<String>)?
+
+	/// Articles cleanup keeps, whatever their age, read status or presence in
+	/// their feed, and that a deletion from iCloud does not delete here.
+	/// Articles of feeds no longer subscribed to are still deleted. Replaces
+	/// the previous set; an empty set protects nothing.
+	public func setProtectedArticleIDs(_ articleIDs: Set<String>) {
+		database.setProtectedArticleIDs(articleIDs)
+	}
+
+	public var protectedArticleIDs: Set<String> {
+		database.protectedArticleIDs
+	}
+
+	private func updateProtectedArticleIDsFromProvider() {
+		if let provider = Self.protectedArticleIDsProvider {
+			database.setProtectedArticleIDs(provider(accountID))
+		}
 	}
 
 	// MARK: - Credentials
@@ -1070,12 +1100,14 @@ public enum FetchType {
 		await markAndFetchNewAsync(articleIDs: articleIDs, statusKey: .starred, flag: false)
 	}
 
-	// Delete the articles associated with the given set of articleIDs
+	// Delete the articles associated with the given set of articleIDs.
+	// Protected articles stay (another device's cleanup may have removed them from iCloud).
 	func delete(articleIDs: Set<String>) async {
-		guard !articleIDs.isEmpty else {
+		let deletableArticleIDs = articleIDs.subtracting(database.protectedArticleIDs)
+		guard !deletableArticleIDs.isEmpty else {
 			return
 		}
-		await database.deleteAsync(articleIDs: articleIDs)
+		await database.deleteAsync(articleIDs: deletableArticleIDs)
 	}
 
 	/// Delete statuses for articles the sync service reports as deleted.

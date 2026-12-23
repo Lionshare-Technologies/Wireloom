@@ -51,17 +51,27 @@ extension TimelineViewController {
 		let article = articles.articleAtRow(row)
 		let identifier = tableColumn.identifier
 		let isUnread = article.map { !$0.status.read } ?? false
+		let storyRow = article.flatMap { storyRowState(for: $0) } // Wireloom: nil outside Stories and Coverage Gaps
 		let textFont = isUnread ? boldColumnFont : columnFont
 
 		switch column {
 		case .unread:
 			let cell = dequeueCell(TimelineUnreadColumnCellView.self, identifier: identifier)
-			cell.isUnread = isUnread
+			// Wireloom: in Stories and Coverage Gaps the dot marks a story new since the last visit.
+			if let storyRow {
+				cell.indicatorAccessibilityLabel = MacStoryListStrings.newStoryAccessibilityLabel
+				cell.isUnread = storyRow.isNew
+			} else {
+				cell.indicatorAccessibilityLabel = NSLocalizedString("Unread", comment: "Unread")
+				cell.isUnread = isUnread
+			}
 			return cell
 
 		case .starred:
 			let cell = dequeueCell(TimelineStarColumnCellView.self, identifier: identifier)
-			cell.isStarred = article?.status.starred ?? false
+			// Wireloom: and the saved bookmark takes the star's place.
+			cell.isStarred = storyRow == nil && (article?.status.starred ?? false)
+			cell.isSavedStory = storyRow?.isSaved ?? false
 			return cell
 
 		case .title:

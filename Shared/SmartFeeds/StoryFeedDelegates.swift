@@ -21,13 +21,30 @@ import StoryKit
 	case stories
 	/// Stories one side of the user's sources covered much less than the
 	/// others (Technotes/CoverageGapsDesign.md 3), in date order like every
-	/// timeline. Empty while Coverage Gaps is locked, so its unread count and
-	/// a badge set to it are 0.
+	/// timeline. Empty while Coverage Gaps is locked.
 	case coverageGaps
 
 	private static let fetchChunkSize = 500
 
+	/// Every story the feed has, whatever the list filter: what the dot and
+	/// the new stories are worked out from. Saved stories older than the
+	/// stories' retention (30 days) are kept only for Saved, and are left out.
 	var stories: [Story] {
+		StoryRetention.storiesEndingOnOrAfter(StoryCoordinator.shared.retentionCutoff, in: storiesIncludingOldSaved)
+	}
+
+	/// The stories the Saved filter option chooses from: every saved story for
+	/// Stories, however old; the saved stories with a listed gap for Coverage Gaps.
+	private var storiesForSavedFilter: [Story] {
+		switch self {
+		case .stories:
+			SavedStories.shared.savedStories
+		case .coverageGaps:
+			StoryCoordinator.shared.coverageGapStories
+		}
+	}
+
+	private var storiesIncludingOldSaved: [Story] {
 		switch self {
 		case .stories:
 			StoryCoordinator.shared.multiSourceStories
@@ -36,14 +53,46 @@ import StoryKit
 		}
 	}
 
-	/// The article that stands for each story: its most recent article in an
+	/// The list filter's Today, Followed Topics and Saved options for this feed
+	/// (Technotes/Topics.md). Hide Opened is the feed's hide-read state instead.
+	var listFilter: StoryListFilter {
+		switch self {
+		case .stories:
+			StorySettings.storiesListFilter
+		case .coverageGaps:
+			StorySettings.coverageGapsListFilter
+		}
+	}
+
+	/// The stories the list shows: `stories` that pass the list filter. With
+	/// Saved on, the saved stories that pass it, however old.
+	var listedStories: [Story] {
+		let filter = listFilter
+		guard !filter.isEmpty else {
+			return stories
+		}
+		let topicStore = TopicStore.shared
+		let candidates = filter.contains(.saved) ? storiesForSavedFilter : stories
+		return filter.filteredStories(candidates, topicIDsByStoryID: topicStore.storyTopicIDsByStoryID, followedTopicIDs: topicStore.followedTopicIDs, savedStoryIDs: SavedStories.shared.savedStoryIDs, now: Date(), calendar: .current)
+	}
+
+	/// The article that stands for a story: its most recent article in an
 	/// active account, so the date a row shows is the date it is sorted by.
-	/// Article IDs by account ID.
-	func leadArticleIDsByAccountID() -> [String: Set<String>] {
-		let activeAccountIDs = Set(AccountManager.shared.activeAccounts.map { $0.accountID })
+	/// A save names it first, and the story is opened when it is read.
+	static func leadMember(of story: Story, activeAccountIDs: Set<String>) -> StoryMember? {
+		story.members.last(where: { activeAccountIDs.contains($0.accountID) })
+	}
+
+	static var activeAccountIDs: Set<String> {
+		Set(AccountManager.shared.activeAccounts.map { $0.accountID })
+	}
+
+	/// Each story's lead article (`leadMember(of:activeAccountIDs:)`). Article IDs by account ID.
+	func leadArticleIDsByAccountID(of stories: [Story]) -> [String: Set<String>] {
+		let activeAccountIDs = Self.activeAccountIDs
 		var articleIDsByAccountID = [String: Set<String>]()
 		for story in stories {
-			guard let leadMember = story.members.last(where: { activeAccountIDs.contains($0.accountID) }) else {
+			guard let leadMember = Self.leadMember(of: story, activeAccountIDs: activeAccountIDs) else {
 				continue
 			}
 			articleIDsByAccountID[leadMember.accountID, default: []].insert(leadMember.articleID)
@@ -51,17 +100,18 @@ import StoryKit
 		return articleIDsByAccountID
 	}
 
-	/// Every lead article ID, for callers that fetch from all accounts at once.
+	/// Every listed lead article ID, for callers that fetch from all accounts at once.
 	var fetchType: FetchType {
 		var allArticleIDs = Set<String>()
-		for articleIDs in leadArticleIDsByAccountID().values {
+		for articleIDs in leadArticleIDsByAccountID(of: listedStories).values {
 			allArticleIDs.formUnion(articleIDs)
 		}
 		return .articleIDs(allArticleIDs)
 	}
 
+	/// The list's articles: one per listed story.
 	func fetchArticles() -> Set<Article> {
-		let articleIDsByAccountID = leadArticleIDsByAccountID()
+		let articleIDsByAccountID = leadArticleIDsByAccountID(of: listedStories)
 		var articles = Set<Article>()
 		for account in AccountManager.shared.activeAccounts {
 			guard let articleIDs = articleIDsByAccountID[account.accountID] else {
@@ -76,7 +126,7 @@ import StoryKit
 	}
 
 	func fetchArticlesAsync() async -> Set<Article> {
-		let articleIDsByAccountID = leadArticleIDsByAccountID()
+		let articleIDsByAccountID = leadArticleIDsByAccountID(of: listedStories)
 		var articles = Set<Article>()
 		for account in AccountManager.shared.activeAccounts {
 			let accountArticles = await Self.fetchArticlesAsync(articleIDsByAccountID[account.accountID], in: account)
@@ -85,10 +135,11 @@ import StoryKit
 		return articles
 	}
 
+	/// Always 0: Stories and Coverage Gaps show no unread count anywhere (tabs,
+	/// sidebar, app badge). They show a dot while they have new stories
+	/// instead: `StoryListVisits.hasNewStories(in:)`, Technotes/ReadingModel.md.
 	func fetchUnreadCount(account: Account) async -> Int {
-		let articleIDs = leadArticleIDsByAccountID()[account.accountID]
-		let articles = await Self.fetchArticlesAsync(articleIDs, in: account)
-		return articles.unreadArticles().count
+		0
 	}
 
 	private static func fetchArticlesAsync(_ articleIDs: Set<String>?, in account: Account) async -> Set<Article> {

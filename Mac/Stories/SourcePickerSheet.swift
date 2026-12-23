@@ -5,7 +5,7 @@
 //  The introduction's Choose Your Sources step on Mac
 //  (Technotes/PrePublishDesign.md 3.2, frame 3e): the source picker as a
 //  sheet on the main window, 640 × 620 points, which can be made taller.
-//  It is the introduction's last page. See StoryIntroductionSheet.swift
+//  Follow Topics comes after it in the introduction. See StoryIntroductionSheet.swift
 //  for when it is presented.
 //
 //  From Add Feed the picker is shown by AddFeedModeSwitcher, and other code

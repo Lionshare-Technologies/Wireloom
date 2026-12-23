@@ -46,7 +46,9 @@ final class ArticleViewController: UIViewController {
 	private lazy var toolbarButtonRowItem = UIBarButtonItem(customView: toolbarButtonRow)
 	private lazy var toolbarButtonRowWidthConstraint: NSLayoutConstraint = makeToolbarButtonRowWidthConstraint()
 	private lazy var readButton: UIButton = makeToolbarButton(image: Assets.Images.circleClosed, title: NSLocalizedString("Mark as Read", comment: "Command"), action: #selector(toggleRead(_:)))
-	private lazy var starButton: UIButton = makeToolbarButton(image: Assets.Images.starOpen, title: NSLocalizedString("Star", comment: "Star"), action: #selector(toggleStar(_:)))
+	/// Wireloom: Star, or Save while the article was opened from Stories or Coverage Gaps and is in a story
+	/// (see ArticleViewController+Save.swift).
+	lazy var starButton: UIButton = makeToolbarButton(image: Assets.Images.starOpen, title: NSLocalizedString("Star", comment: "Star"), action: #selector(toggleStarOrSave(_:)))
 	private let articleExtractorButton = ArticleExtractorButton(type: .system)
 	private lazy var summarizeButton: UIButton = makeSummarizeButton()
 	private lazy var openInBrowserButton: UIButton = makeToolbarButton(image: Assets.Images.safari, title: NSLocalizedString("Open in Browser", comment: "Command"), action: #selector(openInBrowserFromToolbar(_:)))
@@ -65,6 +67,8 @@ final class ArticleViewController: UIViewController {
 	/// Wireloom: the source menu in the middle of the top bar while a story with two or more sources
 	/// is open (see ArticleViewController+SourceMenu.swift).
 	let sourceMenuButton = StorySourceMenuButton(frame: .zero)
+	/// Wireloom: the message shown above the bottom bar after saving a story with the Save button.
+	weak var storySavedMessageView: StorySavedMessageView?
 
 	/// Wireloom: the bottom bar's row of buttons keeps this much clear at each side, beyond the safe area.
 	/// The system draws its glass around the row with padding of its own, which has to fit in this
@@ -119,6 +123,9 @@ final class ArticleViewController: UIViewController {
 				summaryPanelPresenter.articleDidChange(article)
 				coverageGapPanelPresenter.articleDidChange(article)
 				isCoverageGapPending = false
+				// Wireloom: the Story saved message belongs to the previous article, and the story
+				// of the new one has been opened.
+				savedStoryArticleDidChange()
 			}
 		}
 	}
@@ -148,6 +155,7 @@ final class ArticleViewController: UIViewController {
 		NotificationCenter.default.addObserver(self, selector: #selector(handleArticleSwipeNavigationEnabledDidChange(_:)), name: .articleSwipeNavigationEnabledDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSummaryDidChange(_:)), name: .StorySummaryDidChange, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(handleSummaryDidChange(_:)), name: .StoriesDidChange, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(handleSavedStoriesDidChange(_:)), name: .SavedStoriesDidChange, object: nil)
 
 		let appearance = UINavigationBarAppearance()
 		appearance.configureWithDefaultBackground()
@@ -216,6 +224,12 @@ final class ArticleViewController: UIViewController {
 		}
 	}
 
+	override func viewWillDisappear(_ animated: Bool) {
+		super.viewWillDisappear(animated)
+		// Wireloom: the Story saved message goes with the cover.
+		storySavedMessageView?.dismiss()
+	}
+
 	override func viewSafeAreaInsetsDidChange() {
 		// This will animate if the show/hide bars animation is happening.
 		view.layoutIfNeeded()
@@ -223,19 +237,27 @@ final class ArticleViewController: UIViewController {
 
 	override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
 		super.viewWillTransition(to: size, with: coordinator)
-		// Wireloom: once the article has its new size, the fade under the top bar is laid out for it. It
-		// follows the article’s scroll view, which is named to the bar for a moment so the bar measures it
-		// again, and then left to the system as before (so the next article’s scroll view is found when paging).
 		coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-			guard let self, let webViewController = self.currentWebViewController else {
-				return
-			}
-			self.setContentScrollView(webViewController.articleScrollView)
-			webViewController.refreshTopEdgeEffect()
-			self.navigationController?.navigationBar.setNeedsLayout()
-			DispatchQueue.main.async { [weak self] in
-				self?.setContentScrollView(nil)
-			}
+			self?.refreshBarEdgeEffects()
+		}
+	}
+
+	/// Wireloom: the fades under the top and bottom bars (the iOS 26 scroll edge effects) are drawn by the
+	/// page view controller's own horizontal scroll view; the article's web view draws none. After a rotation
+	/// they kept the width they had before it. Once the article has its new size they are hidden and shown
+	/// again, so the system lays them out for it.
+	private func refreshBarEdgeEffects() {
+		guard #available(iOS 26, *), let pagingScrollView = pageViewController?.view.subviews.lazy.compactMap({ $0 as? UIScrollView }).first else {
+			return
+		}
+		let wasTopHidden = pagingScrollView.topEdgeEffect.isHidden
+		let wasBottomHidden = pagingScrollView.bottomEdgeEffect.isHidden
+		pagingScrollView.topEdgeEffect.isHidden = true
+		pagingScrollView.bottomEdgeEffect.isHidden = true
+		pagingScrollView.setNeedsLayout()
+		DispatchQueue.main.async {
+			pagingScrollView.topEdgeEffect.isHidden = wasTopHidden
+			pagingScrollView.bottomEdgeEffect.isHidden = wasBottomHidden
 		}
 	}
 
@@ -258,6 +280,8 @@ final class ArticleViewController: UIViewController {
 		}
 
 		updateSourceMenu()
+		// Wireloom: Star or Save, for the article now showing.
+		updateStarOrSaveButton()
 
 		guard let article = article else {
 			articleExtractorButton.isEnabled = false
@@ -291,16 +315,6 @@ final class ArticleViewController: UIViewController {
 			readButton.isEnabled = true
 			readButton.accessibilityLabel = NSLocalizedString("Selected - Mark Article Unread", comment: "Selected - Mark Article Unread")
 			readButton.largeContentTitle = NSLocalizedString("Mark as Read", comment: "Command")
-		}
-
-		if article.status.starred {
-			setToolbarImage(Assets.Images.starClosed, on: starButton)
-			starButton.accessibilityLabel = NSLocalizedString("Selected - Star Article", comment: "Selected - Star Article")
-			starButton.largeContentTitle = NSLocalizedString("Unstar", comment: "Unstar")
-		} else {
-			setToolbarImage(Assets.Images.starOpen, on: starButton)
-			starButton.accessibilityLabel = NSLocalizedString("Star Article", comment: "Star Article")
-			starButton.largeContentTitle = NSLocalizedString("Star", comment: "Star")
 		}
 
 		updateSummarizeButton()
@@ -342,6 +356,8 @@ final class ArticleViewController: UIViewController {
 		updateSummarizeButton()
 		// Wireloom: the story's sources may have changed.
 		updateSourceMenu()
+		// Wireloom: and the article may have joined or left a story.
+		updateStarOrSaveButton()
 	}
 
 	// MARK: Actions
@@ -659,15 +675,6 @@ private extension ArticleViewController {
 
 	// MARK: Bottom Bar (Wireloom)
 
-	/// The colour of the bottom bar's buttons: the label colour in the glass bar of iOS 26, where
-	/// bar buttons are not tinted, and the app's accent colour before.
-	static var toolbarButtonTintColor: UIColor {
-		if #unavailable(iOS 26) {
-			return Assets.Colors.primaryAccent
-		}
-		return .label
-	}
-
 	/// A button of the bottom bar's row. It fills its slot of the row, so the whole slot is its tap target.
 	/// `title` is its accessibility label and its name in the large content viewer.
 	func makeToolbarButton(image: UIImage?, title: String, action: Selector) -> UIButton {
@@ -699,14 +706,6 @@ private extension ArticleViewController {
 		articleExtractorButton.largeContentTitle = NSLocalizedString("Reader View", comment: "Reader View")
 		articleExtractorButton.largeContentImage = Assets.Images.articleExtractorOff
 		articleExtractorButton.isPointerInteractionEnabled = true
-	}
-
-	func setToolbarImage(_ image: UIImage?, on button: UIButton) {
-		guard button.configuration?.image !== image else {
-			return
-		}
-		button.configuration?.image = image
-		button.largeContentImage = image
 	}
 
 	/// Below required, so nothing is unsatisfiable while the bar offers the row less than it asks for.
@@ -824,5 +823,32 @@ extension ArticleViewController {
 	/// anchored when the page gives no link rectangle (Coverage Gaps design 8.4).
 	var shownSummarizeButton: UIButton? {
 		isSummarizeButtonInBar ? summarizeButton : nil
+	}
+}
+
+// MARK: - Bottom Bar, for the extensions in other files (Wireloom)
+
+extension ArticleViewController {
+
+	/// The colour of the bottom bar's buttons: the label colour in the glass bar of iOS 26, where
+	/// bar buttons are not tinted, and the app's accent colour before.
+	static var toolbarButtonTintColor: UIColor {
+		if #unavailable(iOS 26) {
+			return Assets.Colors.primaryAccent
+		}
+		return .label
+	}
+
+	/// The bottom bar's row of buttons, above which the Story saved message is shown.
+	var toolbarButtonRowView: UIView {
+		toolbarButtonRow
+	}
+
+	func setToolbarImage(_ image: UIImage?, on button: UIButton) {
+		guard button.configuration?.image !== image else {
+			return
+		}
+		button.configuration?.image = image
+		button.largeContentImage = image
 	}
 }

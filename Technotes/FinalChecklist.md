@@ -121,6 +121,36 @@ iPad (the centred column, `iOSNavigation.md` "The iPad column"; not compiled or 
 - **Large text.** At the largest accessibility size the column is still about 700 pt wide and rows grow taller.
 - **Feeds list look.** The same grouped cards as on iPhone; a pressed or selected row is grey on both; a hardware keyboard's focus ring and the pointer behave as in Settings.
 
+## Wireloom 1.2: not started
+
+On `wireloom-alpha`. Written without a compiler for the app; the design is in `Wireloom12Design.md`. On iPhone, iPad and Mac unless it says otherwise:
+
+1. **Updating over 1.1.** No dot on Stories or Coverage Gaps, no notification about stories that already exist, no badge.
+2. **The dot.** A new story lights the tab's (the sidebar row's) dot; being at the top of the list clears it; the three choices in Settings > Stories.
+3. **Rows.** No unread dot, opened stories dimmed, scrolling marks nothing, opening marks the story read. iOS: the "new since your last visit" line and the "N new stories" capsule. Mac: the leading dot on new stories.
+4. **Filter.** Hide Opened and Saved with the others, the Filtered by line (a bar on the Mac), the empty screens.
+5. **Save.** From the article's toolbar, a row's swipe (iOS) and context menu; the Story saved message (iOS); Notify Me of Updates; the bookmark and the Updated tag; with iCloud turned on, a save reaches another device.
+6. **Notifications.** One per kind at once, the rest combined after the cooldown; quiet while the app is open; tapping one opens its story; the Morning Digest; a feed that always notifies.
+7. **The bell.** The list (a popover on the Mac), unseen dots, a combined row opening to its stories; the app icon's badge is the unseen count.
+8. **Settings > Notifications** on each platform, and with notifications turned off for Wireloom in the system.
+9. **Mac from 1.1.** Settings > Topics and its editor, a topic under an article opening it, Follow Topics in the introduction.
+10. **Feeds.** Unread counts, Mark All as Read and the Mark as Read setting as before, with When Opened the default.
+
+## Wireloom 1.1: not started
+
+On `wireloom-alpha`. Written without a compiler for the app; the design is in `Wireloom11Design.md`. On iPhone and iPad:
+
+1. **Updating over 1.0.1.** No introduction, stories as they were, and Stories and Coverage Gaps unfiltered.
+2. **Introduction** (delete the app first): five pages in one frame, no swipe to close, Back and the edge swipe go back a page, quitting halfway resumes on the same page, Skip only on Choose Your Sources and Follow Topics.
+3. **Settings**: every row opens its screen and each setting still takes effect; the panels' settings links open AI Summaries and Coverage Gaps.
+4. **Bars**: Settings at the top left of Stories, Coverage Gaps, Feeds and Search; Your Feeds by Lean at the top of the Coverage Gaps list.
+5. **Filter** on Stories and Coverage Gaps: Today, Unread and Followed Topics in any combination, the Filtered by line and Clear, the two empty screens, the badge unchanged.
+6. **Topics**: follow and unfollow, make, edit, duplicate and delete a topic, the count of matching stories while editing.
+7. **Topics on an article**: the chips above Coverage, in light and dark, and a tap opens the topic.
+8. **Topic sync** on two devices with the iCloud account added: follows and your own topics appear on the other device; a deleted topic stays deleted.
+9. **Story grouping** over a few days of real feeds: fewer wrong groupings, and briefings no longer join unrelated stories.
+10. **Mac**: launches, the introduction and Settings as before, an article shows its Topics line.
+
 ## Decisions still open
 
 Design and behaviour:
